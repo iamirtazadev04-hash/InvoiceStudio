@@ -1,0 +1,51 @@
+"use client";
+
+import { useState } from "react";
+
+const links = [
+  { label: "About Us", href: "#about" },
+  { label: "Features", href: "#features" },
+  { label: "Templates", href: "#templates" },
+  { label: "Why Us", href: "#why-us" },
+  { label: "FAQS", href: "#faqs" },
+];
+
+export default function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="landing-header">
+      <nav className="landing-nav" aria-label="Main navigation">
+        <a className="nav-logo" href="#top">
+          Logo
+        </a>
+        <button
+          className="nav-toggle"
+          type="button"
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+        </button>
+        <div className={`nav-links${menuOpen ? " is-open" : ""}`}>
+          {links.map((link) => (
+            <a href={link.href} key={link.label} onClick={() => setMenuOpen(false)}>
+              {link.label}
+            </a>
+          ))}
+        </div>
+        <div className="nav-actions">
+          <a className="nav-login" href="/login">
+            Log In
+          </a>
+          <a className="nav-cta" href="/signup">
+            <span>Get Started</span>
+            <img src="/figma/arrow.svg" width="13" height="12" alt="" />
+          </a>
+        </div>
+      </nav>
+    </header>
+  );
+}

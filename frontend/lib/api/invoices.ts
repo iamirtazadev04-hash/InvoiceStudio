@@ -1,0 +1,87 @@
+import type { InvoiceStatus } from "../dashboard/types";
+import { getAccessToken } from "../auth/auth-api";
+
+const API_BASE_URL =
+  (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1").replace(
+    /\/+$/,
+    "",
+  );
+
+export type InvoiceSummary = {
+  id: string;
+  invoiceNumber: string;
+  status: InvoiceStatus;
+  currency: string;
+  clientName: string;
+  totalAmount: string | number;
+  balanceDue: string | number;
+  issuedAt: string;
+  dueAt: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isInvoiceSummary(value: unknown): value is InvoiceSummary {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.invoiceNumber === "string" &&
+    typeof value.status === "string" &&
+    ["DRAFT", "SENT", "VIEWED", "PAID", "OVERDUE", "CANCELLED"].includes(
+      value.status,
+    ) &&
+    typeof value.currency === "string" &&
+    typeof value.clientName === "string" &&
+    (typeof value.totalAmount === "string" ||
+      typeof value.totalAmount === "number") &&
+    (typeof value.balanceDue === "string" ||
+      typeof value.balanceDue === "number") &&
+    typeof value.issuedAt === "string" &&
+    typeof value.dueAt === "string"
+  );
+}
+
+export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary[]> {
+  const token = getAccessToken();
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices`, {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+    throw new Error(
+      "Could not reach your invoice workspace. Check your connection and try again.",
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("The invoice service returned an unreadable response.");
+  }
+
+  if (!response.ok) {
+    const message =
+      isRecord(payload) && typeof payload.message === "string"
+        ? payload.message
+        : `Could not load invoices (${response.status}).`;
+    throw new Error(message);
+  }
+  if (!Array.isArray(payload) || !payload.every(isInvoiceSummary)) {
+    throw new Error("The invoice service returned an unexpected response.");
+  }
+
+  return payload;
+}

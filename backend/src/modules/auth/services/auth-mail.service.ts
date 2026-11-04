@@ -1,0 +1,96 @@
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import nodemailer, { type Transporter } from 'nodemailer';
+import { AppConfig } from '../../../config/configuration';
+import { passwordResetEmail } from '../email-templates/password-reset-email';
+import { verificationEmail } from '../email-templates/verification-email';
+
+@Injectable()
+export class AuthMailService {
+  private readonly logger = new Logger(AuthMailService.name);
+  private transporter?: Transporter;
+
+  constructor(private readonly config: AppConfig) {}
+
+  assertConfigured(): void {
+    if (!this.config.mailHost || !this.config.mailFrom) {
+      throw new ServiceUnavailableException(
+        'Email delivery is not configured. Configure SMTP before using account email flows.',
+      );
+    }
+  }
+
+  async sendVerificationEmail(
+    email: string,
+    fullName: string,
+    token: string,
+  ): Promise<void> {
+    const url = new URL('/verify-email', this.config.appPublicUrl);
+    url.searchParams.set('token', token);
+    const iconUrl = new URL('/figma/53b62.svg', this.config.appPublicUrl);
+    await this.send(
+      email,
+      verificationEmail(fullName, url.toString(), iconUrl.toString()),
+    );
+  }
+
+  async sendPasswordResetEmail(
+    email: string,
+    fullName: string,
+    token: string,
+  ): Promise<void> {
+    const url = new URL('/reset-password', this.config.appPublicUrl);
+    url.searchParams.set('token', token);
+    const iconUrl = new URL('/figma/dc2e2.svg', this.config.appPublicUrl);
+    await this.send(
+      email,
+      passwordResetEmail(fullName, url.toString(), iconUrl.toString()),
+    );
+  }
+
+  private async send(
+    to: string,
+    message: { subject: string; text: string; html: string },
+  ): Promise<void> {
+    this.assertConfigured();
+    try {
+      await this.getTransporter().sendMail({
+        from: this.config.mailFrom,
+        to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+    } catch (error) {
+      this.logger.error(
+        'Could not send account email',
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw new ServiceUnavailableException(
+        'We could not send the email right now. Please try again shortly.',
+      );
+    }
+  }
+
+  private getTransporter(): Transporter {
+    if (!this.transporter) {
+      const auth =
+        this.config.mailUser && this.config.mailPassword
+          ? {
+              user: this.config.mailUser,
+              pass: this.config.mailPassword,
+            }
+          : undefined;
+      this.transporter = nodemailer.createTransport({
+        host: this.config.mailHost,
+        port: this.config.mailPort,
+        secure: this.config.mailSecure,
+        ...(auth ? { auth } : {}),
+      });
+    }
+    return this.transporter;
+  }
+}

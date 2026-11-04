@@ -1,0 +1,9 @@
+export const IS_PUBLIC_KEY = 'isPublic';
+export const REQUIRED_PERMISSIONS_KEY = 'requiredPermissions';
+export const REFRESH_TOKEN_BYTES = 48;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_UPPERCASE_PATTERN = /[A-Z]/;
+export const PASSWORD_LOWERCASE_PATTERN = /[a-z]/;
+export const PASSWORD_NUMBER_PATTERN = /\d/;
+export const PASSWORD_SPECIAL_CHARACTER_PATTERN = /[^A-Za-z0-9\s]/;

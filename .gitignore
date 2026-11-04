@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+**/.env
+**/.env.*
+!**/.env.example
+.playwright-mcp/
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo

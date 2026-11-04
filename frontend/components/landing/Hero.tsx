@@ -1,0 +1,214 @@
+"use client";
+
+import { useRef } from "react";
+import {
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import { usePointerTilt } from "../../animations/hooks/usePointerTilt";
+import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
+import {
+  heroStaggerVariants,
+  revealItemVariants,
+} from "../../animations/variants/landing";
+
+function InvoiceCard({
+  variant,
+  date,
+  amount,
+  delay,
+  reduceMotion,
+}: {
+  variant: "light" | "cream";
+  date: string;
+  amount: string;
+  delay: number;
+  reduceMotion: boolean;
+}) {
+  const { rotateX, rotateY, onPointerMove, onPointerLeave } = usePointerTilt(3);
+
+  return (
+    <motion.div
+      className={`hero-invoice hero-invoice-${variant}`}
+      initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.58, delay, ease: [0.22, 1, 0.36, 1] }}
+      style={{ rotateX, rotateY, transformPerspective: 1000 }}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+    >
+      <div className="hero-invoice-head">
+        <strong>INVOICE</strong>
+        <span>#INV-0082</span>
+        <small>THE NEVON ECOSYSTEM</small>
+      </div>
+      <strong className="hero-invoice-title">Invoice</strong>
+      <div className="hero-invoice-meta">
+        <span>
+          <small>BILLED TO</small>
+          <strong>Acme Corp.</strong>
+        </span>
+        <span>
+          <small>DATE</small>
+          <strong>{date}</strong>
+        </span>
+      </div>
+      <div className="hero-invoice-line hero-invoice-column">
+        <span>DESCRIPTION</span>
+        <span>AMOUNT</span>
+      </div>
+      <div className="hero-invoice-line">
+        <span>Product</span>
+        <strong>{amount}</strong>
+      </div>
+      <div className="hero-invoice-line">
+        <span>Tax</span>
+        <span>Calculated</span>
+      </div>
+      <div className="hero-invoice-total">
+        <span>Total Due</span>
+        <strong>{amount}</strong>
+      </div>
+    </motion.div>
+  );
+}
+
+function DeliveryCard({
+  type,
+  delay,
+  reduceMotion,
+}: {
+  type: "email" | "whatsapp";
+  delay: number;
+  reduceMotion: boolean;
+}) {
+  const isEmail = type === "email";
+
+  return (
+    <motion.div
+      className={`hero-delivery hero-delivery-${type}`}
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <strong>Invoice delivery</strong>
+      <div className="hero-delivery-detail">
+        <span className="delivery-icon">
+          {isEmail ? (
+            <img src="/figma/email.svg" width="18" height="18" alt="" />
+          ) : (
+            <img src="/figma/whatsapp.svg" width="34" height="34" alt="" />
+          )}
+        </span>
+        <span>
+          <strong>{isEmail ? "Email dispatch" : "WhatsApp"}</strong>
+          <small>{isEmail ? "PDF attached" : "Direct forwarding"}</small>
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
+export default function Hero() {
+  const reduceMotion = useReducedMotionPreference();
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const easedScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 26,
+    mass: 0.5,
+  });
+  const parallaxY = useTransform(
+    easedScrollProgress,
+    [0, 1],
+    reduceMotion ? [0, 0] : [0, -28],
+  );
+  const parallaxRotateX = useTransform(
+    easedScrollProgress,
+    [0, 1],
+    reduceMotion ? [0, 0] : [0, 1.8],
+  );
+
+  return (
+    <section
+      className="hero-section"
+      id="top"
+      aria-labelledby="hero-title"
+      ref={heroRef}
+    >
+      <motion.img
+        className="hero-grid"
+        src="/figma/hero-grid.svg"
+        width="1441"
+        height="485"
+        alt=""
+        style={{ y: parallaxY }}
+      />
+      <motion.div
+        className="hero-parallax-layer"
+        style={{
+          y: parallaxY,
+          rotateX: parallaxRotateX,
+          transformPerspective: 1100,
+        }}
+        aria-hidden="true"
+      >
+        <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />
+        <InvoiceCard
+          variant="cream"
+          date="02 Nov 2026"
+          amount="3,500"
+          delay={0.4}
+          reduceMotion={reduceMotion}
+        />
+        <InvoiceCard
+          variant="light"
+          date="09 Nov 2026"
+          amount="2,300"
+          delay={0.32}
+          reduceMotion={reduceMotion}
+        />
+        <DeliveryCard type="whatsapp" delay={0.5} reduceMotion={reduceMotion} />
+      </motion.div>
+
+      <motion.div
+        className="hero-copy"
+        initial={reduceMotion ? false : "hidden"}
+        animate="visible"
+        variants={heroStaggerVariants}
+      >
+        <motion.h1 id="hero-title" variants={revealItemVariants}>
+          <span className="gold">Free</span> Online Invoice
+          <br />
+          Maker. Create &amp; Send
+          <br />
+          in <span className="gold">Seconds.</span>
+        </motion.h1>
+        <motion.p variants={revealItemVariants}>
+          Create flawless invoices in 60 seconds. Review every detail, then
+          forward instantly through WhatsApp or email. Precision in the process.
+          Polish in every document.
+        </motion.p>
+        <motion.div className="hero-buttons" variants={revealItemVariants}>
+          <a className="button-gold hero-primary" href="#create">
+            <span>Create Your First Invoice Free</span>
+            <img
+              src="/figma/arrow-button.svg"
+              width="24"
+              height="24"
+              alt=""
+            />
+          </a>
+          <a className="hero-secondary" href="#templates">
+            View Templates
+          </a>
+        </motion.div>
+      </motion.div>
+    </section>
+  );
+}

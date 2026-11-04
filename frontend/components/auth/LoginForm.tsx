@@ -1,0 +1,140 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { loginAuthUser } from "../../lib/auth/auth-api";
+
+export default function LoginForm() {
+  const router = useRouter();
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+    const formData = new FormData(event.currentTarget);
+    try {
+      await loginAuthUser(
+        String(formData.get("email") ?? "").trim(),
+        String(formData.get("password") ?? ""),
+      );
+      router.push("/dashboard");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "We could not log you in. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <label className="auth-field" htmlFor="login-email">
+        <span>Email Address</span>
+        <span className="auth-input-wrap">
+          <img className="auth-input-icon" src="/figma/1c030.svg" alt="" />
+          <input
+            id="login-email"
+            type="email"
+            name="email"
+            placeholder="john@gmail.com"
+            autoComplete="email"
+            required
+            onChange={() => setError("")}
+          />
+        </span>
+      </label>
+
+      <label className="auth-field" htmlFor="login-password">
+        <span>Password</span>
+        <span className="auth-password-wrap">
+          <img
+            className="auth-input-icon"
+            src="/figma/dc2e2.svg"
+            alt=""
+          />
+          <input
+            id="login-password"
+            type={passwordVisible ? "text" : "password"}
+            name="password"
+            placeholder="Type your password"
+            autoComplete="current-password"
+            required
+            onChange={() => setError("")}
+          />
+          <button
+            className="auth-password-toggle"
+            type="button"
+            aria-label={passwordVisible ? "Hide password" : "Show password"}
+            aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible((visible) => !visible)}
+          >
+            <img src="/figma/998c4.svg" alt="" />
+          </button>
+        </span>
+      </label>
+
+      <div className="auth-login-options">
+        <label className="auth-remember">
+          <input type="checkbox" name="remember" />
+          <span>Remember me</span>
+        </label>
+        <Link href="/forgot-password">Forgot password?</Link>
+      </div>
+
+      {error && (
+        <p className="auth-form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {error.toLowerCase().includes("verify your email") && (
+        <p className="auth-switch">
+          Need a new verification email? <Link href="/verify-email">Resend it</Link>
+        </p>
+      )}
+
+      <button className="auth-submit" type="submit" disabled={submitting}>
+        {submitting ? "Signing in…" : "Sign In"}
+      </button>
+
+      <div className="auth-social-divider">
+        <span />
+        <span>Or sign in with</span>
+        <span />
+      </div>
+      <div className="auth-social-actions">
+        <button
+          type="button"
+          aria-label="Continue with Google"
+          onClick={() => setError("Google sign-in is not configured yet.")}
+        >
+          <img src="/figma/351aa.svg" alt="" />
+        </button>
+        <button
+          type="button"
+          aria-label="Continue with Apple"
+          onClick={() => setError("Apple sign-in is not configured yet.")}
+        >
+          <img src="/figma/3a880.svg" alt="" />
+        </button>
+      </div>
+
+      <div className="auth-switch">
+        <span>Don't have an account?</span>
+        <Link href="/signup">
+          Sign Up <img src="/figma/7348c.svg" alt="" />
+        </Link>
+      </div>
+      <p className="auth-legal-copy">
+        By continuing, you agree to our <a href="/terms">Terms of Service</a> and{" "}
+        <a href="/privacy">Privacy Policy</a>.
+      </p>
+    </form>
+  );
+}

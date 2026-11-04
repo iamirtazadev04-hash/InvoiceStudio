@@ -1,0 +1,178 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { postAuthAction } from "../../lib/auth/auth-api";
+import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
+import PasswordField from "./PasswordField";
+
+export default function SignupForm() {
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    if (!passwordMeetsRequirements(password)) {
+      setError("Please meet every password requirement before continuing.");
+      return;
+    }
+    if (!acceptedTerms) {
+      setError("Please agree to the Terms & Policy before continuing.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await postAuthAction("register", {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        organizationName: fullName.trim(),
+        password,
+      });
+      setSubmitted(true);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "We could not create your account. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (submitted) {
+    return (
+      <div className="auth-success-panel" role="status">
+        <span className="auth-success-icon" aria-hidden="true">
+          ✓
+        </span>
+        <h2>Check your inbox</h2>
+        <p>
+          We sent a verification link to <strong>{email}</strong>. Verify your
+          email before logging in.
+        </p>
+        <Link className="auth-submit" href="/verify-email">
+          Didn’t get the email?
+        </Link>
+        <p className="auth-switch">
+          Already verified? <Link href="/login">Sign In</Link>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
+      <div className="auth-form-row">
+        <label className="auth-field" htmlFor="signup-name">
+          <span>Full Name</span>
+          <input
+            id="signup-name"
+            type="text"
+            name="fullName"
+            value={fullName}
+            onChange={(event) => {
+              setFullName(event.target.value);
+              setError("");
+            }}
+            autoComplete="name"
+            minLength={2}
+            maxLength={160}
+            pattern=".*\S.*"
+            required
+          />
+        </label>
+
+        <label className="auth-field" htmlFor="signup-email">
+          <span>Email Address</span>
+          <span className="auth-input-wrap">
+            <img className="auth-input-icon" src="/figma/1c030.svg" alt="" />
+            <input
+              id="signup-email"
+              type="email"
+              name="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setError("");
+              }}
+              autoComplete="email"
+              maxLength={320}
+              required
+            />
+          </span>
+        </label>
+      </div>
+
+      <PasswordField
+        id="signup-password"
+        label="Password"
+        name="password"
+        value={password}
+        onChange={(value) => {
+          setPassword(value);
+          setError("");
+        }}
+        autoComplete="new-password"
+      />
+
+      <label className="auth-terms">
+        <input
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(event) => {
+            setAcceptedTerms(event.target.checked);
+            setError("");
+          }}
+        />
+        <span>I agree with the Terms &amp; Policy</span>
+      </label>
+
+      {error && (
+        <p className="auth-form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button className="auth-submit" type="submit" disabled={submitting}>
+        {submitting ? "Creating account…" : "Create Account"}
+      </button>
+
+      <div className="auth-social-divider">
+        <span />
+        <span>Or sign up with</span>
+        <span />
+      </div>
+      <div className="auth-social-actions">
+        <button
+          type="button"
+          aria-label="Continue with Google"
+          onClick={() => setError("Google sign-in is not configured yet.")}
+        >
+          <img src="/figma/351aa.svg" alt="" />
+        </button>
+        <button
+          type="button"
+          aria-label="Continue with Apple"
+          onClick={() => setError("Apple sign-in is not configured yet.")}
+        >
+          <img src="/figma/3a880.svg" alt="" />
+        </button>
+      </div>
+      <div className="auth-switch">
+        <span>Already have an account?</span>
+        <Link href="/login">
+          Sign In <img src="/figma/7348c.svg" alt="" />
+        </Link>
+      </div>
+    </form>
+  );
+}
