@@ -118,6 +118,10 @@ button:focus-visible {
   gap: 32px;
 }
 
+.nav-mobile-actions {
+  display: none;
+}
+
 .nav-login {
   color: var(--ink);
   font-size: 16px;
@@ -154,7 +158,17 @@ button:focus-visible {
   transform: translateY(-1px);
 }
 
-.nav-cta img,
+.nav-cta img {
+  display: block;
+  flex: none;
+  transform: rotate(180deg);
+  transition: transform 180ms ease;
+}
+
+.nav-cta:hover img {
+  transform: rotate(180deg) translateX(-2px);
+}
+
 .button-gold img {
   display: block;
   flex: none;
@@ -1743,7 +1757,7 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
-    height: 590px;
+    height: 780px;
     margin-top: 14px;
   }
 
@@ -1754,15 +1768,15 @@ button:focus-visible {
   }
 
   .hero-copy {
-    top: 100px;
+    top: 48px;
     left: 50%;
-    width: min(650px, 74%);
+    width: min(650px, 86%);
     transform: translateX(-50%);
   }
 
   .hero-copy h1 {
     width: 100%;
-    font-size: clamp(40px, 5.2vw, 58px);
+    font-size: clamp(38px, 5vw, 56px);
     line-height: 1.1;
   }
 
@@ -1774,35 +1788,68 @@ button:focus-visible {
   }
 
   .hero-invoice {
-    scale: 0.75;
-    transform-origin: top left;
-  }
-
-  .hero-invoice-cream {
-    top: 90px;
-    right: 0;
-    left: auto;
-    transform-origin: top right;
-  }
-
-  .hero-invoice-light {
-    top: 340px;
-    left: 20px;
+    scale: 0.74;
   }
 
   .hero-delivery-email {
-    top: 130px;
-    left: 20px;
+    top: 465px;
+    left: calc(50% - 260px);
     scale: 0.82;
+    transform-origin: top left;
+  }
+
+  .hero-invoice-light {
+    top: 535px;
+    left: calc(50% - 260px);
     transform-origin: top left;
   }
 
   .hero-delivery-whatsapp {
-    top: 385px;
-    right: 20px;
+    top: 465px;
+    right: calc(50% - 260px);
     left: auto;
     scale: 0.82;
     transform-origin: top right;
+  }
+
+  .hero-invoice-cream {
+    top: 535px;
+    right: calc(50% - 260px);
+    left: auto;
+    transform-origin: top right;
+  }
+
+  @media (min-width: 1025px) {
+    .hero-section {
+      height: 590px;
+    }
+
+    .hero-copy {
+      top: 100px;
+      width: min(650px, 74%);
+    }
+
+    .hero-invoice-cream {
+      top: 90px;
+      right: 0;
+      left: auto;
+    }
+
+    .hero-invoice-light {
+      top: 340px;
+      left: 20px;
+    }
+
+    .hero-delivery-email {
+      top: 130px;
+      left: 20px;
+    }
+
+    .hero-delivery-whatsapp {
+      top: 385px;
+      right: 20px;
+      left: auto;
+    }
   }
 
   .stats-section {
@@ -2105,13 +2152,37 @@ button:focus-visible {
     border: 0;
   }
 
+  .nav-mobile-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .nav-links .nav-mobile-actions a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid rgba(214, 197, 167, 0.2);
+    border-radius: 7px;
+  }
+
+  .nav-links .nav-mobile-actions .nav-mobile-cta {
+    justify-content: center;
+    border-color: var(--gold);
+    background: var(--gold);
+    color: var(--page);
+    font-weight: 700;
+  }
+
   .nav-actions {
     display: none;
   }
 
   .hero-section {
     width: 100%;
-    height: 690px;
+    height: 800px;
     margin-top: 8px;
   }
 
@@ -2122,16 +2193,16 @@ button:focus-visible {
   }
 
   .hero-copy {
-    top: 52px;
+    top: 32px;
     left: 18px;
     width: calc(100% - 36px);
-    gap: 20px;
+    gap: 14px;
     transform: none;
   }
 
   .hero-copy h1 {
     width: 100%;
-    font-size: clamp(34px, 8.6vw, 54px);
+    font-size: clamp(32px, 8vw, 50px);
     line-height: 1.12;
   }
 
@@ -2167,27 +2238,30 @@ button:focus-visible {
   }
 
   .hero-invoice {
-    scale: 0.72;
-  }
-
-  .hero-invoice-cream {
-    top: 425px;
-    right: 3px;
-    left: auto;
-    transform-origin: top right;
-  }
-
-  .hero-invoice-light {
-    top: 442px;
-    left: 3px;
-    transform-origin: top left;
+    scale: 0.70;
   }
 
   .hero-delivery-email {
-    top: 408px;
-    left: calc(50% - 70px);
+    top: 540px;
+    left: calc(50% - 68px);
     scale: 0.76;
     transform-origin: top center;
+    z-index: 3;
+  }
+
+  .hero-invoice-light {
+    top: 605px;
+    left: 12px;
+    transform-origin: top left;
+    z-index: 2;
+  }
+
+  .hero-invoice-cream {
+    top: 605px;
+    right: 12px;
+    left: auto;
+    transform-origin: top right;
+    z-index: 1;
   }
 
   .hero-delivery-whatsapp {

@@ -141,6 +141,7 @@ export default function DashboardHome() {
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -265,6 +266,22 @@ export default function DashboardHome() {
             <kbd>⌘ K</kbd>
           </label>
           <div className="dashboard-topbar-actions">
+            <button
+              className="dashboard-mobile-menu-button"
+              type="button"
+              aria-label={
+                mobileNavigationOpen
+                  ? "Close workspace navigation"
+                  : "Open workspace navigation"
+              }
+              aria-expanded={mobileNavigationOpen}
+              aria-controls="dashboard-mobile-navigation"
+              onClick={() => setMobileNavigationOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
             <button className="dashboard-icon-button" type="button" aria-label="Notifications">
               <DashboardIcon name="bell" />
               <span />
@@ -276,6 +293,38 @@ export default function DashboardHome() {
             </button>
           </div>
         </header>
+
+        {mobileNavigationOpen && (
+          <nav
+            className="dashboard-mobile-navigation"
+            id="dashboard-mobile-navigation"
+            aria-label="Workspace"
+          >
+            {navigation.map((item) => (
+              <Link
+                href={item.href}
+                key={item.label}
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <DashboardIcon name={item.icon} />
+                <span>{item.label}</span>
+              </Link>
+            ))}
+            <Link
+              href="/dashboard#settings"
+              onClick={() => setMobileNavigationOpen(false)}
+            >
+              <DashboardIcon name="settings" />
+              <span>Settings</span>
+            </Link>
+            <button type="button" onClick={signOut}>
+              <span className="dashboard-mobile-signout-icon" aria-hidden="true">
+                ↪
+              </span>
+              <span>Sign out</span>
+            </button>
+          </nav>
+        )}
 
         <main className="dashboard-content">
           <section className="dashboard-welcome">

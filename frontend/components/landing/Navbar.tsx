@@ -35,6 +35,18 @@ export default function Navbar() {
               {link.label}
             </a>
           ))}
+          <div className="nav-mobile-actions">
+            <a href="/login" onClick={() => setMenuOpen(false)}>
+              Log In
+            </a>
+            <a
+              className="nav-mobile-cta"
+              href="/signup"
+              onClick={() => setMenuOpen(false)}
+            >
+              Get Started
+            </a>
+          </div>
         </div>
         <div className="nav-actions">
           <a className="nav-login" href="/login">
