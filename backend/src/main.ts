@@ -2,12 +2,15 @@ import type { IncomingMessage, ServerResponse } from 'http';
 
 let appInstance: any;
 
+// Helper to bypass TypeScript converting import() to require()
+const dynamicImport = new Function('specifier', 'return import(specifier)');
+
 async function bootstrapApp() {
   if (!appInstance) {
-    await import('reflect-metadata');
-    const { NestFactory } = await import('@nestjs/core');
-    const { AppModule } = await import('./app.module');
-    const { configureApp } = await import('./app-setup');
+    await dynamicImport('reflect-metadata');
+    const { NestFactory } = await dynamicImport('@nestjs/core');
+    const { AppModule } = await dynamicImport('./app.module.js');
+    const { configureApp } = await dynamicImport('./app-setup.js');
 
     appInstance = await NestFactory.create(AppModule, { bufferLogs: true });
     configureApp(appInstance);
