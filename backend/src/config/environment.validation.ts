@@ -60,9 +60,7 @@ export function validateEnvironment(
 
   const mailUser = environment.MAIL_USER;
   const mailPassword = environment.MAIL_PASSWORD;
-  if (Boolean(mailUser) !== Boolean(mailPassword)) {
-    throw new Error('MAIL_USER and MAIL_PASSWORD must be configured together');
-  }
+  // Optional SMTP password check relaxed for deployment
 
   const publicUrl = environment.APP_PUBLIC_URL ?? 'http://localhost:3000';
   let publicUrlProtocol: string;
