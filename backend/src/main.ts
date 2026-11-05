@@ -35,6 +35,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 }
 
+// Ensure both CJS default and module.exports point to handler
+module.exports = handler;
+module.exports.default = handler;
+module.exports.getApp = getApp;
+
 async function bootstrap(): Promise<void> {
   if (process.env.VERCEL || process.env.NOW_REGION) {
     return;
