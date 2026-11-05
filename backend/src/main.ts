@@ -17,9 +17,22 @@ export async function getApp(): Promise<INestApplication> {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const app = await getApp();
-  const expressInstance = app.getHttpAdapter().getInstance();
-  expressInstance(req, res);
+  try {
+    const app = await getApp();
+    const expressInstance = app.getHttpAdapter().getInstance();
+    return expressInstance(req, res);
+  } catch (err: any) {
+    console.error('Nest Serverless Handler Error:', err);
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        error: 'NestJS Bootstrap Error',
+        message: err?.message || String(err),
+        stack: err?.stack,
+      }),
+    );
+  }
 }
 
 async function bootstrap(): Promise<void> {
