@@ -4,7 +4,6 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app-setup';
 import type { IncomingMessage, ServerResponse } from 'http';
 
-// Cache the app instance across warm invocations
 let nestApp: any;
 
 async function getApp() {
@@ -17,7 +16,20 @@ async function getApp() {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  const app = await getApp();
-  const expressInstance = app.getHttpAdapter().getInstance();
-  expressInstance(req, res);
+  try {
+    const app = await getApp();
+    const expressInstance = app.getHttpAdapter().getInstance();
+    return expressInstance(req, res);
+  } catch (error: any) {
+    console.error('SERVERLESS_BOOT_ERROR:', error);
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        error: 'NestJS Bootstrap Error',
+        message: error?.message || String(error),
+        stack: error?.stack,
+      }),
+    );
+  }
 }
