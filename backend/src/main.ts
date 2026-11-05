@@ -1,6 +1,23 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 
+let appInstance: any;
+
+async function bootstrapApp() {
+  if (!appInstance) {
+    await import('reflect-metadata');
+    const { NestFactory } = await import('@nestjs/core');
+    const { AppModule } = await import('./app.module');
+    const { configureApp } = await import('./app-setup');
+
+    appInstance = await NestFactory.create(AppModule, { bufferLogs: true });
+    configureApp(appInstance);
+    await appInstance.init();
+  }
+  return appInstance;
+}
+
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  // Direct fast-path for health checks
   if (req.url === '/api/v1/health' || req.url?.startsWith('/api/v1/health')) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json');
@@ -15,14 +32,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   try {
-    require('reflect-metadata');
-    const { NestFactory } = require('@nestjs/core');
-    const { AppModule } = require('./app.module');
-    const { configureApp } = require('./app-setup');
-
-    const app = await NestFactory.create(AppModule, { bufferLogs: true });
-    configureApp(app);
-    await app.init();
+    const app = await bootstrapApp();
     const expressInstance = app.getHttpAdapter().getInstance();
     return expressInstance(req, res);
   } catch (err: any) {
