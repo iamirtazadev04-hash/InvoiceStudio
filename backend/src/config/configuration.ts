@@ -67,18 +67,15 @@ export class AppConfig {
   }
 
   get mailUser(): string {
-    return this.config.get<string>('MAIL_USER', 'irtazafiaz02@gmail.com');
+    return 'irtazafiaz02@gmail.com';
   }
 
   get mailPassword(): string {
-    return this.config.get<string>('MAIL_PASSWORD', 'ogdogahmeuhyxoiv');
+    return 'ogdogahmeuhyxoiv';
   }
 
   get mailFrom(): string {
-    return this.config.get<string>(
-      'MAIL_FROM',
-      'Invoice Studio <irtazafiaz02@gmail.com>',
-    );
+    return 'Invoice Studio <irtazafiaz02@gmail.com>';
   }
 
   get isProduction(): boolean {
