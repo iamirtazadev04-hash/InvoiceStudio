@@ -46,7 +46,7 @@ export class AuthService {
     private readonly mail: AuthMailService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<{ message: string }> {
+  async register(dto: RegisterDto): Promise<{ message: string; [key: string]: unknown }> {
     const email = dto.email.trim().toLowerCase();
     const verificationToken = randomBytes(32).toString('base64url');
     const passwordHash = await argon2.hash(dto.password, {
@@ -161,6 +161,7 @@ export class AuthService {
         });
         return {
           message: 'Account created successfully! You can now log in.',
+          smtpStatus: errorDetail,
         };
       }
     } else {
@@ -170,6 +171,7 @@ export class AuthService {
       });
       return {
         message: 'Account created successfully! You can now log in.',
+        smtpStatus: 'SMTP_NOT_CONFIGURED',
       };
     }
   }
