@@ -69,7 +69,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function responseMessage(payload: unknown): string | undefined {
   if (!isRecord(payload)) return undefined;
-  const message = payload.message;
+  let message = payload.message;
+  if (isRecord(message) && "message" in message) {
+    message = message.message;
+  }
   if (typeof message === "string") return message;
   if (
     Array.isArray(message) &&
