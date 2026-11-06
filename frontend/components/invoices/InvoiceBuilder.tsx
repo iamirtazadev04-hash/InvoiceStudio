@@ -185,7 +185,7 @@ function describeIssueField(field: string): string {
 
 function formatMoney(value: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
       maximumFractionDigits: 4,

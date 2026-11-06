@@ -33,7 +33,7 @@ function formatDate(value: string): string {
   if (!value) return "—";
   const date = new Date(value + "T00:00:00");
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -42,7 +42,7 @@ function formatDate(value: string): string {
 
 function formatMoney(value: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
       maximumFractionDigits: 4,
@@ -331,11 +331,11 @@ export default function InvoicePreview({
               <dl className={styles.invoiceDates}>
                 <div>
                   <dt>Issue date</dt>
-                  <dd>{formatDate(preview.issuedAt)}</dd>
+                  <dd suppressHydrationWarning>{formatDate(preview.issuedAt)}</dd>
                 </div>
                 <div>
                   <dt>Due date</dt>
-                  <dd>{formatDate(preview.dueAt)}</dd>
+                  <dd suppressHydrationWarning>{formatDate(preview.dueAt)}</dd>
                 </div>
               </dl>
             </section>
