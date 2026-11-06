@@ -1,11 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import InvoiceBuilder from "../../components/invoices/InvoiceBuilder";
+import { publicSiteOrigin } from "../../lib/seo";
 import styles from "./create.module.css";
 
 export const metadata: Metadata = {
   title: "Create an Invoice | Invoice Studio",
-  description: "Create and download an invoice without creating an account.",
+  description:
+    "Create and download a professional invoice without creating an account. Your invoice remains a private local draft.",
+  alternates: publicSiteOrigin
+    ? { canonical: new URL("/create", publicSiteOrigin) }
+    : undefined,
+  openGraph: {
+    type: "website",
+    siteName: "Invoice Studio",
+    title: "Create an Invoice | Invoice Studio",
+    description:
+      "Create and download a professional invoice without creating an account.",
+    ...(publicSiteOrigin
+      ? { url: new URL("/create", publicSiteOrigin).href }
+      : {}),
+  },
+  twitter: {
+    card: "summary",
+    title: "Create an Invoice | Invoice Studio",
+    description:
+      "Create and download a professional invoice without creating an account.",
+  },
 };
 
 export default function CreateInvoicePage() {
