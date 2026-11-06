@@ -15,8 +15,17 @@ export class AuthMailService {
 
   constructor(private readonly config: AppConfig) {}
 
+  isConfigured(): boolean {
+    return Boolean(
+      this.config.mailHost &&
+        this.config.mailFrom &&
+        this.config.mailUser &&
+        this.config.mailPassword,
+    );
+  }
+
   assertConfigured(): void {
-    if (!this.config.mailHost || !this.config.mailFrom) {
+    if (!this.isConfigured()) {
       throw new ServiceUnavailableException(
         'Email delivery is not configured. Configure SMTP before using account email flows.',
       );

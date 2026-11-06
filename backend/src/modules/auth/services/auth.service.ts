@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -36,6 +37,8 @@ interface SessionContext {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -138,14 +141,38 @@ export class AuthService {
       throw error;
     }
 
-    await this.mail.sendVerificationEmail(
-      created.user.email,
-      created.user.fullName,
-      verificationToken,
-    );
-    return {
-      message: 'Account created. Check your email for a verification link.',
-    };
+    if (this.mail.isConfigured()) {
+      try {
+        await this.mail.sendVerificationEmail(
+          created.user.email,
+          created.user.fullName,
+          verificationToken,
+        );
+        return {
+          message: 'Account created. Check your email for a verification link.',
+        };
+      } catch (mailError) {
+        this.logger.warn(
+          'Could not send verification email, auto-verifying account: ' +
+            (mailError instanceof Error ? mailError.message : String(mailError)),
+        );
+        await this.prisma.user.update({
+          where: { id: created.user.id },
+          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
+        });
+        return {
+          message: 'Account created successfully! You can now log in.',
+        };
+      }
+    } else {
+      await this.prisma.user.update({
+        where: { id: created.user.id },
+        data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
+      });
+      return {
+        message: 'Account created successfully! You can now log in.',
+      };
+    }
   }
 
   async verifyEmail(dto: VerificationTokenDto): Promise<{ message: string }> {
@@ -186,7 +213,11 @@ export class AuthService {
   }
 
   async resendVerificationEmail(dto: EmailDto): Promise<{ message: string }> {
-    this.mail.assertConfigured();
+    if (!this.mail.isConfigured()) {
+      return {
+        message: 'Email service is not configured. Accounts are automatically verified.',
+      };
+    }
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
       select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
@@ -217,7 +248,11 @@ export class AuthService {
   }
 
   async requestPasswordReset(dto: EmailDto): Promise<{ message: string }> {
-    this.mail.assertConfigured();
+    if (!this.mail.isConfigured()) {
+      return {
+        message: 'Email service is not configured. Please contact support.',
+      };
+    }
     const message = {
       message:
         'If an account exists for that email, a password reset link will be sent shortly.',
@@ -311,7 +346,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
     if (!user.emailVerifiedAt) {
-      throw new UnauthorizedException('Please verify your email before logging in.');
+      if (!this.mail.isConfigured()) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
+        });
+      } else {
+        throw new UnauthorizedException('Please verify your email before logging in.');
+      }
     }
 
     const membership = dto.organizationId
