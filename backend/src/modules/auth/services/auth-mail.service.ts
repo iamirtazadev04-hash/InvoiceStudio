@@ -74,12 +74,10 @@ export class AuthMailService {
         html: message.html,
       });
     } catch (error) {
-      this.logger.error(
-        'Could not send account email',
-        error instanceof Error ? error.stack : undefined,
-      );
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.error('Could not send account email: ' + detail);
       throw new ServiceUnavailableException(
-        'We could not send the email right now. Please try again shortly.',
+        `Email delivery failed: ${detail}`,
       );
     }
   }
