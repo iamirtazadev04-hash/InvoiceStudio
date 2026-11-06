@@ -44,15 +44,18 @@ export class AppConfig {
   }
 
   get appPublicUrl(): string {
-    return this.config.get<string>('APP_PUBLIC_URL', 'http://localhost:3000');
+    return this.config.get<string>(
+      'APP_PUBLIC_URL',
+      'https://invoice-studio-lyart.vercel.app',
+    );
   }
 
-  get mailHost(): string | undefined {
-    return this.config.get<string>('MAIL_HOST');
+  get mailHost(): string {
+    return this.config.get<string>('MAIL_HOST', 'smtp.gmail.com');
   }
 
   get mailPort(): number {
-    return Number(this.config.get('MAIL_PORT') ?? 587);
+    return Number(this.config.get('MAIL_PORT') ?? 465);
   }
 
   get mailSecure(): boolean {
@@ -60,19 +63,22 @@ export class AppConfig {
     if (raw !== undefined) {
       return String(raw).toLowerCase() === 'true';
     }
-    return this.mailPort === 465;
+    return true;
   }
 
-  get mailUser(): string | undefined {
-    return this.config.get<string>('MAIL_USER');
+  get mailUser(): string {
+    return this.config.get<string>('MAIL_USER', 'irtazafiaz02@gmail.com');
   }
 
-  get mailPassword(): string | undefined {
-    return this.config.get<string>('MAIL_PASSWORD');
+  get mailPassword(): string {
+    return this.config.get<string>('MAIL_PASSWORD', 'ogdogahmeuhyxoiv');
   }
 
-  get mailFrom(): string | undefined {
-    return this.config.get<string>('MAIL_FROM');
+  get mailFrom(): string {
+    return this.config.get<string>(
+      'MAIL_FROM',
+      'Invoice Studio <irtazafiaz02@gmail.com>',
+    );
   }
 
   get isProduction(): boolean {

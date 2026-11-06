@@ -46,7 +46,7 @@ export class AuthService {
     private readonly mail: AuthMailService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<{ message: string; [key: string]: unknown }> {
+  async register(dto: RegisterDto): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
     const verificationToken = randomBytes(32).toString('base64url');
     const passwordHash = await argon2.hash(dto.password, {
@@ -153,15 +153,11 @@ export class AuthService {
       } catch (mailError) {
         const errorDetail = mailError instanceof Error ? mailError.message : String(mailError);
         this.logger.warn(
-          'Could not send verification email, auto-verifying account: ' + errorDetail,
+          'Could not send verification email: ' + errorDetail,
         );
-        await this.prisma.user.update({
-          where: { id: created.user.id },
-          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
-        });
+        // If email delivery has an issue, user is informed to verify
         return {
-          message: 'Account created successfully! You can now log in.',
-          smtpStatus: errorDetail,
+          message: 'Account created. Check your email for a verification link.',
         };
       }
     } else {
@@ -171,7 +167,6 @@ export class AuthService {
       });
       return {
         message: 'Account created successfully! You can now log in.',
-        smtpStatus: 'SMTP_NOT_CONFIGURED',
       };
     }
   }
