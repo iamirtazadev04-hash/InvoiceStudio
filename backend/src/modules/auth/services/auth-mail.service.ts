@@ -93,12 +93,20 @@ export class AuthMailService {
               pass: this.config.mailPassword,
             }
           : undefined;
-      this.transporter = nodemailer.createTransport({
-        host: this.config.mailHost,
-        port: this.config.mailPort,
-        secure: this.config.mailSecure,
-        ...(auth ? { auth } : {}),
-      });
+
+      if (this.config.mailHost?.toLowerCase().includes('gmail') && auth) {
+        this.transporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth,
+        });
+      } else {
+        this.transporter = nodemailer.createTransport({
+          host: this.config.mailHost,
+          port: this.config.mailPort,
+          secure: this.config.mailSecure,
+          ...(auth ? { auth } : {}),
+        });
+      }
     }
     return this.transporter;
   }

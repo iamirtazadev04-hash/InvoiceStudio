@@ -52,11 +52,15 @@ export class AppConfig {
   }
 
   get mailPort(): number {
-    return this.config.get<number>('MAIL_PORT', 587);
+    return Number(this.config.get('MAIL_PORT') ?? 587);
   }
 
   get mailSecure(): boolean {
-    return this.config.get<boolean>('MAIL_SECURE', this.mailPort === 465);
+    const raw = this.config.get('MAIL_SECURE');
+    if (raw !== undefined) {
+      return String(raw).toLowerCase() === 'true';
+    }
+    return this.mailPort === 465;
   }
 
   get mailUser(): string | undefined {
