@@ -47,7 +47,6 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<{ message: string }> {
-    this.mail.assertConfigured();
     const email = dto.email.trim().toLowerCase();
     const verificationToken = randomBytes(32).toString('base64url');
     const passwordHash = await argon2.hash(dto.password, {
