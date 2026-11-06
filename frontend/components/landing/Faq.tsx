@@ -11,29 +11,39 @@ import { useReducedMotionPreference } from "../../animations/hooks/useReducedMot
 
 const questions = [
   {
-    question: "Can I create an invoice without an account?",
+    question: "Is Invoice Studio really free?",
     answer:
-      "Yes. The public invoice builder opens without signing in. Your current draft stays in the browser tab and is not saved to an account.",
+      "Yes. Invoice Studio is built as a 100% free invoice engine. Create, customize, and send professional invoices without a subscription.",
   },
   {
-    question: "Do totals update as I edit?",
+    question: "Can I customize my invoice currency and tax rates?",
     answer:
-      "Yes. Line totals, discount, tax, shipping, paid amount, and balance update from the same calculation engine used by the invoice builder.",
+      "Yes. Set the currency and tax details according to your billing needs. Your invoice totals update automatically as you enter the information.",
   },
   {
-    question: "How do WhatsApp and email sharing work?",
+    question: "How does WhatsApp forwarding work?",
     answer:
-      "Each action opens a prefilled message draft in WhatsApp or your email app. Review the details and confirm sending in that app; Invoice Studio does not send the message for you.",
+      "Generate your invoice and choose WhatsApp when you're ready to send it. Invoice Studio creates a direct link to forward the invoice to your client.",
   },
   {
-    question: "Can I share a PDF from my device?",
+    question: "Can I send invoices by email?",
     answer:
-      "Download the A4 PDF directly. On browsers and devices that support file sharing, the native share action can attach that PDF; other devices can share invoice details only.",
+      "You can dispatch your invoice directly through email. The invoice is prepared as a clean, professional PDF attachment. Simply enter the recipient details.",
+  },
+  {
+    question: "Can I preview my invoice before sending it?",
+    answer:
+      "Yes. Review your invoice in a real-time A4 preview before forwarding it. Changes to your details and calculations are reflected as you edit.",
+  },
+  {
+    question: "Can I choose different invoice templates?",
+    answer:
+      "Yes. Invoice Studio includes multiple professional invoice styles. Choose from options such as Nevon Executive, Modern Minimal, and Classic Corporate.",
   },
 ];
 
 export default function Faq() {
-  const [openItems, setOpenItems] = useState(() => new Set([0]));
+  const [openItems, setOpenItems] = useState(() => new Set(questions.map((_, i) => i)));
   const reduceMotion = useReducedMotionPreference();
 
   function toggleQuestion(index: number) {
@@ -59,10 +69,13 @@ export default function Faq() {
     >
       <motion.header className="faq-heading" variants={revealItemVariants}>
         <h2>
-          Frequently Asked <span>Questions</span>
+          Frequently Asked <span>Question</span>
         </h2>
         <p>
-          What stays local, how totals work, and what happens when you choose to share.
+          Quick answers to the most common questions about creating,
+          customizing, and sending invoices
+          <br />
+          with Invoice Studio.
         </p>
       </motion.header>
       <motion.div className="faq-grid" variants={staggerVariants}>

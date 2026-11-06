@@ -1,170 +1,113 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
-import { motion } from "motion/react";
-import { calculateInvoice } from "../../lib/invoice/calculations";
-import type { Invoice } from "../../lib/invoice/types";
-import InvoicePreview from "../invoices/InvoicePreview";
-import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { revealVariants } from "../../animations/variants/landing";
+import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
-const initialInvoice: Invoice = {
-  id: "landing-demo",
-  invoiceNumber: "INV-DEMO-2042",
-  currency: "USD",
-  issuedAt: "2026-11-06",
-  dueAt: "2026-11-20",
-  sender: {
-    name: "North Studio",
-    email: "studio@example.test",
-    phone: "",
-    address: "48 Market Street, Portland",
-  },
-  client: {
-    name: "Alex Morgan",
-    email: "",
-    phone: "",
-    address: "",
-  },
-  items: [
-    {
-      id: "demo-design",
-      description: "Design consultation",
-      quantity: "2",
-      unitPrice: "350",
-    },
-  ],
-  taxRate: "0.08",
-  discountType: "FIXED",
-  discountValue: "25",
-  shippingAmount: "12",
-  paidAmount: "100",
-  paymentTerms: "Payment due within 14 days.",
-  notes: "Thank you for working with North Studio.",
-};
+const channels = [
+  { id: "email", label: "Email dispatch", title: "DELIVERY / EMAIL" },
+  { id: "whatsapp", label: "WhatsApp forwarding", title: "DELIVERY / WHATSAPP" },
+  { id: "link", label: "Web link", title: "DELIVERY / WEB LINK" },
+] as const;
 
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
+function InvoiceEmailPreview({
+  channel,
+  reduceMotion,
+}: {
+  channel: string;
+  reduceMotion: boolean;
+}) {
+  const message =
+    channel === "whatsapp"
+      ? "Invoice ready to share on WhatsApp"
+      : channel === "link"
+        ? "Secure invoice link ready to share"
+        : "Invoice attached and ready for dispatch";
+
+  return (
+    <div className="delivery-preview">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          className="delivery-preview-content"
+          key={channel}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: 0.17, ease: "easeOut" }}
+        >
+          <div className="preview-toolbar">
+            <span>{channels.find((item) => item.id === channel)?.title}</span>
+            <span>INVOICE STUDIO</span>
+          </div>
+          <div className="email-window">
+            <div className="email-window-head">
+              <span>New message</span>
+              <span>•••</span>
+            </div>
+            <div className="email-to">
+              <span>To</span>
+              <strong>account@acmecorp.com</strong>
+            </div>
+            <div className="attachment-card">
+              <span className="pdf-icon">PDF</span>
+              <span>
+                <strong>INV-2026-0084.pdf</strong>
+                <small>A4 document · Ready to attach</small>
+              </span>
+            </div>
+            <div className="delivery-status">
+              <span />
+              <p>{message}</p>
+            </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
 }
 
 export default function OneInvoice() {
-  const [clientName, setClientName] = useState(initialInvoice.client.name);
-  const [quantity, setQuantity] = useState("2");
-  const [unitPrice, setUnitPrice] = useState("350");
+  const [activeChannel, setActiveChannel] = useState("email");
   const reduceMotion = useReducedMotionPreference();
-
-  const invoice = useMemo<Invoice>(
-    () => ({
-      ...initialInvoice,
-      client: { ...initialInvoice.client, name: clientName },
-      items: [
-        {
-          ...initialInvoice.items[0],
-          quantity,
-          unitPrice,
-        },
-      ],
-    }),
-    [clientName, quantity, unitPrice],
-  );
-  const calculation = useMemo(
-    () =>
-      calculateInvoice({
-        items: invoice.items,
-        taxRate: invoice.taxRate,
-        discountType: invoice.discountType,
-        discountValue: invoice.discountValue,
-        shippingAmount: invoice.shippingAmount,
-        paidAmount: invoice.paidAmount,
-      }),
-    [invoice],
-  );
 
   return (
     <motion.section
       className="one-invoice-section"
-      id="live-demo"
-      aria-labelledby="live-demo-title"
+      id="why-us"
       initial={reduceMotion ? false : "hidden"}
       whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: 0.25 }}
       variants={revealVariants}
     >
       <div className="delivery-copy">
-        <p className="section-eyebrow">TRY THE LIVE PREVIEW</p>
-        <h2 id="live-demo-title">Edit a detail. See the invoice respond.</h2>
+        <h2>
+          One Invoice.
+          <br />
+          <span>Your way to deliver</span>
+        </h2>
         <p>
-          This sample uses the same invoice calculation engine and A4 preview as
-          the builder. Change the client, quantity, or price to see the document
-          and balance update together.
+          Choose the channel that makes sense for the client. Keep the handoff
+          simple and the document consistent.
         </p>
-        <div className="demo-controls">
-          <div className="demo-field">
-            <label htmlFor="demo-client-name">Client name</label>
-            <input
-              id="demo-client-name"
-              type="text"
-              value={clientName}
-              onChange={(event) => setClientName(event.currentTarget.value)}
-              autoComplete="off"
-            />
-          </div>
-          <div className="demo-field-pair">
-            <div className="demo-field">
-              <label htmlFor="demo-quantity">Quantity</label>
-              <input
-                id="demo-quantity"
-                type="number"
-                min="0.0001"
-                step="1"
-                inputMode="decimal"
-                value={quantity}
-                onChange={(event) => setQuantity(event.currentTarget.value)}
-              />
-            </div>
-            <div className="demo-field">
-              <label htmlFor="demo-unit-price">Unit price (USD)</label>
-              <input
-                id="demo-unit-price"
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={unitPrice}
-                onChange={(event) => setUnitPrice(event.currentTarget.value)}
-              />
-            </div>
-          </div>
-          <output className="demo-total" aria-live="polite" aria-atomic="true">
-            <span>Invoice total</span>
-            <strong>{formatMoney(calculation.totalAmount, invoice.currency)}</strong>
-          </output>
+        <div className="delivery-options" aria-label="Invoice delivery channel">
+          {channels.map((channel) => (
+            <button
+              key={channel.id}
+              type="button"
+              className={`delivery-option${
+                activeChannel === channel.id ? " is-active" : ""
+              }`}
+              aria-pressed={activeChannel === channel.id}
+              onClick={() => setActiveChannel(channel.id)}
+            >
+              <span>{channel.label}</span>
+              {activeChannel === channel.id && <span aria-hidden="true">↗</span>}
+            </button>
+          ))}
         </div>
-        <p className="demo-disclosure">
-          Sample details are for demonstration only. Your own invoice draft is
-          kept in this tab and is not saved automatically.
-        </p>
-        <Link className="demo-create-link" href="/create">
-          Make your own invoice <span aria-hidden="true">↗</span>
-        </Link>
       </div>
-
-      <div className="live-demo-preview" aria-label="Interactive A4 invoice preview">
-        <InvoicePreview
-          invoice={invoice}
-          calculation={calculation}
-          showShareActions={false}
-        />
-      </div>
+      <InvoiceEmailPreview channel={activeChannel} reduceMotion={reduceMotion} />
     </motion.section>
   );
 }

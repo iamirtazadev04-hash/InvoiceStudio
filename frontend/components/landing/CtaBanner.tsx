@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "motion/react";
-import Link from "next/link";
 import { revealVariants } from "../../animations/variants/landing";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
@@ -18,21 +17,31 @@ export default function CtaBanner() {
       variants={revealVariants}
     >
       <div className="cta-copy">
-        <h2>Ready to create your next invoice?</h2>
+        <h2>
+          <span>Ready to elevate your </span>
+          <span>billing standard?</span>
+        </h2>
         <p>
-          Start a local draft, check every detail, then download or open a draft to share.
+          Create professional invoices, simplify delivery, and give every
+          transaction
+          <br />
+          a better presentation.
         </p>
       </div>
-      <motion.div
+      <motion.a
         className="button-gold cta-button"
+        href="#top"
         whileHover={reduceMotion ? undefined : { scale: 1.025 }}
         whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       >
-        <Link href="/create">
-          <span>Create Invoice Free</span>
-          <span aria-hidden="true">↗</span>
-        </Link>
-      </motion.div>
+        <span>Get Started Free - No Credit Card Required</span>
+        <img
+          src="/figma/arrow-button.svg"
+          width="24"
+          height="24"
+          alt=""
+        />
+      </motion.a>
     </motion.section>
   );
 }

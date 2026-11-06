@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 
 const links = [
+  { label: "About Us", href: "#about" },
   { label: "Features", href: "#features" },
-  { label: "Live preview", href: "#live-demo" },
-  { label: "FAQ", href: "#faqs" },
+  { label: "Templates", href: "#templates" },
+  { label: "Why Us", href: "#why-us" },
+  { label: "FAQS", href: "#faqs" },
 ];
 
 export default function Navbar() {
@@ -15,10 +16,9 @@ export default function Navbar() {
   return (
     <header className="landing-header">
       <nav className="landing-nav" aria-label="Main navigation">
-        <Link className="nav-logo" href="/" aria-label="Invoice Studio home">
-          <span className="nav-logo-mark" aria-hidden="true">N</span>
-          <span>INVOICE STUDIO</span>
-        </Link>
+        <a className="nav-logo" href="#top">
+          Logo
+        </a>
         <button
           className="nav-toggle"
           type="button"
@@ -36,24 +36,26 @@ export default function Navbar() {
             </a>
           ))}
           <div className="nav-mobile-actions">
-            <Link href="/login" onClick={() => setMenuOpen(false)}>
-              Sign in
-            </Link>
-            <Link
+            <a href="/login" onClick={() => setMenuOpen(false)}>
+              Log In
+            </a>
+            <a
               className="nav-mobile-cta"
-              href="/create"
+              href="/signup"
               onClick={() => setMenuOpen(false)}
             >
-              Create Invoice Free
-            </Link>
+              Get Started
+            </a>
           </div>
         </div>
         <div className="nav-actions">
-          <Link className="nav-login" href="/login">Sign in</Link>
-          <Link className="nav-cta" href="/create">
-            <span>Create Invoice Free</span>
-            <span aria-hidden="true">↗</span>
-          </Link>
+          <a className="nav-login" href="/login">
+            Log In
+          </a>
+          <a className="nav-cta" href="/signup">
+            <span>Get Started</span>
+            <img src="/figma/arrow.svg" width="13" height="12" alt="" />
+          </a>
         </div>
       </nav>
     </header>
