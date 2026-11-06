@@ -18,6 +18,7 @@ export default function SignupForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,20 +35,31 @@ export default function SignupForm() {
 
     setSubmitting(true);
     try {
-      await postAuthAction("register", {
+      const regResponse = await postAuthAction("register", {
         fullName: fullName.trim(),
         email: email.trim(),
         organizationName: fullName.trim(),
         password,
       });
 
-      // Auto-login immediately after account creation for seamless onboarding
+      const emailRequired = Boolean(
+        regResponse.message &&
+          regResponse.message.toLowerCase().includes("check your email"),
+      );
+
+      if (emailRequired) {
+        setNeedsEmailVerification(true);
+        setSubmitted(true);
+        return;
+      }
+
+      // If auto-verified, attempt direct login for seamless onboarding
       try {
         await loginAuthUser(email.trim(), password);
         router.push("/dashboard");
         return;
       } catch {
-        // If auto-login fails, show friendly success state with direct login link
+        setNeedsEmailVerification(false);
         setSubmitted(true);
       }
     } catch (submitError) {
@@ -62,6 +74,26 @@ export default function SignupForm() {
   }
 
   if (submitted) {
+    if (needsEmailVerification) {
+      return (
+        <div className="auth-success-panel" role="status">
+          <span className="auth-success-icon" aria-hidden="true">
+            📧
+          </span>
+          <h2>Check your inbox</h2>
+          <p>
+            We sent a verification link to <strong>{email}</strong>. Please check your email and click the link to activate your account.
+          </p>
+          <Link className="auth-submit" href={`/verify-email?email=${encodeURIComponent(email)}`}>
+            Didn&apos;t get the email? Resend
+          </Link>
+          <p className="auth-switch">
+            Already verified? <Link href="/login">Sign In</Link>
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="auth-success-panel" role="status">
         <span className="auth-success-icon" aria-hidden="true">
