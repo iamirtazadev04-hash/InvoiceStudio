@@ -1,18 +1,14 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { configureApp } from './app-setup';
 import type { IncomingMessage, ServerResponse } from 'http';
+import type { INestApplication } from '@nestjs/common';
 
-let appInstance: any;
+let appInstance: INestApplication | undefined;
 
-async function bootstrapApp() {
+async function bootstrapApp(): Promise<INestApplication> {
   if (!appInstance) {
-    const importDynamic = new Function('modulePath', 'return import(modulePath)');
-    await importDynamic('reflect-metadata');
-    const nestCore = await importDynamic('@nestjs/core');
-    const { NestFactory } = nestCore.default || nestCore;
-    const appModule = await importDynamic('./app.module.js');
-    const { AppModule } = appModule.default || appModule;
-    const appSetup = await importDynamic('./app-setup.js');
-    const { configureApp } = appSetup.default || appSetup;
-
     appInstance = await NestFactory.create(AppModule, { bufferLogs: true });
     configureApp(appInstance);
     await appInstance.init();
@@ -52,5 +48,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 }
 
+// Support CommonJS export for @vercel/node
 module.exports = handler;
 module.exports.default = handler;
