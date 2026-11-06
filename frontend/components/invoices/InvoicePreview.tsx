@@ -1,0 +1,405 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
+import type { Invoice } from "../../lib/invoice/types";
+import {
+  downloadInvoiceElement,
+  invoicePdfFilename,
+} from "./invoicePdfExport";
+import { createInvoicePreviewModel } from "./invoicePreviewModel";
+import styles from "./InvoicePreview.module.css";
+
+type InvoicePreviewProps = {
+  invoice: Invoice;
+  calculation: InvoiceCalculationResult;
+  onExportStateChange?: (isExporting: boolean) => void;
+};
+
+type PrintState = "idle" | "preparing" | "dialog" | "error";
+type PdfExportState = "idle" | "preparing" | "exporting" | "success" | "error";
+
+function displayValue(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return "—";
+  }
+  return String(value);
+}
+
+function formatDate(value: string): string {
+  if (!value) return "—";
+  const date = new Date(value + "T00:00:00");
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 4,
+    }).format(value);
+  } catch {
+    return currency + " " + value.toFixed(2);
+  }
+}
+
+function formatInputMoney(
+  value: string | number | null | undefined,
+  currency: string,
+): string {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return "—";
+  }
+  const amount = Number(value);
+  return Number.isFinite(amount) ? formatMoney(amount, currency) : String(value);
+}
+
+function createPrintName(invoiceNumber: string): string {
+  const safeNumber = invoiceNumber.trim().replace(/[^\w.-]+/g, "-");
+  return "Invoice-" + (safeNumber || "Draft");
+}
+
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
+export default function InvoicePreview({
+  invoice,
+  calculation,
+  onExportStateChange,
+}: InvoicePreviewProps) {
+  const previewRef = useRef<HTMLElement | null>(null);
+  const previousTitle = useRef<string | null>(null);
+  const exportLock = useRef(false);
+  const [printState, setPrintState] = useState<PrintState>("idle");
+  const [pdfExportState, setPdfExportState] = useState<PdfExportState>("idle");
+  const [pdfExportError, setPdfExportError] = useState("");
+  const [pdfExportStyle, setPdfExportStyle] = useState(false);
+
+  const preview = createInvoicePreviewModel(invoice, calculation);
+
+  useEffect(() => {
+    function finishPrint() {
+      if (previousTitle.current !== null) {
+        document.title = previousTitle.current;
+        previousTitle.current = null;
+      }
+      setPrintState("idle");
+    }
+
+    window.addEventListener("afterprint", finishPrint);
+    return () => {
+      window.removeEventListener("afterprint", finishPrint);
+      if (previousTitle.current !== null) {
+        document.title = previousTitle.current;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (pdfExportState === "success" || pdfExportState === "error") {
+      setPdfExportState("idle");
+      setPdfExportError("");
+    }
+  }, [invoice, calculation]);
+
+  async function handleDownloadPdf() {
+    if (exportLock.current || !previewRef.current) return;
+
+    exportLock.current = true;
+    onExportStateChange?.(true);
+    setPdfExportError("");
+    setPdfExportState("preparing");
+    setPdfExportStyle(true);
+
+    try {
+      await document.fonts.ready;
+      await nextPaint();
+
+      const target = previewRef.current;
+      if (!target) throw new Error("The invoice preview is not ready.");
+
+      const images = Array.from(target.querySelectorAll("img"));
+      await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+      await nextPaint();
+
+      setPdfExportState("exporting");
+      await downloadInvoiceElement(
+        target,
+        invoicePdfFilename(invoice.invoiceNumber),
+      );
+      setPdfExportState("success");
+    } catch (error) {
+      console.error("Could not export the invoice PDF.", error);
+      setPdfExportError(
+        error instanceof Error
+          ? error.message
+          : "PDF download failed. Please try again.",
+      );
+      setPdfExportState("error");
+    } finally {
+      setPdfExportStyle(false);
+      onExportStateChange?.(false);
+      exportLock.current = false;
+    }
+  }
+
+  async function handlePrint() {
+    if (printState === "preparing" || !previewRef.current) return;
+
+    setPrintState("preparing");
+    try {
+      // Wait for fonts, any future inline images, and React's committed preview DOM.
+      await document.fonts.ready;
+      const images = Array.from(previewRef.current.querySelectorAll("img"));
+      await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+      await nextPaint();
+
+      if (typeof window.print !== "function") {
+        throw new Error("Printing is not available in this browser.");
+      }
+
+      previousTitle.current = document.title;
+      document.title = createPrintName(invoice.invoiceNumber);
+      setPrintState("dialog");
+      await nextPaint();
+      window.print();
+    } catch (error) {
+      if (previousTitle.current !== null) {
+        document.title = previousTitle.current;
+        previousTitle.current = null;
+      }
+      setPrintState("error");
+      if (error instanceof Error) {
+        console.error("Could not open the invoice print dialog.", error);
+      }
+    }
+  }
+
+  const printMessage =
+    printState === "preparing"
+      ? "Preparing your A4 invoice…"
+      : printState === "dialog"
+        ? "In the print dialog, choose Save as PDF to download."
+        : printState === "error"
+          ? "Could not open printing. Try your browser’s Print command."
+          : "";
+
+  return (
+    <section className={styles.previewSection} aria-labelledby="invoice-preview-title">
+      <div className={styles.previewToolbar}>
+        <div>
+          <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
+          <h2 id="invoice-preview-title">A4 invoice</h2>
+        </div>
+        <div className={styles.previewActions}>
+          <button
+            className={styles.printButton}
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={pdfExportState === "preparing" || pdfExportState === "exporting"}
+            aria-busy={pdfExportState === "preparing" || pdfExportState === "exporting"}
+          >
+            {pdfExportState === "preparing"
+              ? "Preparing…"
+              : pdfExportState === "exporting"
+                ? "Generating PDF…"
+                : "Download PDF"}
+          </button>
+          <button
+            className={styles.secondaryButton}
+            type="button"
+            onClick={handlePrint}
+            disabled={printState === "preparing"}
+            aria-busy={printState === "preparing"}
+          >
+            {printState === "preparing" ? "Preparing…" : "Print"}
+          </button>
+        </div>
+      </div>
+      <p className={styles.printInstructions}>
+        Download the rendered invoice directly, or use Print to open your browser’s print dialog.
+      </p>
+      <p
+        className={printState === "error" ? styles.printError : styles.printStatus}
+        role={printState === "error" ? "alert" : "status"}
+        aria-live="polite"
+      >
+        {printMessage}
+      </p>
+      <p
+        className={pdfExportState === "error" ? styles.printError : styles.printStatus}
+        role={pdfExportState === "error" ? "alert" : "status"}
+        aria-live="polite"
+      >
+        {pdfExportState === "preparing"
+          ? "Preparing the A4 invoice…"
+          : pdfExportState === "exporting"
+            ? "Generating and downloading the PDF…"
+            : pdfExportState === "success"
+              ? "PDF downloaded as " + invoicePdfFilename(invoice.invoiceNumber)
+              : pdfExportState === "error"
+                ? pdfExportError || "PDF download failed. Please try again."
+                : ""}
+      </p>
+
+      <div className={styles.previewViewport}>
+        <div>
+          <article
+            ref={previewRef}
+            className={styles.paper + (pdfExportStyle ? " " + styles.pdfExport : "")}
+            aria-label={"Invoice " + displayValue(preview.invoiceNumber)}
+          >
+            <header className={styles.documentHeader}>
+              <div>
+                <p className={styles.documentEyebrow}>INVOICE</p>
+                <h3>{displayValue(preview.sender.name)}</h3>
+                {preview.sender.email ? <p>{preview.sender.email}</p> : null}
+                {preview.sender.phone ? <p>{preview.sender.phone}</p> : null}
+                {preview.sender.address ? (
+                  <p className={styles.address}>{preview.sender.address}</p>
+                ) : null}
+              </div>
+              <div className={styles.documentMark} aria-hidden="true">
+                IS
+              </div>
+            </header>
+
+            <div className={styles.invoiceTitleRow}>
+              <h4>Invoice</h4>
+              <strong>{displayValue(preview.invoiceNumber)}</strong>
+            </div>
+
+            <section className={styles.parties} aria-label="Invoice parties and dates">
+              <div>
+                <h5>Bill to</h5>
+                <strong>{displayValue(preview.client.name)}</strong>
+                {preview.client.company ? <p>{preview.client.company}</p> : null}
+                {preview.client.email ? <p>{preview.client.email}</p> : null}
+                {preview.client.phone ? <p>{preview.client.phone}</p> : null}
+                {preview.client.address ? (
+                  <p className={styles.address}>{preview.client.address}</p>
+                ) : null}
+              </div>
+              <dl className={styles.invoiceDates}>
+                <div>
+                  <dt>Issue date</dt>
+                  <dd>{formatDate(preview.issuedAt)}</dd>
+                </div>
+                <div>
+                  <dt>Due date</dt>
+                  <dd>{formatDate(preview.dueAt)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <table className={styles.itemsTable}>
+              <thead>
+                <tr>
+                  <th scope="col">Description</th>
+                  <th scope="col">Quantity</th>
+                  <th scope="col">Unit price</th>
+                  <th scope="col">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.items.length > 0 ? (
+                  preview.items.map((item) => (
+                    <tr key={item.id}>
+                      <th scope="row">{displayValue(item.description)}</th>
+                      <td>{displayValue(item.quantity)}</td>
+                      <td>{formatInputMoney(item.unitPrice, preview.currency)}</td>
+                      <td>{formatMoney(item.amount, preview.currency)}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td className={styles.emptyItems} colSpan={4}>
+                      No invoice items added.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            <div className={styles.documentBottom}>
+              <div className={styles.documentNotes}>
+                {preview.paymentTerms ? (
+                  <section>
+                    <h5>Payment terms</h5>
+                    <p>{preview.paymentTerms}</p>
+                  </section>
+                ) : null}
+                {preview.notes ? (
+                  <section>
+                    <h5>Notes</h5>
+                    <p>{preview.notes}</p>
+                  </section>
+                ) : null}
+                {!preview.paymentTerms && !preview.notes ? (
+                  <p className={styles.thankYou}>Thank you for your business.</p>
+                ) : null}
+              </div>
+
+              <dl className={styles.documentTotals}>
+                <div>
+                  <dt>Subtotal</dt>
+                  <dd>{formatMoney(preview.subtotal, preview.currency)}</dd>
+                </div>
+                {preview.discountType && preview.discountType !== "NONE" ? (
+                  <div>
+                    <dt>
+                      Discount
+                      {preview.discountType === "PERCENTAGE" &&
+                      preview.discountValue !== undefined &&
+                      preview.discountValue !== null &&
+                      String(preview.discountValue).trim() !== ""
+                        ? " (" + displayValue(preview.discountValue) + "%)"
+                        : ""}
+                    </dt>
+                    <dd>−{formatMoney(preview.discountAmount, preview.currency)}</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>Tax</dt>
+                  <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Shipping</dt>
+                  <dd>{formatMoney(preview.shippingAmount, preview.currency)}</dd>
+                </div>
+                <div className={styles.grandTotal}>
+                  <dt>Total</dt>
+                  <dd>{formatMoney(preview.totalAmount, preview.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Paid</dt>
+                  <dd>−{formatMoney(preview.paidAmount, preview.currency)}</dd>
+                </div>
+                <div className={styles.balance}>
+                  <dt>Remaining balance</dt>
+                  <dd>{formatMoney(preview.remainingBalance, preview.currency)}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <footer className={styles.documentFooter}>
+              <span>{displayValue(preview.sender.name)}</span>
+              <span>{displayValue(preview.invoiceNumber)}</span>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
