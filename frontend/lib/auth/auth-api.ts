@@ -264,6 +264,42 @@ export async function loginAuthUser(
   };
 }
 
+export async function socialLoginAuthUser(
+  idToken: string,
+): Promise<LoginResponse> {
+  const payload = await postAuth("social-login", { idToken });
+  if (
+    !isRecord(payload) ||
+    typeof payload.accessToken !== "string" ||
+    typeof payload.expiresIn !== "number"
+  ) {
+    throw new Error("The account service returned an unexpected response.");
+  }
+
+  const user = payload.user;
+  if (
+    !isRecord(user) ||
+    typeof user.id !== "string" ||
+    typeof user.email !== "string" ||
+    typeof user.fullName !== "string"
+  ) {
+    throw new Error("The account service returned an unexpected response.");
+  }
+
+  const userData = {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+  };
+  persistSession(payload.accessToken, userData);
+
+  return {
+    accessToken: payload.accessToken,
+    expiresIn: payload.expiresIn,
+    user: userData,
+  };
+}
+
 export function getAccessToken(): string | null {
   if (!accessToken && typeof window !== "undefined") {
     try {

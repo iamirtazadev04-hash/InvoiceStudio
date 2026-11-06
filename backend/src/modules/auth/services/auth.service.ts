@@ -17,6 +17,9 @@ import { RegisterDto } from '../dto/register.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { EmailDto } from '../dto/email.dto';
 import { VerificationTokenDto } from '../dto/verification-token.dto';
+import { FirebaseSocialLoginDto } from '../dto/firebase-social-login.dto';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { AuthMailService } from './auth-mail.service';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -356,6 +359,187 @@ export class AuthService {
       ? user.memberships.find((item) => item.organizationId === dto.organizationId)
       : user.memberships[0];
     if (!membership) throw new UnauthorizedException('Invalid email or password');
+    return this.createSession(user, membership.organizationId, request);
+  }
+
+  async socialLogin(
+    dto: FirebaseSocialLoginDto,
+    request: { ip?: string; userAgent?: string },
+  ): Promise<AuthResult> {
+    const app =
+      getApps().length > 0
+        ? getApps()[0]!
+        : initializeApp({ projectId: this.config.firebaseProjectId });
+
+    let decoded: { email?: string; name?: string };
+    try {
+      decoded = await getAuth(app).verifyIdToken(dto.idToken);
+    } catch (tokenError) {
+      this.logger.warn(
+        `Firebase token verification failed: ${
+          tokenError instanceof Error ? tokenError.message : String(tokenError)
+        }`,
+      );
+      throw new UnauthorizedException('Invalid or expired social authentication token');
+    }
+
+    if (!decoded.email) {
+      throw new BadRequestException('Social account has no email address associated');
+    }
+
+    const email = decoded.email.trim().toLowerCase();
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        status: true,
+        emailVerifiedAt: true,
+        memberships: {
+          orderBy: { joinedAt: 'asc' },
+          select: { organizationId: true },
+        },
+      },
+    });
+
+    if (!user) {
+      const name = (decoded.name || email.split('@')[0] || 'User').trim();
+      const slugBase =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 130) || 'workspace';
+      const slug = `${slugBase}-${randomBytes(4).toString('hex')}`;
+      const dummyPassword = randomBytes(32).toString('hex');
+      const passwordHash = await argon2.hash(dummyPassword, {
+        type: argon2.argon2id,
+        memoryCost: 19456,
+        timeCost: 2,
+        parallelism: 1,
+      });
+
+      user = await this.prisma.$transaction(async (transaction) => {
+        const roleIds = new Map<RoleCode, string>();
+        const roleNames: Record<RoleCode, string> = {
+          OWNER: 'Owner',
+          ADMIN: 'Admin',
+          MEMBER: 'Member',
+          GUEST: 'Guest',
+        };
+
+        for (const roleCode of Object.values(RoleCode)) {
+          const role = await transaction.role.upsert({
+            where: { code: roleCode },
+            create: { code: roleCode, name: roleNames[roleCode] },
+            update: {},
+          });
+          roleIds.set(roleCode, role.id);
+
+          for (const permissionKey of DEFAULT_ROLE_PERMISSIONS[roleCode]) {
+            const permission = await transaction.permission.upsert({
+              where: { key: permissionKey },
+              create: { key: permissionKey },
+              update: {},
+            });
+            await transaction.rolePermission.upsert({
+              where: {
+                roleId_permissionId: { roleId: role.id, permissionId: permission.id },
+              },
+              create: { roleId: role.id, permissionId: permission.id },
+              update: {},
+            });
+          }
+        }
+
+        const newUser = await transaction.user.create({
+          data: {
+            email,
+            fullName: name,
+            passwordHash,
+            emailVerifiedAt: new Date(),
+          },
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            status: true,
+            emailVerifiedAt: true,
+          },
+        });
+
+        const organization = await transaction.organization.create({
+          data: { name: `${name}'s Workspace`, slug },
+          select: { id: true },
+        });
+
+        await transaction.organizationMember.create({
+          data: {
+            userId: newUser.id,
+            organizationId: organization.id,
+            roleId: roleIds.get(RoleCode.OWNER)!,
+          },
+        });
+
+        return {
+          ...newUser,
+          memberships: [{ organizationId: organization.id }],
+        };
+      });
+    } else {
+      if (user.status !== UserStatus.ACTIVE) {
+        throw new UnauthorizedException('Your account is inactive or suspended');
+      }
+
+      if (!user.emailVerifiedAt) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
+        });
+        user.emailVerifiedAt = new Date();
+      }
+
+      if (!user.memberships.length) {
+        const slugBase =
+          user.fullName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+            .slice(0, 130) || 'workspace';
+        const slug = `${slugBase}-${randomBytes(4).toString('hex')}`;
+
+        const ownerRole = await this.prisma.role.findUnique({
+          where: { code: RoleCode.OWNER },
+          select: { id: true },
+        });
+
+        const organization = await this.prisma.organization.create({
+          data: { name: `${user.fullName}'s Workspace`, slug },
+          select: { id: true },
+        });
+
+        if (ownerRole) {
+          await this.prisma.organizationMember.create({
+            data: {
+              userId: user.id,
+              organizationId: organization.id,
+              roleId: ownerRole.id,
+            },
+          });
+        }
+
+        user = {
+          ...user,
+          memberships: [{ organizationId: organization.id }],
+        };
+      }
+    }
+
+    const membership = user.memberships[0];
+    if (!membership) {
+      throw new UnauthorizedException('Workspace membership could not be resolved');
+    }
     return this.createSession(user, membership.organizationId, request);
   }
 

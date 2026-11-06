@@ -78,6 +78,10 @@ export class AppConfig {
     return 'Invoice Studio <irtazafiaz02@gmail.com>';
   }
 
+  get firebaseProjectId(): string {
+    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-decb1');
+  }
+
   get isProduction(): boolean {
     return this.environment === 'production';
   }

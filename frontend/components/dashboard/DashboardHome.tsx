@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  getAuthenticatedUser,
   logoutAuthUser,
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
@@ -155,8 +154,8 @@ function pageNumbers(current: number, total: number): number[] {
 
 export default function DashboardHome() {
   const router = useRouter();
-  const user = getAuthenticatedUser();
   const searchRef = useRef<HTMLInputElement>(null);
+  const [displayName, setDisplayName] = useState("John Jackson");
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -173,6 +172,7 @@ export default function DashboardHome() {
           router.replace("/login");
           return;
         }
+        setDisplayName(session.user.fullName?.trim() || "John Jackson");
         return listInvoices(controller.signal).then(setInvoices);
       })
       .catch((loadError: unknown) => {
@@ -192,6 +192,10 @@ export default function DashboardHome() {
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNavigationOpen(false);
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         searchRef.current?.focus();
@@ -206,7 +210,6 @@ export default function DashboardHome() {
     setPage(1);
   }, [query, statusFilter]);
 
-  const displayName = user?.fullName?.trim() || "John Jackson";
   const workspaceName = "The Nevon";
 
   const metrics = useMemo(() => {
@@ -307,7 +310,7 @@ export default function DashboardHome() {
         </Link>
 
         <div className="dash-sidebar-main">
-          <button className="dash-workspace" type="button">
+          <div className="dash-workspace">
             <span className="dash-workspace-avatar">
               <img src="/figma/dashboard/avatar.png" alt="" />
             </span>
@@ -320,7 +323,7 @@ export default function DashboardHome() {
               src="/figma/dashboard/chevron-down.svg"
               alt=""
             />
-          </button>
+          </div>
 
           <div className="dash-nav-groups">
             <div className="dash-nav-group">
@@ -494,7 +497,9 @@ export default function DashboardHome() {
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
                 <strong>
-                  {loading ? "—" : amount(metric.value, metric.currency)}
+                  {loading || error
+                    ? "—"
+                    : amount(metric.value, metric.currency)}
                 </strong>
               </article>
             ))}

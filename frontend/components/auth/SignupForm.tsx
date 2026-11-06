@@ -3,7 +3,11 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { postAuthAction, loginAuthUser } from "../../lib/auth/auth-api";
+import { postAuthAction, loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
+import {
+  signInWithGooglePopup,
+  signInWithGithubPopup,
+} from "../../lib/auth/firebase";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
@@ -68,6 +72,46 @@ export default function SignupForm() {
           ? submitError.message
           : "We could not create your account. Please try again.",
       );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignup() {
+    setError("");
+    setSubmitting(true);
+    try {
+      const idToken = await signInWithGooglePopup();
+      await socialLoginAuthUser(idToken);
+      router.push("/dashboard");
+    } catch (submitError: unknown) {
+      const msg =
+        submitError instanceof Error
+          ? submitError.message
+          : "Google sign-up failed.";
+      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
+        setError(msg);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGithubSignup() {
+    setError("");
+    setSubmitting(true);
+    try {
+      const idToken = await signInWithGithubPopup();
+      await socialLoginAuthUser(idToken);
+      router.push("/dashboard");
+    } catch (submitError: unknown) {
+      const msg =
+        submitError instanceof Error
+          ? submitError.message
+          : "GitHub sign-up failed.";
+      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -207,16 +251,18 @@ export default function SignupForm() {
         <button
           type="button"
           aria-label="Continue with Google"
-          onClick={() => setError("Google sign-in is not configured yet.")}
+          onClick={handleGoogleSignup}
+          disabled={submitting}
         >
           <img src="/figma/351aa.svg" alt="" />
         </button>
         <button
           type="button"
-          aria-label="Continue with Apple"
-          onClick={() => setError("Apple sign-in is not configured yet.")}
+          aria-label="Continue with GitHub"
+          onClick={handleGithubSignup}
+          disabled={submitting}
         >
-          <img src="/figma/3a880.svg" alt="" />
+          <img src="/figma/github.svg" alt="" />
         </button>
       </div>
       <div className="auth-switch">

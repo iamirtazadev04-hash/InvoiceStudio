@@ -19,8 +19,20 @@ export function validateEnvironment(
         ? true
         : false;
 
+  const mailUser = environment.MAIL_USER;
+  const mailPassword = environment.MAIL_PASSWORD;
+  if ((mailUser && !mailPassword) || (!mailUser && mailPassword)) {
+    throw new Error('MAIL_USER and MAIL_PASSWORD must be configured together');
+  }
+
   const publicUrl =
     environment.APP_PUBLIC_URL ?? 'https://invoice-studio-lyart.vercel.app';
+
+  if (nodeEnv === 'production') {
+    if (!publicUrl || !String(publicUrl).startsWith('https://')) {
+      throw new Error('Production requires an HTTPS APP_PUBLIC_URL');
+    }
+  }
 
   return {
     ...environment,

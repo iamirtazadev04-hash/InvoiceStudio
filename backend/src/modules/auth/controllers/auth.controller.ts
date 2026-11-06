@@ -22,6 +22,7 @@ import { RegisterDto } from '../dto/register.dto';
 import { EmailDto } from '../dto/email.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { VerificationTokenDto } from '../dto/verification-token.dto';
+import { FirebaseSocialLoginDto } from '../dto/firebase-social-login.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -82,6 +83,20 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.auth.login(dto, this.requestMetadata(request));
+    this.setRefreshCookie(response, result);
+    return this.publicResult(result);
+  }
+
+  @Public()
+  @Post('social-login')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async socialLogin(
+    @Body() dto: FirebaseSocialLoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.socialLogin(dto, this.requestMetadata(request));
     this.setRefreshCookie(response, result);
     return this.publicResult(result);
   }
