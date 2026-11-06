@@ -9,6 +9,8 @@ type PasswordFieldProps = {
   value: string;
   autoComplete: string;
   onChange: (value: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 };
 
 export default function PasswordField({
@@ -18,6 +20,8 @@ export default function PasswordField({
   value,
   autoComplete,
   onChange,
+  onFocus,
+  onBlur,
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
@@ -36,6 +40,8 @@ export default function PasswordField({
           name={name}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
+          onBlur={onBlur}
           autoComplete={autoComplete}
           minLength={8}
           maxLength={128}
@@ -48,7 +54,7 @@ export default function PasswordField({
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >
-        <img src="/figma/998c4.svg" alt="" />
+          <img src="/figma/998c4.svg" alt="" />
         </button>
       </span>
     </label>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
+import PasswordRequirements from "./PasswordRequirements";
 import ForgotPasswordForm from "./ForgotPasswordForm";
 
 export default function ResetPasswordForm() {
@@ -12,6 +13,7 @@ export default function ResetPasswordForm() {
   const [tokenReady, setTokenReady] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
@@ -83,6 +85,8 @@ export default function ResetPasswordForm() {
     );
   }
 
+  const showPasswordRequirements = isPasswordFocused || password.length > 0;
+
   return (
     <form className="auth-form auth-form--compact" onSubmit={handleSubmit}>
       <PasswordField
@@ -94,8 +98,15 @@ export default function ResetPasswordForm() {
           setPassword(value);
           setError("");
         }}
+        onFocus={() => setIsPasswordFocused(true)}
+        onBlur={() => setIsPasswordFocused(false)}
         autoComplete="new-password"
       />
+      {showPasswordRequirements && (
+        <div className="auth-password-rules-wrapper">
+          <PasswordRequirements password={password} />
+        </div>
+      )}
       <PasswordField
         id="reset-confirm-password"
         label="Confirm new password"

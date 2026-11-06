@@ -5,11 +5,13 @@ import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
+import PasswordRequirements from "./PasswordRequirements";
 
 export default function SignupForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export default function SignupForm() {
     return (
       <div className="auth-success-panel" role="status">
         <span className="auth-success-icon" aria-hidden="true">
-          ✓
+          🎉
         </span>
         <h2>Check your inbox</h2>
         <p>
@@ -60,7 +62,7 @@ export default function SignupForm() {
           email before logging in.
         </p>
         <Link className="auth-submit" href="/verify-email">
-          Didn’t get the email?
+          Didn&apos;t get the email?
         </Link>
         <p className="auth-switch">
           Already verified? <Link href="/login">Sign In</Link>
@@ -68,6 +70,8 @@ export default function SignupForm() {
       </div>
     );
   }
+
+  const showPasswordRequirements = isPasswordFocused || password.length > 0;
 
   return (
     <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
@@ -121,8 +125,17 @@ export default function SignupForm() {
           setPassword(value);
           setError("");
         }}
+        onFocus={() => setIsPasswordFocused(true)}
+        onBlur={() => setIsPasswordFocused(false)}
         autoComplete="new-password"
       />
+
+      {/* Password requirement buttons — shown when entering password */}
+      {showPasswordRequirements && (
+        <div className="auth-password-rules-wrapper">
+          <PasswordRequirements password={password} />
+        </div>
+      )}
 
       <label className="auth-terms">
         <input

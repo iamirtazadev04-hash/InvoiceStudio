@@ -8,22 +8,22 @@ export default function PasswordRequirements({
   password,
 }: PasswordRequirementsProps) {
   return (
-    <ul className="auth-password-rules" aria-label="Password requirements">
+    <div className="auth-password-rules" aria-label="Password requirements">
       {PASSWORD_RULES.map((rule) => {
         const valid = password.length > 0 && rule.test(password);
         return (
-          <li
-            className={valid ? "is-valid" : ""}
+          <div
             key={rule.id}
-            aria-label={`${rule.label}: ${valid ? "met" : "not met"}`}
+            className={`auth-pwd-btn ${valid ? "auth-pwd-btn--active" : "auth-pwd-btn--inactive"}`}
+            aria-label={`${rule.label}: ${valid ? "Condition met" : "Condition not met"}`}
           >
-            <span className="auth-rule-indicator" aria-hidden="true">
-              {valid ? "✓" : ""}
+            <span className="auth-pwd-btn-icon" aria-hidden="true">
+              {valid ? "✓" : "○"}
             </span>
-            {rule.label}
-          </li>
+            <span className="auth-pwd-btn-text">{rule.label}</span>
+          </div>
         );
       })}
-    </ul>
+    </div>
   );
 }
