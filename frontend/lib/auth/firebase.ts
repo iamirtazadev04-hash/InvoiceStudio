@@ -4,6 +4,8 @@ import {
   GoogleAuthProvider,
   GithubAuthProvider,
   signInWithPopup,
+  setPersistence,
+  browserLocalPersistence,
   type Auth,
 } from "firebase/auth";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
@@ -36,7 +38,14 @@ export const app: FirebaseApp =
 // Export Firebase Auth for Google and GitHub authentication
 export const firebaseAuth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
+
 export const githubProvider = new GithubAuthProvider();
+
+// Explicitly use local storage persistence to prevent missing initial state errors
+if (typeof window !== "undefined") {
+  setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
+}
 
 // Avoid initializing Analytics during server-side rendering
 export let analytics: Analytics | null = null;
@@ -53,11 +62,17 @@ if (typeof window !== "undefined") {
 }
 
 export async function signInWithGooglePopup(): Promise<string> {
+  if (typeof window !== "undefined") {
+    await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
+  }
   const result = await signInWithPopup(firebaseAuth, googleProvider);
   return result.user.getIdToken();
 }
 
 export async function signInWithGithubPopup(): Promise<string> {
+  if (typeof window !== "undefined") {
+    await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
+  }
   const result = await signInWithPopup(firebaseAuth, githubProvider);
   return result.user.getIdToken();
 }
