@@ -134,8 +134,8 @@ export class AuthController {
     response.cookie(this.config.refreshCookieName, result.refreshToken, {
       httpOnly: true,
       secure: this.config.isProduction,
-      sameSite: 'strict',
-      path: '/api/v1/auth',
+      sameSite: this.config.isProduction ? 'none' : 'lax',
+      path: '/',
       maxAge: this.config.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
     });
   }
@@ -144,8 +144,8 @@ export class AuthController {
     response.clearCookie(this.config.refreshCookieName, {
       httpOnly: true,
       secure: this.config.isProduction,
-      sameSite: 'strict',
-      path: '/api/v1/auth',
+      sameSite: this.config.isProduction ? 'none' : 'lax',
+      path: '/',
     });
   }
 }

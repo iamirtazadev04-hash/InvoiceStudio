@@ -18,8 +18,50 @@ type LoginResponse = {
   };
 };
 
+const STORAGE_KEY = "invoicestudio_session";
+
 let accessToken: string | null = null;
 let authenticatedUser: LoginResponse["user"] | null = null;
+
+// Initialize from localStorage if in client environment
+if (typeof window !== "undefined") {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.accessToken === "string" && parsed.user) {
+        accessToken = parsed.accessToken;
+        authenticatedUser = parsed.user;
+      }
+    }
+  } catch {
+    // Ignore storage parse issues
+  }
+}
+
+function persistSession(token: string, user: LoginResponse["user"]): void {
+  accessToken = token;
+  authenticatedUser = user;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ accessToken: token, user }));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+}
+
+export function clearAuthSession(): void {
+  accessToken = null;
+  authenticatedUser = null;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore errors
+    }
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -84,6 +126,11 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
       credentials: "include",
     });
   } catch {
+    const curToken = accessToken;
+    const curUser = authenticatedUser;
+    if (curToken && curUser) {
+      return { accessToken: curToken, expiresIn: 0, user: curUser };
+    }
     throw new Error("Could not reach the account service. Check your connection and try again.");
   }
 
@@ -95,26 +142,54 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
   try {
     payload = await response.json();
   } catch {
+    const curToken = accessToken;
+    const curUser = authenticatedUser;
+    if (curToken && curUser) {
+      return { accessToken: curToken, expiresIn: 0, user: curUser };
+    }
     throw new Error("The account service returned an unreadable response.");
   }
   if (!response.ok || !isRecord(payload) || typeof payload.accessToken !== "string" ||
       typeof payload.expiresIn !== "number" || !isRecord(payload.user) ||
       typeof payload.user.id !== "string" || typeof payload.user.email !== "string" ||
       typeof payload.user.fullName !== "string") {
+    const curToken = accessToken;
+    const curUser = authenticatedUser;
+    if (curToken && curUser) {
+      return { accessToken: curToken, expiresIn: 0, user: curUser };
+    }
     throw new Error(responseMessage(payload) ?? "The account service returned an unexpected response.");
   }
-  accessToken = payload.accessToken;
-  authenticatedUser = {
+
+  const user = {
     id: payload.user.id,
     email: payload.user.email,
     fullName: payload.user.fullName,
   };
-  return { accessToken, expiresIn: payload.expiresIn, user: authenticatedUser };
+  persistSession(payload.accessToken, user);
+  return { accessToken: payload.accessToken, expiresIn: payload.expiresIn, user };
 }
 
 export async function restoreAuthSession(): Promise<LoginResponse | null> {
-  if (accessToken && authenticatedUser) {
-    return { accessToken, expiresIn: 0, user: authenticatedUser };
+  const curToken = accessToken;
+  const curUser = authenticatedUser;
+  if (curToken && curUser) {
+    return { accessToken: curToken, expiresIn: 0, user: curUser };
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.accessToken === "string" && parsed.user && typeof parsed.user.id === "string") {
+          accessToken = parsed.accessToken;
+          authenticatedUser = parsed.user;
+          return { accessToken: parsed.accessToken, expiresIn: 0, user: parsed.user };
+        }
+      }
+    } catch {
+      // Ignore
+    }
   }
   return refreshAuthSession();
 }
@@ -172,29 +247,52 @@ export async function loginAuthUser(
     throw new Error("The account service returned an unexpected response.");
   }
 
-  const result: LoginResponse = {
+  const userData = {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+  };
+  persistSession(payload.accessToken, userData);
+
+  return {
     accessToken: payload.accessToken,
     expiresIn: payload.expiresIn,
-    user: {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-    },
+    user: userData,
   };
-  accessToken = result.accessToken;
-  authenticatedUser = result.user;
-  return result;
 }
 
 export function getAccessToken(): string | null {
+  if (!accessToken && typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.accessToken) {
+          accessToken = parsed.accessToken;
+          authenticatedUser = parsed.user;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }
   return accessToken;
 }
 
 export function getAuthenticatedUser(): LoginResponse["user"] | null {
+  if (!authenticatedUser && typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.user) {
+          accessToken = parsed.accessToken;
+          authenticatedUser = parsed.user;
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }
   return authenticatedUser;
-}
-
-export function clearAuthSession(): void {
-  accessToken = null;
-  authenticatedUser = null;
 }

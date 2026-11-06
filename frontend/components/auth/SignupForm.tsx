@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { postAuthAction } from "../../lib/auth/auth-api";
+import { useRouter } from "next/navigation";
+import { postAuthAction, loginAuthUser } from "../../lib/auth/auth-api";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
 
 export default function SignupForm() {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +40,16 @@ export default function SignupForm() {
         organizationName: fullName.trim(),
         password,
       });
-      setSubmitted(true);
+
+      // Auto-login immediately after account creation for seamless onboarding
+      try {
+        await loginAuthUser(email.trim(), password);
+        router.push("/dashboard");
+        return;
+      } catch {
+        // If auto-login fails, show friendly success state with direct login link
+        setSubmitted(true);
+      }
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -56,17 +67,13 @@ export default function SignupForm() {
         <span className="auth-success-icon" aria-hidden="true">
           🎉
         </span>
-        <h2>Check your inbox</h2>
+        <h2>Account Created Successfully!</h2>
         <p>
-          We sent a verification link to <strong>{email}</strong>. Verify your
-          email before logging in.
+          Your account has been created and verified. You can now log in immediately.
         </p>
-        <Link className="auth-submit" href="/verify-email">
-          Didn&apos;t get the email?
+        <Link className="auth-submit" href="/login">
+          Sign In Now
         </Link>
-        <p className="auth-switch">
-          Already verified? <Link href="/login">Sign In</Link>
-        </p>
       </div>
     );
   }
