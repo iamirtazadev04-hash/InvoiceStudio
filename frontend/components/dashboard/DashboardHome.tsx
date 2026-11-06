@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,13 +10,56 @@ import {
 } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 
+const PAGE_SIZE = 5;
+
 const navigation = [
-  { label: "Overview", href: "/dashboard", icon: "overview" },
-  { label: "Invoices", href: "/dashboard#invoice-list", icon: "invoice" },
-  { label: "Create Invoice", href: "/dashboard#invoice-list", icon: "create" },
-  { label: "Clients", href: "/dashboard#clients", icon: "clients" },
-  { label: "Templates", href: "/dashboard#templates", icon: "templates" },
+  {
+    label: "Invoices",
+    href: "/dashboard#invoice-list",
+    icon: "/figma/dashboard/nav-invoices.svg",
+    active: true,
+    showCount: true,
+  },
+  {
+    label: "Create Invoice",
+    href: "/create",
+    icon: "/figma/dashboard/nav-create.svg",
+  },
+  {
+    label: "Clients",
+    href: "/dashboard#clients",
+    icon: "/figma/dashboard/nav-clients.svg",
+  },
+  {
+    label: "Templates",
+    href: "/dashboard#templates",
+    icon: "/figma/dashboard/nav-templates.svg",
+  },
 ];
+
+const preferences = [
+  {
+    label: "Settings",
+    href: "/dashboard#settings",
+    icon: "/figma/dashboard/nav-settings.svg",
+  },
+  {
+    label: "Help & Support",
+    href: "/dashboard#help",
+    icon: "/figma/dashboard/nav-help.svg",
+  },
+];
+
+const statusFilters = [
+  { value: "ALL", label: "All status" },
+  { value: "PENDING", label: "Pending" },
+  { value: "PAID", label: "Paid" },
+  { value: "OVERDUE", label: "Overdue" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "CANCELLED", label: "Cancelled" },
+] as const;
+
+type StatusFilter = (typeof statusFilters)[number]["value"];
 
 function initials(name: string): string {
   return name
@@ -31,7 +74,7 @@ function amount(value: string | number, currency: string): string {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return "—";
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
       maximumFractionDigits: 2,
@@ -44,103 +87,82 @@ function amount(value: string | number, currency: string): string {
 function date(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
-    day: "numeric",
+    day: "2-digit",
     year: "numeric",
   }).format(parsed);
 }
 
-function DashboardIcon({ name }: { name: string }) {
-  const shared = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    strokeWidth: 1.7,
-    viewBox: "0 0 24 24",
-    "aria-hidden": true as const,
-  };
-
-  switch (name) {
-    case "overview":
-      return (
-        <svg {...shared}>
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
-          <rect x="13.5" y="3.5" width="7" height="7" rx="1" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="1" />
-          <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
-        </svg>
-      );
-    case "invoice":
-      return (
-        <svg {...shared}>
-          <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" />
-          <path d="M14 3.75v4h4M8.5 12h7M8.5 15.5h7" />
-        </svg>
-      );
-    case "create":
-      return (
-        <svg {...shared}>
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      );
-    case "clients":
-      return (
-        <svg {...shared}>
-          <circle cx="9" cy="8" r="3" />
-          <path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1M16 5.5a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 3.5 4.8V19" />
-        </svg>
-      );
-    case "templates":
-      return (
-        <svg {...shared}>
-          <rect x="4" y="4" width="16" height="16" rx="2" />
-          <path d="M8 8h8M8 12h8M8 16h4" />
-        </svg>
-      );
-    case "settings":
-      return (
-        <svg {...shared}>
-          <circle cx="12" cy="12" r="3" />
-          <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5L16.9 17a1.8 1.8 0 0 0-3.1 1.3v.2a1.8 1.8 0 0 1-3.6 0v-.2A1.8 1.8 0 0 0 7.1 17l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-1.3-3.1H3.2a1.8 1.8 0 0 1 0-3.6h.2A1.8 1.8 0 0 0 4.7 5.2l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3.1-1.3v-.2a1.8 1.8 0 0 1 3.6 0v.2A1.8 1.8 0 0 0 17 2.7l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 1.3 3.1h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-1.4 3.1Z" />
-        </svg>
-      );
-    case "help":
-      return (
-        <svg {...shared}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.8c-1.1 1.1-1.9 1.4-1.9 3M12 17.5h.01" />
-        </svg>
-      );
-    case "search":
-      return (
-        <svg {...shared}>
-          <circle cx="10.8" cy="10.8" r="6.8" />
-          <path d="m16 16 4 4" />
-        </svg>
-      );
-    case "bell":
-      return (
-        <svg {...shared}>
-          <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
-        </svg>
-      );
-    default:
-      return null;
-  }
+function sameMonth(value: string | null | undefined, reference: Date): boolean {
+  if (!value) return false;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return (
+    parsed.getFullYear() === reference.getFullYear() &&
+    parsed.getMonth() === reference.getMonth()
+  );
 }
 
 function statusLabel(status: InvoiceSummary["status"]): string {
-  return status.charAt(0) + status.slice(1).toLowerCase();
+  switch (status) {
+    case "SENT":
+      return "Pending";
+    case "VIEWED":
+      return "Viewed";
+    case "PAID":
+      return "Paid";
+    case "OVERDUE":
+      return "Overdue";
+    case "CANCELLED":
+      return "Cancelled";
+    default:
+      return "Draft";
+  }
+}
+
+function statusTone(status: InvoiceSummary["status"]): string {
+  switch (status) {
+    case "SENT":
+    case "VIEWED":
+      return "pending";
+    case "PAID":
+      return "paid";
+    case "OVERDUE":
+      return "overdue";
+    case "CANCELLED":
+      return "cancelled";
+    default:
+      return "draft";
+  }
+}
+
+function matchesFilter(invoice: InvoiceSummary, filter: StatusFilter): boolean {
+  if (filter === "ALL") return true;
+  if (filter === "PENDING") {
+    return invoice.status === "SENT" || invoice.status === "VIEWED";
+  }
+  return invoice.status === filter;
+}
+
+function pageNumbers(current: number, total: number): number[] {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+  const start = Math.min(Math.max(current - 2, 1), total - 4);
+  return Array.from({ length: 5 }, (_, index) => start + index);
 }
 
 export default function DashboardHome() {
   const router = useRouter();
   const user = getAuthenticatedUser();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   useEffect(() => {
@@ -168,31 +190,95 @@ export default function DashboardHome() {
     return () => controller.abort();
   }, [router]);
 
-  const metrics = useMemo(
-    () => [
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusFilter]);
+
+  const displayName = user?.fullName?.trim() || "John Jackson";
+  const workspaceName = "The Nevon";
+
+  const metrics = useMemo(() => {
+    const currency = invoices[0]?.currency ?? "USD";
+    const now = new Date();
+    const sum = (
+      list: InvoiceSummary[],
+      key: "totalAmount" | "balanceDue",
+    ): number =>
+      list.reduce((total, invoice) => total + Number(invoice[key] ?? 0), 0);
+
+    const receivables = invoices.filter((invoice) =>
+      ["SENT", "VIEWED", "OVERDUE"].includes(invoice.status),
+    );
+    const pending = invoices.filter((invoice) =>
+      ["SENT", "VIEWED"].includes(invoice.status),
+    );
+    const overdue = invoices.filter((invoice) => invoice.status === "OVERDUE");
+    const paidThisMonth = invoices.filter(
+      (invoice) =>
+        invoice.status === "PAID" &&
+        sameMonth(invoice.paidAt ?? invoice.issuedAt, now),
+    );
+
+    return [
       {
-        label: "Total invoices",
-        value: invoices.length,
-        detail: "Across your workspace",
-        icon: "invoice",
+        label: "Total receivables",
+        value: sum(receivables, "balanceDue"),
+        icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
-        label: "Awaiting payment",
-        value: invoices.filter((invoice) =>
-          ["SENT", "VIEWED", "OVERDUE"].includes(invoice.status),
-        ).length,
-        detail: "Sent to your clients",
-        icon: "create",
+        label: "Paid this month",
+        value: sum(paidThisMonth, "totalAmount"),
+        icon: "/figma/dashboard/metric-paid.svg",
       },
       {
-        label: "Paid invoices",
-        value: invoices.filter((invoice) => invoice.status === "PAID").length,
-        detail: "Successfully completed",
-        icon: "templates",
+        label: "Pending invoices",
+        value: sum(pending, "balanceDue"),
+        icon: "/figma/dashboard/metric-pending.svg",
       },
-    ],
-    [invoices],
+      {
+        label: "Overdue accounts",
+        value: sum(overdue, "balanceDue"),
+        icon: "/figma/dashboard/metric-overdue.svg",
+      },
+    ].map((metric) => ({ ...metric, currency }));
+  }, [invoices]);
+
+  const filteredInvoices = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return invoices.filter((invoice) => {
+      if (!matchesFilter(invoice, statusFilter)) return false;
+      if (!needle) return true;
+      return [invoice.invoiceNumber, invoice.clientName, invoice.clientEmail]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(needle));
+    });
+  }, [invoices, query, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredInvoices.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleInvoices = filteredInvoices.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
   );
+  const rangeStart =
+    filteredInvoices.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(currentPage * PAGE_SIZE, filteredInvoices.length);
+  const pages = pageNumbers(currentPage, totalPages);
+  const activeFilter =
+    statusFilters.find((filter) => filter.value === statusFilter) ??
+    statusFilters[0];
 
   async function signOut() {
     await logoutAuthUser();
@@ -201,73 +287,145 @@ export default function DashboardHome() {
 
   return (
     <div className="dashboard-page">
-      <aside className="dashboard-sidebar">
-        <Link className="dashboard-brand" href="/" aria-label="Invoice Studio home">
-          <span className="dashboard-brand-mark">N</span>
-          <span>INVOICE STUDIO</span>
+      <button
+        className={`dash-scrim${mobileNavigationOpen ? " is-visible" : ""}`}
+        type="button"
+        aria-label="Close workspace navigation"
+        tabIndex={mobileNavigationOpen ? 0 : -1}
+        onClick={() => setMobileNavigationOpen(false)}
+      />
+
+      <aside
+        className={`dash-sidebar${mobileNavigationOpen ? " is-open" : ""}`}
+        aria-label="Workspace navigation"
+      >
+        <Link className="dash-brand" href="/" aria-label="Invoice Studio home">
+          <span className="dash-brand-mark" aria-hidden="true">
+            N
+          </span>
+          <span className="dash-brand-name">INVOICE STUDIO</span>
         </Link>
 
-        <div className="dashboard-workspace">
-          <span className="dashboard-workspace-avatar">TN</span>
-          <span className="dashboard-workspace-copy">
-            <small>Workspace</small>
-            <strong>The Nevon</strong>
-          </span>
-          <span className="dashboard-chevron" aria-hidden="true">⌄</span>
+        <div className="dash-sidebar-main">
+          <button className="dash-workspace" type="button">
+            <span className="dash-workspace-avatar">
+              <img src="/figma/dashboard/avatar.png" alt="" />
+            </span>
+            <span className="dash-workspace-copy">
+              <small>Workspace</small>
+              <strong>{workspaceName}</strong>
+            </span>
+            <img
+              className="dash-workspace-chevron"
+              src="/figma/dashboard/chevron-down.svg"
+              alt=""
+            />
+          </button>
+
+          <div className="dash-nav-groups">
+            <div className="dash-nav-group">
+              <p className="dash-nav-heading">Dashboard</p>
+              <nav className="dash-nav" aria-label="Main">
+                {navigation.map((item) => (
+                  <Link
+                    className={`dash-nav-link${item.active ? " is-active" : ""}`}
+                    href={item.href}
+                    key={item.label}
+                    onClick={() => setMobileNavigationOpen(false)}
+                  >
+                    <img src={item.icon} alt="" />
+                    <span>{item.label}</span>
+                    {item.showCount && (
+                      <span className="dash-nav-count">{invoices.length}</span>
+                    )}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+
+            <div className="dash-nav-group">
+              <p className="dash-nav-heading">Preferences</p>
+              <nav className="dash-nav" aria-label="Preferences">
+                {preferences.map((item) => (
+                  <Link
+                    className="dash-nav-link"
+                    href={item.href}
+                    key={item.label}
+                    onClick={() => setMobileNavigationOpen(false)}
+                  >
+                    <img src={item.icon} alt="" />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </nav>
+            </div>
+          </div>
         </div>
 
-        <nav className="dashboard-navigation" aria-label="Workspace">
-          <p>Workspace</p>
-          {navigation.map((item, index) => (
-            <Link
-              className={`dashboard-nav-link${index === 0 ? " is-active" : ""}`}
-              href={item.href}
-              key={item.label}
-            >
-              <DashboardIcon name={item.icon} />
-              <span>{item.label}</span>
-              {item.label === "Invoices" && (
-                <span className="dashboard-nav-count">{invoices.length}</span>
-              )}
-            </Link>
-          ))}
-          <p className="dashboard-nav-heading">Preferences</p>
-          <Link className="dashboard-nav-link" href="/dashboard#settings">
-            <DashboardIcon name="settings" />
-            <span>Settings</span>
+        <div className="dash-sidebar-bottom">
+          <Link className="dash-quick-card" href="/dashboard#help">
+            <span className="dash-quick-inner">
+              <img
+                className="dash-quick-icon"
+                src="/figma/dashboard/quick-start.svg"
+                alt=""
+              />
+              <strong>Quick start guide</strong>
+              <span className="dash-quick-copy">
+                Learn how to send your first invoice in a few minutes
+              </span>
+              <span className="dash-quick-button">
+                Open guide
+                <img
+                  className="dash-quick-arrow"
+                  src="/figma/dashboard/arrow-right.svg"
+                  alt=""
+                />
+              </span>
+            </span>
           </Link>
-        </nav>
 
-        <div className="dashboard-sidebar-bottom">
-          <div className="dashboard-help-card">
-            <span className="dashboard-help-icon" aria-hidden="true" />
-            <strong>Make invoicing effortless.</strong>
-            <span>Need a hand getting started? Explore the quick guide to Invoice Studio.</span>
-            <Link href="/dashboard#help">Explore Now <span aria-hidden="true">→</span></Link>
-          </div>
-          <div className="dashboard-sidebar-profile">
-            <span className="dashboard-user-avatar">{initials(user?.fullName ?? "John Jackson")}</span>
-            <span>
-              <strong>{user?.fullName ?? "John Jackson"}</strong>
+          <div className="dash-sidebar-profile">
+            <img
+              className="dash-profile-avatar"
+              src="/figma/dashboard/avatar.png"
+              alt=""
+            />
+            <span className="dash-profile-copy">
+              <strong>{displayName}</strong>
               <small>Workspace Admin</small>
             </span>
-            <button type="button" aria-label="Sign out" onClick={signOut}>
-              <span aria-hidden="true">···</span>
+            <button
+              className="dash-profile-menu"
+              type="button"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={signOut}
+            >
+              <img src="/figma/dashboard/dots.svg" alt="" />
             </button>
           </div>
         </div>
       </aside>
 
-      <div className="dashboard-main-column">
-        <header className="dashboard-topbar">
-          <label className="dashboard-search">
-            <DashboardIcon name="search" />
-            <input aria-label="Search invoices" placeholder="Search anything..." />
+      <div className="dash-main">
+        <header className="dash-topbar">
+          <label className="dash-topbar-search">
+            <img src="/figma/dashboard/search.svg" alt="" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search anything..."
+              aria-label="Search invoices"
+            />
             <kbd>⌘ K</kbd>
           </label>
-          <div className="dashboard-topbar-actions">
+
+          <div className="dash-topbar-actions">
             <button
-              className="dashboard-mobile-menu-button"
+              className="dash-mobile-menu"
               type="button"
               aria-label={
                 mobileNavigationOpen
@@ -275,154 +433,256 @@ export default function DashboardHome() {
                   : "Open workspace navigation"
               }
               aria-expanded={mobileNavigationOpen}
-              aria-controls="dashboard-mobile-navigation"
               onClick={() => setMobileNavigationOpen((open) => !open)}
             >
               <span />
               <span />
               <span />
             </button>
-            <button className="dashboard-icon-button" type="button" aria-label="Notifications">
-              <DashboardIcon name="bell" />
-              <span />
+            <button
+              className="dash-notification"
+              type="button"
+              aria-label="Notifications"
+            >
+              <img src="/figma/dashboard/bell.svg" alt="" />
             </button>
-            <button className="dashboard-topbar-profile" type="button" onClick={signOut}>
-              <span className="dashboard-user-avatar">{initials(user?.fullName ?? "John Doe")}</span>
-              <strong>{user?.fullName ?? "John Doe"}</strong>
-              <span className="dashboard-chevron" aria-hidden="true">⌄</span>
+            <button
+              className="dash-account"
+              type="button"
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={signOut}
+            >
+              <img
+                className="dash-account-avatar"
+                src="/figma/dashboard/avatar.png"
+                alt=""
+              />
+              <span>{displayName}</span>
+              <img
+                className="dash-account-chevron"
+                src="/figma/dashboard/chevron-down-small.svg"
+                alt=""
+              />
             </button>
           </div>
         </header>
 
-        {mobileNavigationOpen && (
-          <nav
-            className="dashboard-mobile-navigation"
-            id="dashboard-mobile-navigation"
-            aria-label="Workspace"
-          >
-            {navigation.map((item) => (
-              <Link
-                href={item.href}
-                key={item.label}
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <DashboardIcon name={item.icon} />
-                <span>{item.label}</span>
-              </Link>
-            ))}
-            <Link
-              href="/dashboard#settings"
-              onClick={() => setMobileNavigationOpen(false)}
-            >
-              <DashboardIcon name="settings" />
-              <span>Settings</span>
-            </Link>
-            <button type="button" onClick={signOut}>
-              <span className="dashboard-mobile-signout-icon" aria-hidden="true">
-                ↪
-              </span>
-              <span>Sign out</span>
-            </button>
-          </nav>
-        )}
-
-        <main className="dashboard-content">
-          <section className="dashboard-welcome">
-            <div>
-              <p className="dashboard-eyebrow">THE NEVON WORKSPACE</p>
-              <h1>Welcome to The Nevon!</h1>
-              <p>Let’s create and manage your professional invoices in one place.</p>
-            </div>
-            <Link className="dashboard-primary-button" href="/dashboard#invoice-list">
-              <DashboardIcon name="create" />
-              Create New Invoice
-            </Link>
-          </section>
-
-          <section className="dashboard-overview" aria-labelledby="dashboard-overview-title">
-            <div className="dashboard-section-heading">
-              <div>
-                <h2 id="dashboard-overview-title">Quick Overview</h2>
-                <p>A clear snapshot of your billing workspace.</p>
-              </div>
-              <span className="dashboard-period">All time <span aria-hidden="true">⌄</span></span>
-            </div>
-
-            <div className="dashboard-metrics">
-              {metrics.map((metric, index) => (
-                <article className="dashboard-metric-card" key={metric.label}>
-                  <span className={`dashboard-metric-icon dashboard-metric-icon--${index}`}>
-                    <DashboardIcon name={metric.icon} />
-                  </span>
-                  <span className="dashboard-metric-copy">
-                    <span>{metric.label}</span>
-                    <strong>{loading ? "—" : metric.value}</strong>
-                    <small>{metric.detail}</small>
-                  </span>
-                  <span className="dashboard-metric-arrow" aria-hidden="true">↗</span>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className="dashboard-invoices" id="invoice-list" aria-labelledby="invoice-list-title">
-            <div className="dashboard-section-heading">
-              <div>
-                <h2 id="invoice-list-title">Recent Invoices</h2>
-                <p>Your latest billing activity at a glance.</p>
-              </div>
-              <Link href="/dashboard#invoice-list">View all <span aria-hidden="true">→</span></Link>
-            </div>
-
-            {error && (
-              <p className="dashboard-error" role="alert">
-                {error}
+        <main className="dash-content">
+          <section className="dash-welcome">
+            <div className="dash-welcome-copy">
+              <h1>Welcome {displayName}!</h1>
+              <p>
+                Create professional invoices in seconds, manage your clients,
+                track payments, and keep every part of your invoicing process
+                organized in one place.
               </p>
-            )}
+            </div>
+            <Link className="dash-create-button" href="/create">
+              + Create New Invoice
+            </Link>
+          </section>
 
-            <div className="dashboard-invoice-table">
-              <div className="dashboard-invoice-row dashboard-invoice-row--header">
-                <span>Invoice</span>
-                <span>Client</span>
-                <span>Issue date</span>
-                <span>Amount</span>
-                <span>Status</span>
+          <section className="dash-metrics" aria-label="Invoice overview">
+            {metrics.map((metric) => (
+              <article className="dash-metric" key={metric.label}>
+                <div className="dash-metric-top">
+                  <span className="dash-metric-label">{metric.label}</span>
+                  <span className="dash-metric-icon">
+                    <img src={metric.icon} alt="" />
+                  </span>
+                  <span className="dash-metric-underline" aria-hidden="true" />
+                </div>
+                <strong>
+                  {loading ? "—" : amount(metric.value, metric.currency)}
+                </strong>
+              </article>
+            ))}
+          </section>
+
+          <section
+            className="dash-table-card"
+            id="invoice-list"
+            aria-labelledby="invoice-list-title"
+          >
+            <div className="dash-table-toolbar">
+              <h2 id="invoice-list-title">All Invoices</h2>
+              <div className="dash-table-controls">
+                <label className="dash-table-search">
+                  <img src="/figma/dashboard/table-search.svg" alt="" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search invoices..."
+                    aria-label="Search invoices"
+                  />
+                </label>
+                <label className="dash-status-filter">
+                  <img src="/figma/dashboard/filter.svg" alt="" />
+                  <span>{activeFilter.label}</span>
+                  <img
+                    className="dash-status-filter-chevron"
+                    src="/figma/dashboard/filter-chevron.svg"
+                    alt=""
+                  />
+                  <select
+                    value={statusFilter}
+                    onChange={(event) =>
+                      setStatusFilter(event.target.value as StatusFilter)
+                    }
+                    aria-label="Filter invoices by status"
+                  >
+                    {statusFilters.map((filter) => (
+                      <option value={filter.value} key={filter.value}>
+                        {filter.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              {!loading && invoices.length === 0 && !error && (
-                <div className="dashboard-empty-state">
-                  <span className="dashboard-empty-icon">
-                    <DashboardIcon name="invoice" />
-                  </span>
-                  <strong>No invoices yet</strong>
-                  <span>Your first invoice will appear here once it’s created.</span>
-                  <Link className="dashboard-empty-link" href="/dashboard#invoice-list">
-                    Create your first invoice <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              )}
-              {invoices.slice(0, 5).map((invoice) => (
-                <div className="dashboard-invoice-row" key={invoice.id}>
-                  <span className="dashboard-invoice-number">{invoice.invoiceNumber}</span>
-                  <span>{invoice.clientName}</span>
-                  <span>{date(invoice.issuedAt)}</span>
-                  <strong>{amount(invoice.totalAmount, invoice.currency)}</strong>
-                  <span className={`dashboard-status dashboard-status--${invoice.status.toLowerCase()}`}>
-                    {statusLabel(invoice.status)}
-                  </span>
-                </div>
-              ))}
-              {loading && (
-                <div className="dashboard-loading" role="status">
-                  Loading your invoices…
-                </div>
-              )}
+            </div>
+
+            <div className="dash-table-scroll">
+              <div className="dash-table-head">
+                <span>Invoice</span>
+                <span className="dash-head-client">Client</span>
+                <span className="dash-head-issue">Issue date</span>
+                <span className="dash-head-due">Due date</span>
+                <span className="dash-head-amount">Amount</span>
+                <span className="dash-head-status">Status</span>
+                <span />
+                {[142, 318, 490, 649, 799].map((left) => (
+                  <span
+                    className="dash-column-divider"
+                    style={{ left }}
+                    key={left}
+                    aria-hidden="true"
+                  />
+                ))}
+              </div>
+
+              <div className="dash-table-body">
+                {error && (
+                  <p className="dash-error" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                {loading && (
+                  <div className="dash-loading" role="status">
+                    Loading your invoices…
+                  </div>
+                )}
+
+                {!loading && !error && filteredInvoices.length === 0 && (
+                  <div className="dash-empty">
+                    <img
+                      src="/figma/dashboard/nav-invoices.svg"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <strong>
+                      {invoices.length === 0
+                        ? "No invoices yet"
+                        : "No invoices match your filters"}
+                    </strong>
+                    <span>
+                      {invoices.length === 0
+                        ? "Your first invoice will appear here once it’s created."
+                        : "Try a different search term or status filter."}
+                    </span>
+                    {invoices.length === 0 && (
+                      <Link className="dash-empty-link" href="/create">
+                        Create your first invoice
+                      </Link>
+                    )}
+                  </div>
+                )}
+
+                {!loading &&
+                  !error &&
+                  visibleInvoices.map((invoice) => (
+                    <div className="dash-table-row" key={invoice.id}>
+                      <span className="dash-invoice-number">
+                        {invoice.invoiceNumber}
+                      </span>
+                      <div className="dash-client">
+                        <span className="dash-client-avatar">
+                          {initials(invoice.clientName)}
+                        </span>
+                        <span className="dash-client-copy">
+                          <strong>{invoice.clientName}</strong>
+                          {invoice.clientEmail && (
+                            <small>{invoice.clientEmail}</small>
+                          )}
+                        </span>
+                      </div>
+                      <span className="dash-cell-muted">
+                        {date(invoice.issuedAt)}
+                      </span>
+                      <span className="dash-cell-muted">
+                        {date(invoice.dueAt)}
+                      </span>
+                      <strong className="dash-invoice-amount">
+                        {amount(invoice.totalAmount, invoice.currency)}
+                      </strong>
+                      <span
+                        className={`dash-status dash-status--${statusTone(
+                          invoice.status,
+                        )}`}
+                      >
+                        {statusLabel(invoice.status)}
+                      </span>
+                      <span className="dash-row-menu" aria-hidden="true">
+                        <img src="/figma/dashboard/kebab.svg" alt="" />
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="dash-table-footer">
+              <p>
+                Showing {rangeStart}–{rangeEnd} of {filteredInvoices.length}{" "}
+                invoices
+              </p>
+              <div className="dash-pagination">
+                <button
+                  type="button"
+                  onClick={() => setPage((value) => Math.max(1, value - 1))}
+                  disabled={currentPage === 1}
+                >
+                  Previous
+                </button>
+                {pages.map((pageNumber) => (
+                  <button
+                    className={pageNumber === currentPage ? "is-active" : ""}
+                    type="button"
+                    key={pageNumber}
+                    aria-current={pageNumber === currentPage ? "page" : undefined}
+                    onClick={() => setPage(pageNumber)}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPage((value) => Math.min(totalPages, value + 1))
+                  }
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </section>
 
-          <div className="dashboard-anchor-target" id="clients" />
-          <div className="dashboard-anchor-target" id="templates" />
-          <div className="dashboard-anchor-target" id="settings" />
-          <div className="dashboard-anchor-target" id="help" />
+          <div className="dash-anchor" id="clients" />
+          <div className="dash-anchor" id="templates" />
+          <div className="dash-anchor" id="settings" />
+          <div className="dash-anchor" id="help" />
         </main>
       </div>
     </div>

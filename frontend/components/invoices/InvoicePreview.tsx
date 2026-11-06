@@ -4,16 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
 import {
+  createInvoicePdfBlob,
   downloadInvoiceElement,
   invoicePdfFilename,
 } from "./invoicePdfExport";
 import { createInvoicePreviewModel } from "./invoicePreviewModel";
+import InvoiceShareActions from "./InvoiceShareActions";
 import styles from "./InvoicePreview.module.css";
 
 type InvoicePreviewProps = {
   invoice: Invoice;
   calculation: InvoiceCalculationResult;
   onExportStateChange?: (isExporting: boolean) => void;
+  showShareActions?: boolean;
 };
 
 type PrintState = "idle" | "preparing" | "dialog" | "error";
@@ -77,10 +80,12 @@ export default function InvoicePreview({
   invoice,
   calculation,
   onExportStateChange,
+  showShareActions = true,
 }: InvoicePreviewProps) {
   const previewRef = useRef<HTMLElement | null>(null);
   const previousTitle = useRef<string | null>(null);
   const exportLock = useRef(false);
+  const [isPdfActionBusy, setIsPdfActionBusy] = useState(false);
   const [printState, setPrintState] = useState<PrintState>("idle");
   const [pdfExportState, setPdfExportState] = useState<PdfExportState>("idle");
   const [pdfExportError, setPdfExportError] = useState("");
@@ -113,13 +118,15 @@ export default function InvoicePreview({
     }
   }, [invoice, calculation]);
 
-  async function handleDownloadPdf() {
-    if (exportLock.current || !previewRef.current) return;
+  async function withPreparedPdf<T>(
+    action: (element: HTMLElement) => Promise<T>,
+  ): Promise<T> {
+    if (exportLock.current) throw new Error("Another PDF action is already in progress.");
+    if (!previewRef.current) throw new Error("The invoice preview is not ready.");
 
     exportLock.current = true;
+    setIsPdfActionBusy(true);
     onExportStateChange?.(true);
-    setPdfExportError("");
-    setPdfExportState("preparing");
     setPdfExportStyle(true);
 
     try {
@@ -133,11 +140,27 @@ export default function InvoicePreview({
       await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
       await nextPaint();
 
-      setPdfExportState("exporting");
-      await downloadInvoiceElement(
-        target,
-        invoicePdfFilename(invoice.invoiceNumber),
-      );
+      return await action(target);
+    } finally {
+      setPdfExportStyle(false);
+      setIsPdfActionBusy(false);
+      onExportStateChange?.(false);
+      exportLock.current = false;
+    }
+  }
+
+  async function handleDownloadPdf() {
+    if (isPdfActionBusy) return;
+    setPdfExportError("");
+    setPdfExportState("preparing");
+    try {
+      await withPreparedPdf(async (target) => {
+        setPdfExportState("exporting");
+        await downloadInvoiceElement(
+          target,
+          invoicePdfFilename(invoice.invoiceNumber),
+        );
+      });
       setPdfExportState("success");
     } catch (error) {
       console.error("Could not export the invoice PDF.", error);
@@ -147,11 +170,18 @@ export default function InvoicePreview({
           : "PDF download failed. Please try again.",
       );
       setPdfExportState("error");
-    } finally {
-      setPdfExportStyle(false);
-      onExportStateChange?.(false);
-      exportLock.current = false;
     }
+  }
+
+  async function createPdfFileForSharing(): Promise<File> {
+    if (typeof File === "undefined") {
+      throw new Error("This browser cannot create a shareable PDF file.");
+    }
+    const filename = invoicePdfFilename(invoice.invoiceNumber);
+    return withPreparedPdf(async (target) => {
+      const blob = await createInvoicePdfBlob(target, filename);
+      return new File([blob], filename, { type: "application/pdf" });
+    });
   }
 
   async function handlePrint() {
@@ -207,10 +237,10 @@ export default function InvoicePreview({
             className={styles.printButton}
             type="button"
             onClick={handleDownloadPdf}
-            disabled={pdfExportState === "preparing" || pdfExportState === "exporting"}
-            aria-busy={pdfExportState === "preparing" || pdfExportState === "exporting"}
+            disabled={isPdfActionBusy}
+            aria-busy={isPdfActionBusy}
           >
-            {pdfExportState === "preparing"
+            {pdfExportState === "preparing" || (isPdfActionBusy && pdfExportState === "idle")
               ? "Preparing…"
               : pdfExportState === "exporting"
                 ? "Generating PDF…"
@@ -230,6 +260,13 @@ export default function InvoicePreview({
       <p className={styles.printInstructions}>
         Download the rendered invoice directly, or use Print to open your browser’s print dialog.
       </p>
+      {showShareActions ? (
+        <InvoiceShareActions
+          invoice={invoice}
+          calculation={calculation}
+          createPdfFile={createPdfFileForSharing}
+        />
+      ) : null}
       <p
         className={printState === "error" ? styles.printError : styles.printStatus}
         role={printState === "error" ? "alert" : "status"}

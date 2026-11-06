@@ -1,5 +1,6 @@
 import { expect, test } from "playwright/test";
 import {
+  createInvoicePdfBlob,
   downloadInvoiceElement,
   invoicePdfFilename,
   type Html2PdfLoader,
@@ -55,4 +56,43 @@ test("exports the exact preview element with A4 dimensions and pagination rules"
 test("creates a stable and safe filename from an invoice number", () => {
   expect(invoicePdfFilename("INV / 001")).toBe("Invoice-INV-001.pdf");
   expect(invoicePdfFilename("")).toBe("Invoice-Draft.pdf");
+});
+
+test("creates a shareable PDF blob from the exact live preview using the download A4 settings", async () => {
+  const element = {} as HTMLElement;
+  const blob = new Blob(["pdf-preview"]);
+  let source: HTMLElement | undefined;
+  let outputType = "";
+  let options: Record<string, unknown> = {};
+  const worker = {
+    set(value: Record<string, unknown>) {
+      options = value;
+      return this;
+    },
+    from(value: HTMLElement) {
+      source = value;
+      return this;
+    },
+    outputPdf(type: "blob") {
+      outputType = type;
+      return Promise.resolve(blob);
+    },
+  };
+  const fakeLoader: Html2PdfLoader = async () =>
+    (() => worker) as unknown as Awaited<ReturnType<Html2PdfLoader>>;
+
+  const result = await createInvoicePdfBlob(
+    element,
+    "Invoice-INV-2042.pdf",
+    fakeLoader,
+  );
+
+  expect(result).toBe(blob);
+  expect(source).toBe(element);
+  expect(outputType).toBe("blob");
+  expect(options).toMatchObject({
+    filename: "Invoice-INV-2042.pdf",
+    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+    html2canvas: { windowWidth: 794, windowHeight: 1123 },
+  });
 });

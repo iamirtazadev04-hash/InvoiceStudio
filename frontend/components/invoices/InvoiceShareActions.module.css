@@ -1,0 +1,135 @@
+.shareSection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 18px;
+  padding: 15px 17px;
+  border: 1px solid rgba(214, 197, 167, 0.15);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.shareHeading h3 {
+  margin: 0;
+  color: #f2ede4;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.shareHeading p {
+  margin: 4px 0 0;
+  color: #b8aea1;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.shareButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.shareButton {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid rgba(214, 197, 167, 0.24);
+  border-radius: 999px;
+  padding: 0 13px;
+  color: #f2ede4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.shareButton span {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.shareButton:focus-visible {
+  outline: 2px solid #d6c5a7;
+  outline-offset: 3px;
+}
+
+.shareButton:hover:not(:disabled) {
+  border-color: rgba(214, 197, 167, 0.55);
+  background: rgba(214, 197, 167, 0.1);
+}
+
+.shareButton:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.whatsappButton {
+  border-color: rgba(73, 190, 123, 0.35);
+  color: #b8edca;
+}
+
+.emailButton {
+  color: #e8ded0;
+}
+
+.deviceButton {
+  background: rgba(214, 197, 167, 0.11);
+}
+
+.shareStatus,
+.shareError {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #d6c5a7;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.shareStatus:empty,
+.shareError:empty {
+  display: none;
+}
+
+.shareError {
+  color: #f0a496;
+}
+
+@media (max-width: 760px) {
+  .shareSection {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .shareButtons {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 390px) {
+  .shareButtons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .deviceButton {
+    grid-column: 1 / -1;
+  }
+
+  .shareButton {
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shareButton {
+    transition: none;
+  }
+}

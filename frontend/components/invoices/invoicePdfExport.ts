@@ -1,5 +1,28 @@
-type Html2PdfFactory = any;
-type Html2PdfOptions = Record<string, any>;
+type Html2PdfOptions = {
+  margin: number;
+  filename: string;
+  image: { type: "jpeg"; quality: number };
+  html2canvas: {
+    backgroundColor: string;
+    scale: number;
+    useCORS: boolean;
+    windowWidth: number;
+    windowHeight: number;
+    scrollX: number;
+    scrollY: number;
+  };
+  jsPDF: { unit: "mm"; format: "a4"; orientation: "portrait" };
+  pagebreak: { mode: Array<"css" | "legacy">; avoid: string[] };
+};
+
+type Html2PdfWorker = {
+  set(options: Html2PdfOptions): Html2PdfWorker;
+  from(element: HTMLElement): Html2PdfWorker;
+  outputPdf(type: "blob"): Promise<Blob>;
+  save(filename?: string): Promise<unknown>;
+};
+
+type Html2PdfFactory = () => Html2PdfWorker;
 
 export type Html2PdfLoader = () => Promise<Html2PdfFactory>;
 
@@ -8,18 +31,8 @@ export function invoicePdfFilename(invoiceNumber: string): string {
   return "Invoice-" + (safeNumber || "Draft") + ".pdf";
 }
 
-/**
- * Dynamically load html2pdf only in the browser action path, then capture the
- * rendered invoice element itself so PDF content stays tied to the live preview.
- */
-export async function downloadInvoiceElement(
-  element: HTMLElement,
-  filename: string,
-  loadHtml2Pdf: Html2PdfLoader = async () =>
-    (await import("html2pdf.js")).default,
-): Promise<void> {
-  const html2pdf = await loadHtml2Pdf();
-  const options: Html2PdfOptions = {
+function createPdfOptions(filename: string): Html2PdfOptions {
+  return {
     margin: 0,
     filename,
     image: { type: "jpeg", quality: 0.98 },
@@ -38,6 +51,37 @@ export async function downloadInvoiceElement(
       avoid: [".itemsTable tbody tr", ".documentTotals > div"],
     },
   };
+}
 
-  await html2pdf().set(options).from(element).save(filename);
+async function loadHtml2Pdf(
+  loader: Html2PdfLoader,
+): Promise<Html2PdfFactory> {
+  return loader();
+}
+
+/** Render a PDF blob from the same live preview element used by direct download. */
+export async function createInvoicePdfBlob(
+  element: HTMLElement,
+  filename: string,
+  loader: Html2PdfLoader = async () => (await import("html2pdf.js")).default,
+): Promise<Blob> {
+  const html2pdf = await loadHtml2Pdf(loader);
+  return html2pdf()
+    .set(createPdfOptions(filename))
+    .from(element)
+    .outputPdf("blob");
+}
+
+/**
+ * Dynamically load html2pdf only in the browser action path, then capture the
+ * rendered invoice element itself so PDF content stays tied to the live preview.
+ */
+export async function downloadInvoiceElement(
+  element: HTMLElement,
+  filename: string,
+  loadHtml2Pdf: Html2PdfLoader = async () =>
+    (await import("html2pdf.js")).default,
+): Promise<void> {
+  const html2pdf = await loadHtml2Pdf();
+  await html2pdf().set(createPdfOptions(filename)).from(element).save(filename);
 }

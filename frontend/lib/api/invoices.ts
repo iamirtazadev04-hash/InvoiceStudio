@@ -13,10 +13,12 @@ export type InvoiceSummary = {
   status: InvoiceStatus;
   currency: string;
   clientName: string;
+  clientEmail?: string | null;
   totalAmount: string | number;
   balanceDue: string | number;
   issuedAt: string;
   dueAt: string;
+  paidAt?: string | null;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -34,12 +36,18 @@ function isInvoiceSummary(value: unknown): value is InvoiceSummary {
     ) &&
     typeof value.currency === "string" &&
     typeof value.clientName === "string" &&
+    (value.clientEmail === undefined ||
+      value.clientEmail === null ||
+      typeof value.clientEmail === "string") &&
     (typeof value.totalAmount === "string" ||
       typeof value.totalAmount === "number") &&
     (typeof value.balanceDue === "string" ||
       typeof value.balanceDue === "number") &&
     typeof value.issuedAt === "string" &&
-    typeof value.dueAt === "string"
+    typeof value.dueAt === "string" &&
+    (value.paidAt === undefined ||
+      value.paidAt === null ||
+      typeof value.paidAt === "string")
   );
 }
 
