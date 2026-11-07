@@ -1,34 +1,19 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { postAuthAction } from "../../lib/auth/auth-api";
+import { useRouter } from "next/navigation";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
-import ForgotPasswordForm from "./ForgotPasswordForm";
 
-export default function ResetPasswordForm() {
-  const [token, setToken] = useState("");
-  const [tokenReady, setTokenReady] = useState(false);
+export default function ResetPasswordForm({ recoveryAuthorized }: { recoveryAuthorized: boolean }) {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [complete, setComplete] = useState(false);
-
-  useEffect(() => {
-    setToken(new URLSearchParams(window.location.search).get("token") ?? "");
-    setTokenReady(true);
-    if (window.location.search) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
-    }
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,44 +27,43 @@ export default function ResetPasswordForm() {
       setError("Your passwords do not match.");
       return;
     }
+    if (!recoveryAuthorized) {
+      setError("Your reset session is invalid or expired. Request a new reset link.");
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await postAuthAction("reset-password", { token, password });
-      setComplete(true);
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not update your password. Request a new reset link.",
-      );
+      const response = await fetch("/auth/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (!response.ok) {
+        setError(response.status === 401
+          ? "Your reset session is invalid or expired. Request a new reset link."
+          : "We could not update your password. Request a new reset link.");
+        return;
+      }
+      router.replace("/login?passwordReset=1");
+    } catch {
+      setError("We could not update your password. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (!tokenReady) {
+  if (!recoveryAuthorized) {
     return (
-      <p className="auth-form-notice" role="status" aria-live="polite">
-        Loading your secure reset link…
-      </p>
-    );
-  }
-
-  if (!token) {
-    return <ForgotPasswordForm />;
-  }
-
-  if (complete) {
-    return (
-      <div className="auth-success-panel" role="status">
-        <span className="auth-success-icon" aria-hidden="true">
-          ✓
-        </span>
-        <h2>Password updated</h2>
-        <p>Your password has been changed. Log in with your new password.</p>
+      <div className="auth-form auth-form--request">
+        <p className="auth-form-error" role="alert">
+          This reset link is invalid or expired. Request a new one to continue.
+        </p>
         <Link className="auth-submit" href="/login">
-          Continue to log in
+          Back to log in
+        </Link>
+        <Link className="auth-switch" href="/forgot-password">
+          Request a new reset link
         </Link>
       </div>
     );
