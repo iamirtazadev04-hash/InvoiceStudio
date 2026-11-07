@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
@@ -80,6 +80,8 @@ export default function CreateInvoiceDashboard() {
   const [invoiceNumber, setInvoiceNumber] = useState<string>("INV#16");
   const [issueDate, setIssueDate] = useState<string>("2026-11-01");
   const [dueDate, setDueDate] = useState<string>("2026-11-14");
+  const issueDateInputRef = useRef<HTMLInputElement>(null);
+  const dueDateInputRef = useRef<HTMLInputElement>(null);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [taxPercent, setTaxPercent] = useState<number>(0);
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
@@ -634,20 +636,30 @@ export default function CreateInvoiceDashboard() {
                     <label htmlFor="issue-date" className={styles.fieldLabel}>Issue date</label>
                     <div className={styles.dateInputWrap}>
                       <input
+                        ref={issueDateInputRef}
                         id="issue-date"
                         type="date"
                         className={styles.dateInput}
                         value={issueDate}
                         onChange={(e) => setIssueDate(e.target.value)}
-                        onClick={(e) => {
+                        onClick={() => {
                           try {
-                            e.currentTarget.showPicker?.();
+                            issueDateInputRef.current?.showPicker?.();
                           } catch {}
                         }}
                       />
-                      <span className={styles.calendarIcon} aria-hidden="true">
+                      <button
+                        type="button"
+                        className={styles.calendarIcon}
+                        onClick={() => {
+                          try {
+                            issueDateInputRef.current?.showPicker?.();
+                          } catch {}
+                        }}
+                        aria-label="Choose issue date"
+                      >
                         <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" />
-                      </span>
+                      </button>
                     </div>
                   </div>
 
@@ -655,20 +667,30 @@ export default function CreateInvoiceDashboard() {
                     <label htmlFor="due-date" className={styles.fieldLabel}>Due date</label>
                     <div className={styles.dateInputWrap}>
                       <input
+                        ref={dueDateInputRef}
                         id="due-date"
                         type="date"
                         className={styles.dateInput}
                         value={dueDate}
                         onChange={(e) => setDueDate(e.target.value)}
-                        onClick={(e) => {
+                        onClick={() => {
                           try {
-                            e.currentTarget.showPicker?.();
+                            dueDateInputRef.current?.showPicker?.();
                           } catch {}
                         }}
                       />
-                      <span className={styles.calendarIcon} aria-hidden="true">
+                      <button
+                        type="button"
+                        className={styles.calendarIcon}
+                        onClick={() => {
+                          try {
+                            dueDateInputRef.current?.showPicker?.();
+                          } catch {}
+                        }}
+                        aria-label="Choose due date"
+                      >
                         <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" />
-                      </span>
+                      </button>
                     </div>
                   </div>
                 </div>
