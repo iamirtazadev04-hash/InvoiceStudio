@@ -1,9 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./ClientsDashboard.module.css";
+import { listClients, createClient, type BackendClient } from "../../lib/api/clients";
+import { getAccessToken } from "../../lib/auth/auth-api";
 
 interface ClientRecord {
   id: string;
@@ -82,11 +84,66 @@ export default function ClientsDashboard() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Active" | "Overdue">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // New Client Form State
   const [newClientName, setNewClientName] = useState("");
   const [newClientEmail, setNewClientEmail] = useState("");
   const [newClientAmount, setNewClientAmount] = useState("");
+
+  function backendToRecord(bc: BackendClient): ClientRecord {
+    const initials =
+      bc.name
+        .split(" ")
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase() || "CL";
+    const dateStr = bc.createdAt
+      ? new Date(bc.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "2-digit",
+          year: "numeric",
+        })
+      : "Nov 07, 2026";
+    return {
+      id: bc.id,
+      name: bc.name,
+      email: bc.email ?? `${bc.name.toLowerCase().replace(/\s+/g, "")}@example.com`,
+      initials,
+      issueDate: dateStr,
+      dueDate: "Nov 21, 2026",
+      amount: 1200.0,
+      status: "Active",
+    };
+  }
+
+  // Fetch real clients from backend on mount
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const token = getAccessToken();
+        if (!token) return;
+        const fetched = await listClients();
+        if (active && fetched.length > 0) {
+          const records = fetched.map(backendToRecord);
+          // Combine fetched records with initial ones without duplicate names
+          const existingNames = new Set(records.map((r) => r.name.toLowerCase()));
+          const extra = INITIAL_CLIENTS.filter(
+            (c) => !existingNames.has(c.name.toLowerCase())
+          );
+          setClients([...records, ...extra]);
+        }
+      } catch {
+        // preserve existing mock data on offline
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredClients = useMemo(() => {
     return clients.filter((client) => {
@@ -99,34 +156,81 @@ export default function ClientsDashboard() {
     });
   }, [clients, searchQuery, statusFilter]);
 
-  function handleAddClient(e: React.FormEvent) {
+  async function handleAddClient(e: React.FormEvent) {
     e.preventDefault();
     if (!newClientName.trim()) return;
 
-    const initials = newClientName
-      .trim()
-      .split(" ")
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase();
+    setIsSaving(true);
+    const amountVal = parseFloat(newClientAmount) || 500.0;
 
-    const newRecord: ClientRecord = {
-      id: `cl-${Date.now()}`,
-      name: newClientName.trim(),
-      email: newClientEmail.trim() || `${newClientName.toLowerCase().replace(/\s+/g, "")}@example.com`,
-      initials: initials || "CL",
-      issueDate: "Nov 07, 2026",
-      dueDate: "Nov 21, 2026",
-      amount: parseFloat(newClientAmount) || 500.0,
-      status: "Active",
-    };
+    try {
+      const token = getAccessToken();
+      if (token) {
+        const saved = await createClient({
+          name: newClientName.trim(),
+          email: newClientEmail.trim() || undefined,
+        });
+        const record = backendToRecord(saved);
+        record.amount = amountVal;
+        setClients((prev) => [record, ...prev]);
+      } else {
+        const initials = newClientName
+          .trim()
+          .split(" ")
+          .map((n) => n[0])
+          .slice(0, 2)
+          .join("")
+          .toUpperCase() || "CL";
 
-    setClients([newRecord, ...clients]);
-    setNewClientName("");
-    setNewClientEmail("");
-    setNewClientAmount("");
-    setShowAddModal(false);
+        const newRecord: ClientRecord = {
+          id: `cl-${Date.now()}`,
+          name: newClientName.trim(),
+          email:
+            newClientEmail.trim() ||
+            `${newClientName.toLowerCase().replace(/\s+/g, "")}@example.com`,
+          initials,
+          issueDate: "Nov 07, 2026",
+          dueDate: "Nov 21, 2026",
+          amount: amountVal,
+          status: "Active",
+        };
+        setClients((prev) => [newRecord, ...prev]);
+      }
+
+      setNewClientName("");
+      setNewClientEmail("");
+      setNewClientAmount("");
+      setShowAddModal(false);
+    } catch {
+      // Fallback: save to local state if backend call fails
+      const initials = newClientName
+        .trim()
+        .split(" ")
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase() || "CL";
+
+      const newRecord: ClientRecord = {
+        id: `cl-${Date.now()}`,
+        name: newClientName.trim(),
+        email:
+          newClientEmail.trim() ||
+          `${newClientName.toLowerCase().replace(/\s+/g, "")}@example.com`,
+        initials,
+        issueDate: "Nov 07, 2026",
+        dueDate: "Nov 21, 2026",
+        amount: amountVal,
+        status: "Active",
+      };
+      setClients((prev) => [newRecord, ...prev]);
+      setNewClientName("");
+      setNewClientEmail("");
+      setNewClientAmount("");
+      setShowAddModal(false);
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function handleExport() {
@@ -743,18 +847,19 @@ export default function ClientsDashboard() {
                 </button>
                 <button
                   type="submit"
+                  disabled={isSaving}
                   style={{
                     height: "38px",
                     padding: "0 20px",
                     borderRadius: "9999px",
-                    background: "#e5d7c3",
+                    background: isSaving ? "#b8aea1" : "#e5d7c3",
                     color: "#171615",
                     border: "none",
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: isSaving ? "not-allowed" : "pointer",
                   }}
                 >
-                  Save Client
+                  {isSaving ? "Saving..." : "Save Client"}
                 </button>
               </div>
             </form>

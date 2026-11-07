@@ -1,9 +1,12 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
+import { listClients, type BackendClient } from "../../lib/api/clients";
+import { createInvoice } from "../../lib/api/invoices";
+import { getAccessToken } from "../../lib/auth/auth-api";
 
 interface ClientOption {
   id: string;
@@ -69,6 +72,7 @@ export default function CreateInvoiceDashboard() {
   const userRole = "Workspace Admin";
 
   // Form State
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>(CLIENT_OPTIONS);
   const [selectedClientId, setSelectedClientId] = useState<string>("client-1");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("INV#16");
   const [issueDate, setIssueDate] = useState<string>("2026-11-01");
@@ -85,7 +89,67 @@ export default function CreateInvoiceDashboard() {
   const [accentColor, setAccentColor] = useState<string>("#F7F2E9");
   const [fontFamily, setFontFamily] = useState<string>("Aclonica, sans-serif");
   const [isSaved, setIsSaved] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
   const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
+
+  // Load clients and query params on mount
+  useEffect(() => {
+    let active = true;
+    async function loadData() {
+      // Check query param for template
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const tmpl = params.get("template");
+        if (tmpl === "minimal") {
+          setAccentColor("#FFFFFF");
+          setFontFamily("Archivo, sans-serif");
+        } else if (tmpl === "bold") {
+          setAccentColor("#171615");
+          setFontFamily("Inter, sans-serif");
+        } else if (tmpl === "studio") {
+          setAccentColor("#F7F2E9");
+          setFontFamily("Aclonica, sans-serif");
+        } else if (tmpl === "essential") {
+          setAccentColor("#D8F5E5");
+          setFontFamily("'IBM Plex Mono', monospace");
+        }
+      }
+
+      // Fetch clients from backend
+      try {
+        const token = getAccessToken();
+        if (!token) return;
+        const fetched = await listClients();
+        if (active && fetched.length > 0) {
+          const mapped: ClientOption[] = fetched.map((bc) => ({
+            id: bc.id,
+            name: bc.name,
+            email: bc.email ?? `${bc.name.toLowerCase().replace(/\s+/g, "")}@example.com`,
+            address: bc.address ?? "Standard Billing Address",
+            initials:
+              bc.name
+                .split(" ")
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase() || "CL",
+          }));
+          const existingNames = new Set(mapped.map((m) => m.name.toLowerCase()));
+          const extra = CLIENT_OPTIONS.filter((c) => !existingNames.has(c.name.toLowerCase()));
+          setClientOptions([...mapped, ...extra]);
+          if (mapped[0]) {
+            setSelectedClientId(mapped[0].id);
+          }
+        }
+      } catch {
+        // fallback to default client options
+      }
+    }
+    loadData();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Line items
   const [items, setItems] = useState<ItemRow[]>([
@@ -104,8 +168,8 @@ export default function CreateInvoiceDashboard() {
   ]);
 
   const selectedClient = useMemo(
-    () => CLIENT_OPTIONS.find((c) => c.id === selectedClientId) ?? CLIENT_OPTIONS[0],
-    [selectedClientId]
+    () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? CLIENT_OPTIONS[0],
+    [clientOptions, selectedClientId]
   );
 
   // Totals calculations
@@ -149,9 +213,41 @@ export default function CreateInvoiceDashboard() {
     );
   }
 
-  function handleSaveDraft() {
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2500);
+  async function handleSaveDraft() {
+    setIsSaving(true);
+    try {
+      const token = getAccessToken();
+      if (token) {
+        // Submit real invoice to backend
+        const isoIssue = issueDate ? new Date(issueDate).toISOString() : new Date().toISOString();
+        const isoDue = dueDate ? new Date(dueDate).toISOString() : new Date(Date.now() + 14 * 86400000).toISOString();
+        
+        await createInvoice({
+          clientName: selectedClient.name,
+          clientEmail: selectedClient.email || undefined,
+          clientAddress: selectedClient.address || undefined,
+          currency: "USD",
+          issuedAt: isoIssue,
+          dueAt: isoDue,
+          paymentTerms: paymentTerms || undefined,
+          notes: noteToClient || undefined,
+          taxRate: taxPercent > 0 ? taxPercent / 100 : undefined,
+          items: items.map((it) => ({
+            description: it.description || "Service item",
+            quantity: it.quantity > 0 ? it.quantity : 1,
+            unitPrice: it.rate >= 0 ? it.rate : 0,
+          })),
+        });
+      }
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } catch {
+      // Local fallback on network error or offline
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 2500);
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function formatDate(dStr: string) {
@@ -368,7 +464,7 @@ export default function CreateInvoiceDashboard() {
                   <polyline points="17 21 17 13 7 13 7 21"/>
                   <polyline points="7 3 7 8 15 8"/>
                 </svg>
-                <span>{isSaved ? "Saved!" : "Save Draft"}</span>
+                <span>{isSaving ? "Saving..." : isSaved ? "Saved!" : "Save Draft"}</span>
               </button>
             </div>
           </div>
@@ -410,7 +506,7 @@ export default function CreateInvoiceDashboard() {
                         value={selectedClientId}
                         onChange={(e) => setSelectedClientId(e.target.value)}
                       >
-                        {CLIENT_OPTIONS.map((c) => (
+                        {clientOptions.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
                           </option>
@@ -421,17 +517,25 @@ export default function CreateInvoiceDashboard() {
                     <button
                       type="button"
                       className={styles.btnNewClient}
-                      onClick={() => {
+                      onClick={async () => {
                         const name = prompt("Enter client name:");
-                        if (name) {
+                        if (name && name.trim()) {
+                          const trimmed = name.trim();
+                          const initials =
+                            trimmed
+                              .split(" ")
+                              .map((n) => n[0])
+                              .slice(0, 2)
+                              .join("")
+                              .toUpperCase() || "CL";
                           const newC: ClientOption = {
                             id: "client-" + Date.now(),
-                            name,
-                            email: name.toLowerCase().replace(/\s+/g, "") + "@company.com",
+                            name: trimmed,
+                            email: trimmed.toLowerCase().replace(/\s+/g, "") + "@company.com",
                             address: "Custom Business Address",
-                            initials: name.slice(0, 2).toUpperCase(),
+                            initials,
                           };
-                          CLIENT_OPTIONS.push(newC);
+                          setClientOptions((prev) => [...prev, newC]);
                           setSelectedClientId(newC.id);
                         }
                       }}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./HelpDashboard.module.css";
+import { fetchUserProfile } from "../../lib/api/settings";
 
 interface FaqItem {
   id: string;
@@ -42,9 +43,9 @@ export default function HelpDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const workspaceName = "Jackson Studio";
-  const userName = "John Jackson";
-  const userRole = "Workspace Admin";
+  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
+  const [userName, setUserName] = useState("John Jackson");
+  const [userRole, setUserRole] = useState("Workspace Admin");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFaq, setExpandedFaq] = useState<string | null>("faq-1");
@@ -52,6 +53,25 @@ export default function HelpDashboard() {
   const [contactSubject, setContactSubject] = useState("");
   const [contactMessage, setContactMessage] = useState("");
   const [contactSent, setContactSent] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const profile = await fetchUserProfile();
+        if (active && profile) {
+          if (profile.name) setUserName(profile.name);
+          if (profile.organizationName) setWorkspaceName(profile.organizationName);
+        }
+      } catch {
+        // fallback
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function toggleFaq(id: string) {
     setExpandedFaq((current) => (current === id ? null : id));

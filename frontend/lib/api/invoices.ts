@@ -1,11 +1,9 @@
 import type { InvoiceStatus } from "../dashboard/types";
 import { clearAuthSession, getAccessToken } from "../auth/auth-api";
 
-const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1").replace(
-    /\/+$/,
-    "",
-  );
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
+).replace(/\/+$/, "");
 
 export type InvoiceSummary = {
   id: string;
@@ -19,6 +17,30 @@ export type InvoiceSummary = {
   issuedAt: string;
   dueAt: string;
   paidAt?: string | null;
+};
+
+export type InvoiceItemInput = {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discountType?: "PERCENTAGE" | "FIXED";
+  discountValue?: number;
+  taxRate?: number;
+};
+
+export type CreateInvoiceInput = {
+  clientId?: string;
+  clientName?: string;
+  clientCompany?: string;
+  clientEmail?: string;
+  clientAddress?: string;
+  currency: string;
+  issuedAt?: string;
+  dueAt: string;
+  notes?: string;
+  paymentTerms?: string;
+  taxRate?: number;
+  items: InvoiceItemInput[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,4 +117,43 @@ export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary
   }
 
   return payload;
+}
+
+export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSummary> {
+  const token = getAccessToken();
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: "include",
+      body: JSON.stringify(dto),
+    });
+  } catch {
+    throw new Error("Could not connect to the server to create invoice.");
+  }
+
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthSession();
+    }
+    const message =
+      payload && typeof payload.message === "string"
+        ? payload.message
+        : Array.isArray(payload?.message)
+          ? payload.message.join(", ")
+          : `Failed to create invoice (${response.status})`;
+    throw new Error(message);
+  }
+
+  return payload as InvoiceSummary;
 }

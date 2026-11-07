@@ -1,53 +1,118 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./SettingsDashboard.module.css";
+import {
+  fetchUserProfile,
+  getStoredSettings,
+  saveStoredSettings,
+  DEFAULT_SETTINGS,
+} from "../../lib/api/settings";
 
 export default function SettingsDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const workspaceName = "Jackson Studio";
-  const userName = "John Jackson";
-  const userRole = "Workspace Admin";
+  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
+  const [userName, setUserName] = useState("John Jackson");
+  const [userRole, setUserRole] = useState("Workspace Admin");
 
   // Form State
-  const [fullName, setFullName] = useState("Jackson Studio");
-  const [businessEmail, setBusinessEmail] = useState("hello@jackson.studio");
-  const [country, setCountry] = useState("United States");
-  const [phone, setPhone] = useState("854-3921068");
+  const [fullName, setFullName] = useState(DEFAULT_SETTINGS.fullName);
+  const [businessEmail, setBusinessEmail] = useState(DEFAULT_SETTINGS.businessEmail);
+  const [country, setCountry] = useState(DEFAULT_SETTINGS.country);
+  const [phone, setPhone] = useState(DEFAULT_SETTINGS.phoneNumber);
 
-  const [timeZone, setTimeZone] = useState("Pacific Time (UTC-08:00)");
-  const [dateFormat, setDateFormat] = useState("MMM DD, YYYY");
+  const [timeZone, setTimeZone] = useState(DEFAULT_SETTINGS.timeZone);
+  const [dateFormat, setDateFormat] = useState(DEFAULT_SETTINGS.dateFormat);
 
-  const [currency, setCurrency] = useState("USD — US Dollar");
-  const [paymentTerms, setPaymentTerms] = useState("Net 14 days");
-  const [invoicePrefix, setInvoicePrefix] = useState("INV#");
-  const [defaultTemplate, setDefaultTemplate] = useState("Classic - Champagne");
-  const [autoReminders, setAutoReminders] = useState(true);
+  const [currency, setCurrency] = useState(DEFAULT_SETTINGS.currency);
+  const [paymentTerms, setPaymentTerms] = useState(DEFAULT_SETTINGS.paymentTerms);
+  const [invoicePrefix, setInvoicePrefix] = useState(DEFAULT_SETTINGS.invoicePrefix);
+  const [defaultTemplate, setDefaultTemplate] = useState(DEFAULT_SETTINGS.defaultTemplate);
+  const [autoReminders, setAutoReminders] = useState(DEFAULT_SETTINGS.automaticReminders);
 
   const [savedNotice, setSavedNotice] = useState(false);
 
+  // Load backend profile and persistent settings on mount
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      // Load saved preferences
+      const stored = getStoredSettings();
+      if (active) {
+        setFullName(stored.fullName);
+        setBusinessEmail(stored.businessEmail);
+        setCountry(stored.country);
+        setPhone(stored.phoneNumber);
+        setTimeZone(stored.timeZone);
+        setDateFormat(stored.dateFormat);
+        setCurrency(stored.currency);
+        setPaymentTerms(stored.paymentTerms);
+        setInvoicePrefix(stored.invoicePrefix);
+        setDefaultTemplate(stored.defaultTemplate);
+        setAutoReminders(stored.automaticReminders);
+      }
+
+      // Fetch user profile from backend
+      try {
+        const profile = await fetchUserProfile();
+        if (active && profile) {
+          if (profile.name) {
+            setUserName(profile.name);
+          }
+          if (profile.organizationName) {
+            setWorkspaceName(profile.organizationName);
+            setFullName((prev) => (prev === DEFAULT_SETTINGS.fullName ? profile.organizationName! : prev));
+          }
+          if (profile.email) {
+            setBusinessEmail((prev) => (prev === DEFAULT_SETTINGS.businessEmail ? profile.email : prev));
+          }
+        }
+      } catch {
+        // fallback to defaults
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    saveStoredSettings({
+      fullName,
+      businessEmail,
+      country,
+      phoneNumber: phone,
+      timeZone,
+      dateFormat,
+      currency,
+      paymentTerms,
+      invoicePrefix,
+      defaultTemplate,
+      automaticReminders: autoReminders,
+    });
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
   }
 
   function handleDiscard() {
-    setFullName("Jackson Studio");
-    setBusinessEmail("hello@jackson.studio");
-    setCountry("United States");
-    setPhone("854-3921068");
-    setTimeZone("Pacific Time (UTC-08:00)");
-    setDateFormat("MMM DD, YYYY");
-    setCurrency("USD — US Dollar");
-    setPaymentTerms("Net 14 days");
-    setInvoicePrefix("INV#");
-    setDefaultTemplate("Classic - Champagne");
-    setAutoReminders(true);
+    setFullName(DEFAULT_SETTINGS.fullName);
+    setBusinessEmail(DEFAULT_SETTINGS.businessEmail);
+    setCountry(DEFAULT_SETTINGS.country);
+    setPhone(DEFAULT_SETTINGS.phoneNumber);
+    setTimeZone(DEFAULT_SETTINGS.timeZone);
+    setDateFormat(DEFAULT_SETTINGS.dateFormat);
+    setCurrency(DEFAULT_SETTINGS.currency);
+    setPaymentTerms(DEFAULT_SETTINGS.paymentTerms);
+    setInvoicePrefix(DEFAULT_SETTINGS.invoicePrefix);
+    setDefaultTemplate(DEFAULT_SETTINGS.defaultTemplate);
+    setAutoReminders(DEFAULT_SETTINGS.automaticReminders);
+    saveStoredSettings(DEFAULT_SETTINGS);
   }
 
   return (
