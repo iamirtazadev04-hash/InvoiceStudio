@@ -763,14 +763,20 @@ export default function CreateInvoiceDashboard() {
                     <span className={styles.paperTotalValue}>${totalDue.toFixed(2)}</span>
                   </div>
 
-                  {/* Footer note */}
-                  {noteToClient ? (
-                    <div className={styles.paperFooterNote}>{noteToClient}</div>
-                  ) : null}
+                  {/* Footer note + avatar row */}
+                  <div className={styles.paperFooterRow}>
+                    <div className={styles.paperFooterNote}>
+                      {noteToClient || "Thank you for trusting Jackson Studio with your brand."}
+                    </div>
+                    <div className={styles.paperClientAvatar}>
+                      {selectedClient.initials.charAt(0)}
+                    </div>
+                  </div>
                 </div>
               </section>
 
               {/* Card 2: Colors */}
+              <div className={styles.previewColumnSpacer}>
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Colors</h3>
@@ -834,6 +840,7 @@ export default function CreateInvoiceDashboard() {
                   Choose how your invoice reads. Changes appear instantly in the preview.
                 </p>
               </section>
+              </div>
             </div>
           </div>
         </div>

@@ -856,15 +856,24 @@
   top: 110px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+}
+
+/* Spacer between live preview card and customiser cards */
+.previewColumnSpacer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
 }
 
 /* Miniature A4 Paper (Warm Cream Default) */
 .paperContainer {
   position: relative;
   width: 100%;
+  min-height: 340px;
   border-radius: 8px;
-  padding: 26px 22px;
+  padding: 28px 24px 32px;
   box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
   font-size: 11px;
   display: flex;
@@ -984,7 +993,30 @@
 .paperFooterNote {
   font-size: 9px;
   color: #78716c;
-  margin-top: 8px;
+  flex: 1;
+  line-height: 1.4;
+}
+
+.paperFooterRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.paperClientAvatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Colors Section */

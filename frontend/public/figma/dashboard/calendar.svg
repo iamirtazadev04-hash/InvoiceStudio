@@ -1,20 +1,14 @@
 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- outer rounded rect -->
-  <rect x="1.5" y="2.5" width="13" height="12" rx="1.5" stroke="#9C8C7A" stroke-width="1.2"/>
-  <!-- top bar / header area -->
-  <rect x="1.5" y="2.5" width="13" height="3.5" rx="1.5" fill="#9C8C7A" fill-opacity="0.18"/>
-  <!-- horizontal line under header -->
-  <line x1="1.5" y1="6" x2="14.5" y2="6" stroke="#9C8C7A" stroke-width="1.2"/>
-  <!-- left ring -->
-  <line x1="5" y1="1" x2="5" y2="4" stroke="#9C8C7A" stroke-width="1.4" stroke-linecap="round"/>
-  <!-- right ring -->
-  <line x1="11" y1="1" x2="11" y2="4" stroke="#9C8C7A" stroke-width="1.4" stroke-linecap="round"/>
-  <!-- grid dots row 1 -->
-  <circle cx="5" cy="9" r="0.8" fill="#9C8C7A"/>
-  <circle cx="8" cy="9" r="0.8" fill="#9C8C7A"/>
-  <circle cx="11" cy="9" r="0.8" fill="#9C8C7A"/>
-  <!-- grid dots row 2 -->
-  <circle cx="5" cy="12" r="0.8" fill="#9C8C7A"/>
-  <circle cx="8" cy="12" r="0.8" fill="#9C8C7A"/>
-  <circle cx="11" cy="12" r="0.8" fill="#9C8C7A"/>
+  <!-- main body -->
+  <rect x="1" y="3" width="14" height="12" rx="2" stroke="#9C8C7A" stroke-width="1.25"/>
+  <!-- top knobs -->
+  <line x1="5" y1="1" x2="5" y2="5" stroke="#9C8C7A" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="11" y1="1" x2="11" y2="5" stroke="#9C8C7A" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- horizontal divider row -->
+  <line x1="1" y1="7" x2="15" y2="7" stroke="#9C8C7A" stroke-width="1.1"/>
+  <!-- inner vertical gridlines -->
+  <line x1="6" y1="7" x2="6" y2="15" stroke="#9C8C7A" stroke-width="0.75" stroke-opacity="0.5"/>
+  <line x1="10" y1="7" x2="10" y2="15" stroke="#9C8C7A" stroke-width="0.75" stroke-opacity="0.5"/>
+  <!-- inner horizontal gridlines -->
+  <line x1="1" y1="10.5" x2="15" y2="10.5" stroke="#9C8C7A" stroke-width="0.75" stroke-opacity="0.5"/>
 </svg>
