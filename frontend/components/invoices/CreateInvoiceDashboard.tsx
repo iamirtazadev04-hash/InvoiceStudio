@@ -222,7 +222,7 @@ export default function CreateInvoiceDashboard() {
                   />
                   <span>Create Invoice</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
+                <Link href="/clients" className={styles.navLink}>
                   <img
                     src="/figma/dashboard/nav-clients.svg"
                     alt=""

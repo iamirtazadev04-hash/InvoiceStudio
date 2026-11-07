@@ -26,7 +26,7 @@ const navigation = [
   },
   {
     label: "Clients",
-    href: "/dashboard#clients",
+    href: "/clients",
     icon: "/figma/dashboard/nav-clients.svg",
   },
   {
