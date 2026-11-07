@@ -768,12 +768,26 @@
 .dateInput {
   width: 100%;
   height: 42px;
-  padding: 0 36px 0 14px;
+  padding: 0 38px 0 14px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
   font-size: 13.5px;
+  cursor: pointer;
+}
+
+.dateInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 38px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
 }
 
 .calendarIcon {
@@ -784,6 +798,9 @@
   color: var(--dash-dim);
   pointer-events: none;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
 }
 
 /* Items Table */

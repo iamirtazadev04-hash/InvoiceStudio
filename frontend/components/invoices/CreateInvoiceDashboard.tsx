@@ -639,6 +639,11 @@ export default function CreateInvoiceDashboard() {
                         className={styles.dateInput}
                         value={issueDate}
                         onChange={(e) => setIssueDate(e.target.value)}
+                        onClick={(e) => {
+                          try {
+                            e.currentTarget.showPicker?.();
+                          } catch {}
+                        }}
                       />
                       <span className={styles.calendarIcon} aria-hidden="true">
                         <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" />
@@ -655,6 +660,11 @@ export default function CreateInvoiceDashboard() {
                         className={styles.dateInput}
                         value={dueDate}
                         onChange={(e) => setDueDate(e.target.value)}
+                        onClick={(e) => {
+                          try {
+                            e.currentTarget.showPicker?.();
+                          } catch {}
+                        }}
                       />
                       <span className={styles.calendarIcon} aria-hidden="true">
                         <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" />
