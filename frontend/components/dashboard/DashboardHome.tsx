@@ -45,7 +45,7 @@ const preferences = [
   },
   {
     label: "Help & Support",
-    href: "/dashboard#help",
+    href: "/help",
     icon: "/figma/dashboard/nav-help.svg",
   },
 ];

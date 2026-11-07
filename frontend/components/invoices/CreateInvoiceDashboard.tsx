@@ -252,7 +252,7 @@ export default function CreateInvoiceDashboard() {
                   />
                   <span>Settings</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
+                <Link href="/help" className={styles.navLink}>
                   <img
                     src="/figma/dashboard/nav-help.svg"
                     alt=""
