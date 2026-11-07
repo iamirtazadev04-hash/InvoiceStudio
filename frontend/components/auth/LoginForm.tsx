@@ -1,79 +1,94 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
-import {
-  signInWithGooglePopup,
-  signInWithGithubPopup,
-} from "../../lib/auth/firebase";
+import { createSupabaseBrowserClient } from "../../lib/supabase/client";
+import { getSafeNextPath, signInWithOAuth } from "../../lib/auth/oauth";
+
+function safeAuthError(error: unknown) {
+  if (error instanceof Error && error.message.startsWith("Supabase is not configured.")) {
+    return "Sign-in is temporarily unavailable. Please try again later.";
+  }
+  if (error instanceof TypeError || (error instanceof Error && /network|fetch/i.test(error.name))) {
+    return "We could not reach the sign-in service. Check your connection and try again.";
+  }
+  return "Unable to sign in with those details. Check your email and password, then try again.";
+}
 
 export default function LoginForm() {
   const router = useRouter();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [socialProvider, setSocialProvider] = useState<"google" | "github" | null>(null);
+
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    const callbackError = currentUrl.searchParams.get("authError");
+    const passwordReset = currentUrl.searchParams.get("passwordReset") === "1";
+    if (callbackError === "callback_failed" || callbackError === "verification_failed") {
+      setError("Sign-in could not be completed. Please try again.");
+      currentUrl.searchParams.delete("authError");
+    }
+    if (passwordReset) {
+      setNotice("Your password has been updated. Sign in with your new password.");
+      currentUrl.searchParams.delete("passwordReset");
+    }
+    if (callbackError === "callback_failed" || callbackError === "verification_failed" || passwordReset) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
+      );
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSubmitting(true);
     const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const password = String(formData.get("password") ?? "");
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter a valid email address.");
+      setSubmitting(false);
+      return;
+    }
+    if (!password) {
+      setError("Enter your password.");
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      await loginAuthUser(
-        String(formData.get("email") ?? "").trim(),
-        String(formData.get("password") ?? ""),
-      );
-      router.push("/dashboard");
+      const { error: signInError } = await createSupabaseBrowserClient().auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError) throw signInError;
+      router.replace(getSafeNextPath());
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not log you in. Please try again.",
-      );
+      setError(safeAuthError(submitError));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleGoogleLogin() {
+  async function handleSocialLogin(provider: "google" | "github") {
     setError("");
     setSubmitting(true);
+    setSocialProvider(provider);
     try {
-      const idToken = await signInWithGooglePopup();
-      await socialLoginAuthUser(idToken);
-      router.push("/dashboard");
+      await signInWithOAuth(provider);
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "Google sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      setError(submitError instanceof Error ? submitError.message : "Social sign-in failed.");
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGithubLogin() {
-    setError("");
-    setSubmitting(true);
-    try {
-      const idToken = await signInWithGithubPopup();
-      await socialLoginAuthUser(idToken);
-      router.push("/dashboard");
-    } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "GitHub sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
-    } finally {
-      setSubmitting(false);
+      setSocialProvider(null);
     }
   }
 
@@ -132,17 +147,16 @@ export default function LoginForm() {
         <Link href="/forgot-password">Forgot password?</Link>
       </div>
 
+      {notice && (
+        <p className="auth-form-notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="auth-form-error" role="alert">
           {error}
         </p>
       )}
-      {error.toLowerCase().includes("verify your email") && (
-        <p className="auth-switch">
-          Need a new verification email? <Link href="/verify-email">Resend it</Link>
-        </p>
-      )}
-
       <button className="auth-submit" type="submit" disabled={submitting}>
         {submitting ? "Signing in…" : "Sign In"}
       </button>
@@ -155,17 +169,19 @@ export default function LoginForm() {
       <div className="auth-social-actions">
         <button
           type="button"
-          aria-label="Continue with Google"
-          onClick={handleGoogleLogin}
+          aria-label={socialProvider === "google" ? "Redirecting to Google" : "Continue with Google"}
+          onClick={() => void handleSocialLogin("google")}
           disabled={submitting}
+          aria-busy={socialProvider === "google"}
         >
           <img src="/figma/351aa.svg" alt="" />
         </button>
         <button
           type="button"
-          aria-label="Continue with GitHub"
-          onClick={handleGithubLogin}
+          aria-label={socialProvider === "github" ? "Redirecting to GitHub" : "Continue with GitHub"}
+          onClick={() => void handleSocialLogin("github")}
           disabled={submitting}
+          aria-busy={socialProvider === "github"}
         >
           <img src="/figma/github.svg" alt="" />
         </button>

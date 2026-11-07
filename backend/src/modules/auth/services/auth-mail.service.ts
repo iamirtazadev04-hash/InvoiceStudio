@@ -74,10 +74,9 @@ export class AuthMailService {
         html: message.html,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error('Could not send account email: ' + detail);
+      this.logger.error('Could not send account email.');
       throw new ServiceUnavailableException(
-        `Email delivery failed: ${detail}`,
+        'Email delivery failed. Please try again later.',
       );
     }
   }

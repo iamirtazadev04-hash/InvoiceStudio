@@ -27,15 +27,10 @@ export function configureApp(app: INestApplication): AppConfig {
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (
-        !origin ||
-        config.corsOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app') ||
-        origin.includes('localhost')
-      ) {
+      if (!origin || config.corsOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(new Error('Origin is not allowed by CORS'));
       }
     },
     credentials: true,

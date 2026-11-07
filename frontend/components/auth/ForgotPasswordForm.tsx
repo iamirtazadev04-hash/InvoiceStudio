@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { postAuthAction } from "../../lib/auth/auth-api";
+import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -10,19 +10,45 @@ export default function ForgotPasswordForm() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.get("authError") === "recovery_failed") {
+      setError("That reset link is invalid or expired. You can request a new one below.");
+      currentUrl.searchParams.delete("authError");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
+      );
+    }
+  }, []);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await postAuthAction("forgot-password", { email: email.trim() });
-      setSent(true);
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not process your request. Please try again.",
+      const redirectTo = new URL("/auth/callback?flow=recovery", window.location.origin).toString();
+      const { error: resetError } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(
+        normalizedEmail,
+        { redirectTo },
       );
+      if (resetError) {
+        // Return the same confirmation for account-specific auth responses.
+        setEmail(normalizedEmail);
+        setSent(true);
+        return;
+      }
+      setEmail(normalizedEmail);
+      setSent(true);
+    } catch {
+      setError("We could not send a reset link right now. Please try again later.");
     } finally {
       setSubmitting(false);
     }

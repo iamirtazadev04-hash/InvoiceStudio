@@ -154,10 +154,7 @@ export class AuthService {
           message: 'Account created. Check your email for a verification link.',
         };
       } catch (mailError) {
-        const errorDetail = mailError instanceof Error ? mailError.message : String(mailError);
-        this.logger.warn(
-          'Could not send verification email: ' + errorDetail,
-        );
+        this.logger.warn('Could not send verification email.');
         // If email delivery has an issue, user is informed to verify
         return {
           message: 'Account created. Check your email for a verification link.',
@@ -339,6 +336,7 @@ export class AuthService {
     if (
       !user ||
       user.status !== UserStatus.ACTIVE ||
+      !user.passwordHash ||
       !(await argon2.verify(user.passwordHash, dto.password)) ||
       !user.memberships.length
     ) {

@@ -3,23 +3,32 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { postAuthAction, loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
-import {
-  signInWithGooglePopup,
-  signInWithGithubPopup,
-} from "../../lib/auth/firebase";
+import { getSafeNextPath, signInWithOAuth } from "../../lib/auth/oauth";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
+import { createSupabaseBrowserClient } from "../../lib/supabase/client";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
+
+function safeSignupError(error: unknown) {
+  if (error instanceof Error && error.message.startsWith("Supabase is not configured.")) {
+    return "Account creation is temporarily unavailable. Please try again later.";
+  }
+  if (error instanceof TypeError || (error instanceof Error && /network|fetch/i.test(error.name))) {
+    return "We could not reach the account service. Check your connection and try again.";
+  }
+  return "We could not create your account with those details. Please review them and try again.";
+}
 
 export default function SignupForm() {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [socialProvider, setSocialProvider] = useState<"google" | "github" | null>(null);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
@@ -32,88 +41,70 @@ export default function SignupForm() {
       setError("Please meet every password requirement before continuing.");
       return;
     }
+    if (password !== confirmPassword) {
+      setError("Your passwords do not match.");
+      return;
+    }
     if (!acceptedTerms) {
       setError("Please agree to the Terms & Policy before continuing.");
       return;
     }
 
+    const normalizedName = fullName.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedName.length < 2 || normalizedName.length > 160) {
+      setError("Enter your name using 2 to 160 characters.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const regResponse = await postAuthAction("register", {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        organizationName: fullName.trim(),
+      const { data, error: signUpError } = await createSupabaseBrowserClient().auth.signUp({
+        email: normalizedEmail,
         password,
+        options: {
+          data: { full_name: normalizedName },
+          emailRedirectTo: (() => {
+            const verifiedPage = new URL("/verify-email", window.location.origin);
+            verifiedPage.searchParams.set("verified", "1");
+            verifiedPage.searchParams.set("next", getSafeNextPath());
+            const callback = new URL("/auth/callback", window.location.origin);
+            callback.searchParams.set("next", `${verifiedPage.pathname}${verifiedPage.search}`);
+            return callback.toString();
+          })(),
+        },
       });
+      if (signUpError) throw signUpError;
 
-      const emailRequired = Boolean(
-        regResponse.message &&
-          regResponse.message.toLowerCase().includes("check your email"),
-      );
-
-      if (emailRequired) {
+      setEmail(normalizedEmail);
+      if (data.session && data.user?.email_confirmed_at) {
+        router.replace("/dashboard");
+      } else {
         setNeedsEmailVerification(true);
-        setSubmitted(true);
-        return;
-      }
-
-      // If auto-verified, attempt direct login for seamless onboarding
-      try {
-        await loginAuthUser(email.trim(), password);
-        router.push("/dashboard");
-        return;
-      } catch {
-        setNeedsEmailVerification(false);
         setSubmitted(true);
       }
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not create your account. Please try again.",
-      );
+      setError(safeSignupError(submitError));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleGoogleSignup() {
+  async function handleSocialSignup(provider: "google" | "github") {
     setError("");
     setSubmitting(true);
+    setSocialProvider(provider);
     try {
-      const idToken = await signInWithGooglePopup();
-      await socialLoginAuthUser(idToken);
-      router.push("/dashboard");
+      await signInWithOAuth(provider);
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "Google sign-up failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      setError(submitError instanceof Error ? submitError.message : "Social sign-up failed.");
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGithubSignup() {
-    setError("");
-    setSubmitting(true);
-    try {
-      const idToken = await signInWithGithubPopup();
-      await socialLoginAuthUser(idToken);
-      router.push("/dashboard");
-    } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "GitHub sign-up failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
-    } finally {
-      setSubmitting(false);
+      setSocialProvider(null);
     }
   }
 
@@ -128,9 +119,6 @@ export default function SignupForm() {
           <p>
             We sent a verification link to <strong>{email}</strong>. Please check your email and click the link to activate your account.
           </p>
-          <Link className="auth-submit" href={`/verify-email?email=${encodeURIComponent(email)}`}>
-            Didn&apos;t get the email? Resend
-          </Link>
           <p className="auth-switch">
             Already verified? <Link href="/login">Sign In</Link>
           </p>
@@ -213,6 +201,18 @@ export default function SignupForm() {
         autoComplete="new-password"
       />
 
+      <PasswordField
+        id="signup-confirm-password"
+        label="Confirm password"
+        name="confirmPassword"
+        value={confirmPassword}
+        onChange={(value) => {
+          setConfirmPassword(value);
+          setError("");
+        }}
+        autoComplete="new-password"
+      />
+
       {/* Password requirement buttons — shown when entering password */}
       {showPasswordRequirements && (
         <div className="auth-password-rules-wrapper">
@@ -250,17 +250,19 @@ export default function SignupForm() {
       <div className="auth-social-actions">
         <button
           type="button"
-          aria-label="Continue with Google"
-          onClick={handleGoogleSignup}
+          aria-label={socialProvider === "google" ? "Redirecting to Google" : "Continue with Google"}
+          onClick={() => void handleSocialSignup("google")}
           disabled={submitting}
+          aria-busy={socialProvider === "google"}
         >
           <img src="/figma/351aa.svg" alt="" />
         </button>
         <button
           type="button"
-          aria-label="Continue with GitHub"
-          onClick={handleGithubSignup}
+          aria-label={socialProvider === "github" ? "Redirecting to GitHub" : "Continue with GitHub"}
+          onClick={() => void handleSocialSignup("github")}
           disabled={submitting}
+          aria-busy={socialProvider === "github"}
         >
           <img src="/figma/github.svg" alt="" />
         </button>
