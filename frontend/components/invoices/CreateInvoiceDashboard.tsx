@@ -896,7 +896,9 @@ export default function CreateInvoiceDashboard() {
                       <div className={styles.paperMetaSub}>{selectedClient.email}</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
-                    <div className={styles.paperMetaLabel}>{invoiceNumber || "Draft invoice"}</div>
+                      <div className={styles.paperMetaLabel}>
+                        {invoiceNumber || "Draft invoice"}
+                      </div>
                       <div className={styles.paperMetaSub}>
                         Issued {formatDate(issueDate)}
                       </div>
