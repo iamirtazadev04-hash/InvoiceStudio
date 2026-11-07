@@ -1,0 +1,345 @@
+jest.mock('@nestjs/common', () => {
+  class HttpException extends Error {
+    constructor(public response: any, public status: number) {
+      super(typeof response === 'string' ? response : (response?.message || 'HttpException'));
+    }
+  }
+  return {
+    Injectable: () => (target: any) => target,
+    NotFoundException: class NotFoundException extends HttpException {
+      constructor(msg = 'Not Found') { super(msg, 404); }
+    },
+    BadRequestException: class BadRequestException extends HttpException {
+      constructor(msg = 'Bad Request') { super(msg, 400); }
+    },
+    ConflictException: class ConflictException extends HttpException {
+      constructor(msg = 'Conflict') { super(msg, 409); }
+    },
+    UnauthorizedException: class UnauthorizedException extends HttpException {
+      constructor(msg = 'Unauthorized') { super(msg, 401); }
+    },
+    Logger: class Logger {
+      warn = jest.fn();
+      log = jest.fn();
+      error = jest.fn();
+    },
+  };
+});
+
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { DiscountType, InvoiceStatus } from '@prisma/client';
+import { InvoicesService } from './invoices.service';
+
+jest.mock('firebase-admin/app', () => ({
+  getApps: jest.fn(() => [{}]),
+  initializeApp: jest.fn(),
+}));
+jest.mock('firebase-admin/auth', () => ({
+  getAuth: jest.fn(() => ({ verifyIdToken: jest.fn() })),
+}));
+
+const mockPrisma = {
+  client: {
+    findMany: jest.fn(),
+    create: jest.fn(),
+    findFirst: jest.fn(),
+    update: jest.fn(),
+  },
+  invoice: {
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  invoiceSequence: { upsert: jest.fn() },
+  invoiceActivityLog: { create: jest.fn() },
+  invoiceItem: { deleteMany: jest.fn() },
+  session: {
+    findUnique: jest.fn(),
+    updateMany: jest.fn(),
+    create: jest.fn(),
+  },
+  user: {
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  organization: { create: jest.fn() },
+  organizationMember: {
+    create: jest.fn(),
+    findUnique: jest.fn(),
+  },
+  role: { upsert: jest.fn(), findUnique: jest.fn() },
+  permission: { upsert: jest.fn() },
+  rolePermission: { upsert: jest.fn() },
+  $transaction: jest.fn(),
+};
+
+const mockUser = {
+  userId: 'user-123',
+  sessionId: 'session-123',
+  organizationId: 'org-123',
+  roleCode: 'OWNER',
+  permissions: [],
+};
+
+function makeInvoice(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'inv-1',
+    organizationId: 'org-123',
+    invoiceNumber: 'INV-2024-000001',
+    status: InvoiceStatus.DRAFT,
+    clientId: null,
+    clientName: 'Test Client',
+    clientCompany: null,
+    clientEmail: null,
+    clientPhone: null,
+    clientAddress: null,
+    currency: 'USD',
+    issuedAt: new Date('2024-01-01'),
+    dueAt: new Date('2024-02-01'),
+    subtotal: { toNumber: () => 100 },
+    globalDiscount: { toNumber: () => 0 },
+    globalDiscountType: DiscountType.NONE,
+    globalDiscountValue: { toNumber: () => 0 },
+    taxRate: { toNumber: () => 0 },
+    taxAmount: { toNumber: () => 0 },
+    shippingAmount: { toNumber: () => 0 },
+    totalAmount: { toNumber: () => 100 },
+    depositPaid: { toNumber: () => 0 },
+    balanceDue: { toNumber: () => 100 },
+    notes: null,
+    paymentTerms: null,
+    bankDetails: null,
+    createdById: 'user-123',
+    updatedById: null,
+    paidAt: null,
+    cancelledAt: null,
+    createdAt: new Date('2024-01-01'),
+    updatedAt: new Date('2024-01-01'),
+    items: [],
+    ...overrides,
+  };
+}
+
+describe('InvoicesService', () => {
+  let service: InvoicesService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new InvoicesService(mockPrisma as any);
+    // Default transaction passthrough
+    mockPrisma.$transaction.mockImplementation((cb: (tx: any) => any) => cb(mockPrisma));
+  });
+
+  // ─── list ────────────────────────────────────────────────────────────────────
+
+  describe('list()', () => {
+    it('returns only invoices scoped to user organizationId', async () => {
+      const invoices = [makeInvoice()];
+      mockPrisma.invoice.findMany.mockResolvedValue(invoices);
+
+      const result = await service.list(mockUser);
+
+      expect(mockPrisma.invoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { organizationId: mockUser.organizationId },
+        }),
+      );
+      expect(result).toBe(invoices);
+    });
+  });
+
+  // ─── findOne ─────────────────────────────────────────────────────────────────
+
+  describe('findOne()', () => {
+    it('returns invoice when found in same org', async () => {
+      const invoice = makeInvoice();
+      mockPrisma.invoice.findFirst.mockResolvedValue(invoice);
+
+      const result = await service.findOne(mockUser, 'inv-1');
+
+      expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'inv-1', organizationId: mockUser.organizationId },
+        }),
+      );
+      expect(result).toBe(invoice);
+    });
+
+    it('throws NotFoundException when invoice belongs to different org', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(service.findOne(mockUser, 'other-inv')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ─── create ──────────────────────────────────────────────────────────────────
+
+  describe('create()', () => {
+    const baseDto = {
+      clientName: 'Test Client',
+      currency: 'USD',
+      issuedAt: '2024-01-01T00:00:00.000Z',
+      dueAt: '2024-02-01T00:00:00.000Z',
+      items: [{ description: 'Service', quantity: 1, unitPrice: 100 }],
+    };
+
+    it('generates invoice number INV-{YEAR}-{000001} and writes activity log', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
+      const createdInvoice = makeInvoice({ invoiceNumber: 'INV-2024-000001' });
+      mockPrisma.invoice.create.mockResolvedValue(createdInvoice);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+
+      const result = await service.create(mockUser, baseDto as any);
+
+      expect(mockPrisma.invoiceSequence.upsert).toHaveBeenCalled();
+      expect(mockPrisma.invoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            invoiceNumber: 'INV-2024-000001',
+            organizationId: mockUser.organizationId,
+            createdById: mockUser.userId,
+          }),
+        }),
+      );
+      expect(mockPrisma.invoiceActivityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: 'INVOICE_CREATED' }),
+        }),
+      );
+      expect(result).toBe(createdInvoice);
+    });
+
+    it('throws NotFoundException when clientId not found in same org', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+
+      const dto = { ...baseDto, clientId: 'unknown-client-uuid', clientName: undefined };
+      await expect(service.create(mockUser, dto as any)).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws BadRequestException when dueAt < issuedAt', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        ...baseDto,
+        issuedAt: '2024-02-01T00:00:00.000Z',
+        dueAt: '2024-01-01T00:00:00.000Z',
+      };
+      await expect(service.create(mockUser, dto as any)).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when deposit exceeds total', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        ...baseDto,
+        depositPaid: 999999,
+      };
+      await expect(service.create(mockUser, dto as any)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── updateDraft ─────────────────────────────────────────────────────────────
+
+  describe('updateDraft()', () => {
+    it('successfully updates a DRAFT invoice', async () => {
+      const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.invoiceItem.deleteMany.mockResolvedValue({});
+      const updatedInvoice = makeInvoice({ clientName: 'Updated Client' });
+      mockPrisma.invoice.update.mockResolvedValue(updatedInvoice);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+
+      const dto = {
+        clientName: 'Updated Client',
+        currency: 'USD',
+        dueAt: '2024-02-01T00:00:00.000Z',
+        items: [{ description: 'Service', quantity: 1, unitPrice: 100 }],
+      };
+
+      const result = await service.updateDraft(mockUser, 'inv-1', dto as any);
+      expect(result).toBe(updatedInvoice);
+    });
+
+    it('throws BadRequestException when invoice status is SENT', async () => {
+      const sentInvoice = makeInvoice({ status: InvoiceStatus.SENT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(sentInvoice);
+
+      await expect(
+        service.updateDraft(mockUser, 'inv-1', {} as any),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── updateStatus ─────────────────────────────────────────────────────────────
+
+  describe('updateStatus()', () => {
+    it('blocks DRAFT→PAID transition (must go via SENT)', async () => {
+      const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+
+      await expect(
+        service.updateStatus(mockUser, 'inv-1', InvoiceStatus.PAID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('allows DRAFT→CANCELLED transition', async () => {
+      const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      const cancelledInvoice = makeInvoice({ status: InvoiceStatus.CANCELLED });
+      mockPrisma.invoice.update.mockResolvedValue(cancelledInvoice);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+
+      const result = await service.updateStatus(mockUser, 'inv-1', InvoiceStatus.CANCELLED);
+      expect(result).toBe(cancelledInvoice);
+    });
+
+    it('blocks PAID→CANCELLED transition (terminal state)', async () => {
+      const paid = makeInvoice({ status: InvoiceStatus.PAID });
+      mockPrisma.invoice.findFirst.mockResolvedValue(paid);
+
+      await expect(
+        service.updateStatus(mockUser, 'inv-1', InvoiceStatus.CANCELLED),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('blocks setting SENT status directly (delivery-only)', async () => {
+      const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+
+      await expect(
+        service.updateStatus(mockUser, 'inv-1', InvoiceStatus.SENT),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ─── removeDraft ─────────────────────────────────────────────────────────────
+
+  describe('removeDraft()', () => {
+    it('deletes a DRAFT invoice', async () => {
+      const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+      mockPrisma.invoice.delete.mockResolvedValue(draft);
+
+      await service.removeDraft(mockUser, 'inv-1');
+
+      expect(mockPrisma.invoice.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'inv-1' } }),
+      );
+    });
+
+    it('throws BadRequestException when invoice is SENT', async () => {
+      const sent = makeInvoice({ status: InvoiceStatus.SENT });
+      mockPrisma.invoice.findFirst.mockResolvedValue(sent);
+
+      await expect(service.removeDraft(mockUser, 'inv-1')).rejects.toThrow(BadRequestException);
+    });
+  });
+});

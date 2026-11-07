@@ -2,12 +2,16 @@ import type { MetadataRoute } from "next";
 import { publicSiteOrigin } from "../lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
+  const base = publicSiteOrigin || "https://invoice-studio-lyart.vercel.app";
+
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/create"],
+      allow: ["/", "/create", "/templates", "/help"],
       disallow: [
         "/dashboard",
+        "/clients",
+        "/settings",
         "/login",
         "/signup",
         "/logout",
@@ -16,8 +20,6 @@ export default function robots(): MetadataRoute.Robots {
         "/verify-email",
       ],
     },
-    ...(publicSiteOrigin
-      ? { sitemap: new URL("/sitemap.xml", publicSiteOrigin).href }
-      : {}),
+    sitemap: new URL("/sitemap.xml", base).href,
   };
 }

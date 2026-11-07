@@ -7,6 +7,9 @@ import styles from "./CreateInvoiceDashboard.module.css";
 import { listClients, type BackendClient } from "../../lib/api/clients";
 import { createInvoice } from "../../lib/api/invoices";
 import { getAccessToken } from "../../lib/auth/auth-api";
+import { calculateInvoice } from "../../lib/invoice/calculations";
+import type { Invoice } from "../../lib/invoice/types";
+import InvoicePreview from "./InvoicePreview";
 
 interface ClientOption {
   id: string;
@@ -170,6 +173,50 @@ export default function CreateInvoiceDashboard() {
   const selectedClient = useMemo(
     () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? CLIENT_OPTIONS[0],
     [clientOptions, selectedClientId]
+  );
+
+  const previewInvoice = useMemo<Invoice>(
+    () => ({
+      id: "draft",
+      invoiceNumber: invoiceNumber.trim() || "Draft",
+      currency: "USD",
+      issuedAt: issueDate,
+      dueAt: dueDate,
+      sender: { name: workspaceName },
+      client: {
+        name: selectedClient.name,
+        email: selectedClient.email,
+        address: selectedClient.address,
+      },
+      items: items.map((item) => ({
+        id: item.id,
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.rate,
+      })),
+      discountType: discountPercent > 0 ? "PERCENTAGE" : "NONE",
+      discountValue: discountPercent,
+      taxRate: taxPercent / 100,
+      notes: noteToClient,
+      paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · "),
+    }),
+    [
+      workspaceName,
+      invoiceNumber,
+      issueDate,
+      dueDate,
+      selectedClient,
+      items,
+      discountPercent,
+      taxPercent,
+      noteToClient,
+      paymentTerms,
+      paymentMethod,
+    ],
+  );
+  const previewCalculation = useMemo(
+    () => calculateInvoice(previewInvoice),
+    [previewInvoice],
   );
 
   // Totals calculations
@@ -456,8 +503,20 @@ export default function CreateInvoiceDashboard() {
               </button>
               <button
                 type="button"
+                className={styles.btnReviewInvoice}
+                onClick={() => setPreviewModalOpen(true)}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M7 3h8l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                  <path d="M15 3v6h6M9 14h6M9 18h6" />
+                </svg>
+                <span>Review &amp; send</span>
+              </button>
+              <button
+                type="button"
                 className={styles.btnSaveDraft}
                 onClick={handleSaveDraft}
+                disabled={isSaving}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -837,7 +896,7 @@ export default function CreateInvoiceDashboard() {
                       <div className={styles.paperMetaSub}>{selectedClient.email}</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
-                      <div className={styles.paperMetaLabel}>INV#13</div>
+                    <div className={styles.paperMetaLabel}>{invoiceNumber || "Draft invoice"}</div>
                       <div className={styles.paperMetaSub}>
                         Issued {formatDate(issueDate)}
                       </div>
@@ -958,111 +1017,28 @@ export default function CreateInvoiceDashboard() {
         >
           <div
             className={styles.modalContent}
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invoice-review-title"
+            onClick={(event) => event.stopPropagation()}
           >
             <div className={styles.modalHeader}>
-              <h2 style={{ margin: 0, fontSize: "18px", color: "var(--dash-ink)" }}>
-                Full Invoice Preview
+              <h2 id="invoice-review-title" className={styles.modalTitle}>
+                Review &amp; send invoice
               </h2>
               <button
                 type="button"
                 className={styles.btnCancel}
                 onClick={() => setPreviewModalOpen(false)}
+                aria-label="Close invoice review"
               >
-                Close ✕
+                Close
               </button>
             </div>
-
-            <div
-              className={styles.paperContainer}
-              style={{
-                backgroundColor: accentColor,
-                fontFamily: fontFamily,
-                padding: "36px",
-                fontSize: "13px",
-              }}
-            >
-              <div className={styles.paperHeader}>
-                <div className={styles.paperBrand}>
-                  <h3 style={{ fontSize: "20px", margin: 0 }}>{workspaceName}</h3>
-                  <p style={{ fontSize: "12px", color: "#78716c" }}>
-                    Design with purpose.
-                  </p>
-                </div>
-                <div style={{ fontSize: "22px", fontWeight: "800" }}>INVOICE</div>
-              </div>
-
-              <div
-                className={styles.paperMetaRow}
-                style={{ marginTop: "16px", paddingBottom: "16px" }}
-              >
-                <div>
-                  <div className={styles.paperMetaLabel}>BILL TO</div>
-                  <div style={{ fontSize: "14px", fontWeight: "600" }}>
-                    {selectedClient.name}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#78716c" }}>
-                    {selectedClient.email}
-                  </div>
-                  <div style={{ fontSize: "11px", color: "#a1a1aa" }}>
-                    {selectedClient.address}
-                  </div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div className={styles.paperMetaLabel}>INV#13</div>
-                  <div style={{ fontSize: "12px" }}>
-                    Issued: {formatDate(issueDate)}
-                  </div>
-                  <div style={{ fontSize: "12px" }}>
-                    Due: {formatDate(dueDate)}
-                  </div>
-                  <div style={{ fontSize: "11px", color: "#78716c" }}>
-                    Terms: {paymentTerms} ({paymentMethod})
-                  </div>
-                </div>
-              </div>
-
-              <div className={styles.paperTable} style={{ marginTop: "12px" }}>
-                <div
-                  className={styles.paperTableHeader}
-                  style={{ padding: "10px 12px", fontSize: "11px" }}
-                >
-                  <span>DESCRIPTION</span>
-                  <span style={{ textAlign: "right" }}>AMOUNT</span>
-                </div>
-                {items.map((it) => (
-                  <div
-                    key={it.id}
-                    className={styles.paperTableRow}
-                    style={{ padding: "8px 12px", fontSize: "13px" }}
-                  >
-                    <span>{it.description || "Untitled item"}</span>
-                    <strong>${((it.quantity * it.rate) || 0).toFixed(2)}</strong>
-                  </div>
-                ))}
-              </div>
-
-              <div
-                className={styles.paperTotalRow}
-                style={{ marginTop: "16px", paddingTop: "16px" }}
-              >
-                <span style={{ fontSize: "14px", fontWeight: "600" }}>
-                  Total due
-                </span>
-                <span style={{ fontSize: "22px", fontWeight: "800" }}>
-                  ${totalDue.toFixed(2)}
-                </span>
-              </div>
-
-              {noteToClient ? (
-                <div
-                  className={styles.paperFooterNote}
-                  style={{ fontSize: "11px", marginTop: "16px" }}
-                >
-                  {noteToClient}
-                </div>
-              ) : null}
-            </div>
+            <InvoicePreview
+              invoice={previewInvoice}
+              calculation={previewCalculation}
+            />
           </div>
         </div>
       ) : null}

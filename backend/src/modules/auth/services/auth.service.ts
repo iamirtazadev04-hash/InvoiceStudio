@@ -338,6 +338,7 @@ export class AuthService {
 
     if (
       !user ||
+      !user.passwordHash ||
       user.status !== UserStatus.ACTIVE ||
       !(await argon2.verify(user.passwordHash, dto.password)) ||
       !user.memberships.length
