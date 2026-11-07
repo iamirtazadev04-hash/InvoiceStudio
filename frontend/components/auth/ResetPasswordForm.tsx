@@ -7,7 +7,7 @@ import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
 
-export default function ResetPasswordForm({ recoveryAuthorized }: { recoveryAuthorized: boolean }) {
+export default function ResetPasswordForm({ recoveryAuthorized = false }: { recoveryAuthorized?: boolean }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
