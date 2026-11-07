@@ -41,10 +41,9 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+  // If Supabase is not configured, do not block requests
   if (!url || !publishableKey) {
-    throw new Error(
-      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
-    );
+    return NextResponse.next({ request });
   }
 
   let response = NextResponse.next({ request });
@@ -56,9 +55,9 @@ export async function proxy(request: NextRequest) {
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options),
+        );
       },
     },
   });
@@ -67,20 +66,20 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isProtectedPath && !user) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", `${pathname}${search}`);
-    const redirectResponse = NextResponse.redirect(loginUrl);
+  if (!user && isProtectedPath) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = "/login";
+    redirectUrl.searchParams.set("next", `${pathname}${search}`);
+    const redirectResponse = NextResponse.redirect(redirectUrl);
     copyCookies(response, redirectResponse);
     return redirectResponse;
   }
 
-  if (isAuthEntryPath && user) {
-    const destination = safeInternalPath(
-      request.nextUrl.searchParams.get("next"),
-      request.nextUrl.origin,
-    );
-    const redirectUrl = new URL(destination ?? "/dashboard", request.url);
+  if (user && isAuthEntryPath) {
+    const nextPath = safeInternalPath(request.nextUrl.searchParams.get("next"), request.nextUrl.origin);
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = nextPath ?? "/dashboard";
+    redirectUrl.search = "";
     const redirectResponse = NextResponse.redirect(redirectUrl);
     copyCookies(response, redirectResponse);
     return redirectResponse;
@@ -88,9 +87,3 @@ export async function proxy(request: NextRequest) {
 
   return response;
 }
-
-export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:css|js|map|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|otf)$).*)",
-  ],
-};
