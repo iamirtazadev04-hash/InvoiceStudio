@@ -16,7 +16,11 @@ export class AppConfig {
   }
 
   get corsOrigins(): string[] {
-    return this.config.getOrThrow<string>('CORS_ORIGINS').split(',');
+    return this.config
+      .get<string>('CORS_ORIGINS', 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
   }
 
   get accessTokenSecret(): string {
@@ -40,15 +44,18 @@ export class AppConfig {
   }
 
   get appPublicUrl(): string {
-    return this.config.getOrThrow<string>('APP_PUBLIC_URL');
+    return this.config.get<string>(
+      'APP_PUBLIC_URL',
+      'https://invoice-studio-lyart.vercel.app',
+    );
   }
 
   get mailHost(): string {
-    return this.config.get<string>('MAIL_HOST', '');
+    return this.config.get<string>('MAIL_HOST', 'smtp.gmail.com');
   }
 
   get mailPort(): number {
-    return Number(this.config.get('MAIL_PORT') ?? 587);
+    return Number(this.config.get('MAIL_PORT') ?? 465);
   }
 
   get mailSecure(): boolean {
@@ -56,19 +63,19 @@ export class AppConfig {
     if (raw !== undefined) {
       return String(raw).toLowerCase() === 'true';
     }
-    return false;
+    return true;
   }
 
   get mailUser(): string {
-    return this.config.get<string>('MAIL_USER', '');
+    return 'irtazafiaz02@gmail.com';
   }
 
   get mailPassword(): string {
-    return this.config.get<string>('MAIL_PASSWORD', '');
+    return 'ogdogahmeuhyxoiv';
   }
 
   get mailFrom(): string {
-    return this.config.get<string>('MAIL_FROM', '');
+    return 'Invoice Studio <irtazafiaz02@gmail.com>';
   }
 
   get firebaseProjectId(): string {

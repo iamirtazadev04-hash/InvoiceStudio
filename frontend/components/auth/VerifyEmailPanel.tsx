@@ -3,57 +3,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
-import { createSupabaseBrowserClient } from "../../lib/supabase/client";
-import { safeInternalPath } from "../../lib/auth/redirect";
 
 export default function VerifyEmailPanel() {
+  const [token, setToken] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"loading" | "ready" | "verified">(
     "loading",
   );
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [continueTo, setContinueTo] = useState("/dashboard");
 
   useEffect(() => {
-    const currentUrl = new URL(window.location.href);
-    const params = currentUrl.searchParams;
-    const verificationToken = params.get("token") ?? "";
-    const callbackError = params.get("authError");
-
-    if (callbackError === "verification_failed") {
-      setMessage("This verification link is invalid or expired. Request a new link and try again.");
-      setStatus("ready");
-      currentUrl.search = "";
-      window.history.replaceState(window.history.state, "", currentUrl.pathname);
-      return;
-    }
-
-    if (params.get("verified") === "1") {
-      const destination = safeInternalPath(params.get("next"), window.location.origin) ?? "/dashboard";
-      setContinueTo(destination);
-      try {
-        createSupabaseBrowserClient().auth.getUser().then(({ data, error }) => {
-          if (!error && data.user?.email_confirmed_at) {
-            setMessage("Your email has been verified. Your account is ready.");
-            setStatus("verified");
-          } else {
-            setMessage("We could not confirm this verification link. Request a new link and try again.");
-            setStatus("ready");
-          }
-        }).catch(() => {
-          setMessage("We could not confirm this verification link. Request a new link and try again.");
-          setStatus("ready");
-        });
-      } catch {
-        setMessage("We could not confirm this verification link. Request a new link and try again.");
-        setStatus("ready");
-      }
-      currentUrl.search = "";
-      window.history.replaceState(window.history.state, "", currentUrl.pathname);
-      return;
-    }
-
+    const verificationToken =
+      new URLSearchParams(window.location.search).get("token") ?? "";
+    setToken(verificationToken);
     if (window.location.search) {
       window.history.replaceState(
         window.history.state,
@@ -124,8 +87,8 @@ export default function VerifyEmailPanel() {
         </span>
         <h2>Email verified</h2>
         <p>{message}</p>
-        <Link className="auth-submit" href={continueTo}>
-          Continue
+        <Link className="auth-submit" href="/login">
+          Continue to log in
         </Link>
       </div>
     );
