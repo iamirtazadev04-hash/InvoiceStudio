@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  clearAuthSession,
   logoutAuthUser,
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
@@ -179,11 +180,21 @@ export default function DashboardHome() {
         if (loadError instanceof DOMException && loadError.name === "AbortError") {
           return;
         }
-        setError(
+        const message =
           loadError instanceof Error
             ? loadError.message
-            : "We could not load your invoices. Please try again.",
-        );
+            : "We could not load your invoices. Please try again.";
+        if (
+          message.toLowerCase().includes("access token") ||
+          message.toLowerCase().includes("session has expired") ||
+          message.includes("401") ||
+          message.toLowerCase().includes("unauthorized")
+        ) {
+          clearAuthSession();
+          router.replace("/login");
+          return;
+        }
+        setError(message);
       })
       .finally(() => setLoading(false));
 

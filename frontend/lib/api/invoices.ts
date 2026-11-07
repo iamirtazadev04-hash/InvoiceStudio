@@ -1,5 +1,5 @@
 import type { InvoiceStatus } from "../dashboard/types";
-import { getAccessToken } from "../auth/auth-api";
+import { clearAuthSession, getAccessToken } from "../auth/auth-api";
 
 const API_BASE_URL =
   (process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1").replace(
@@ -81,6 +81,9 @@ export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthSession();
+    }
     const message =
       isRecord(payload) && typeof payload.message === "string"
         ? payload.message

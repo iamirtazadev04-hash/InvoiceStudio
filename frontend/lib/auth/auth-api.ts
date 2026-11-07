@@ -23,15 +23,44 @@ const STORAGE_KEY = "invoicestudio_session";
 let accessToken: string | null = null;
 let authenticatedUser: LoginResponse["user"] | null = null;
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    );
+    const parsed = JSON.parse(jsonPayload);
+    if (typeof parsed.exp === "number") {
+      return Date.now() >= (parsed.exp - 30) * 1000;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 // Initialize from localStorage if in client environment
 if (typeof window !== "undefined") {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.accessToken === "string" && parsed.user) {
+      if (
+        parsed &&
+        typeof parsed.accessToken === "string" &&
+        !isJwtExpired(parsed.accessToken) &&
+        parsed.user
+      ) {
         accessToken = parsed.accessToken;
         authenticatedUser = parsed.user;
+      } else {
+        window.localStorage.removeItem(STORAGE_KEY);
       }
     }
   } catch {
@@ -176,7 +205,7 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
 export async function restoreAuthSession(): Promise<LoginResponse | null> {
   const curToken = accessToken;
   const curUser = authenticatedUser;
-  if (curToken && curUser) {
+  if (curToken && curUser && !isJwtExpired(curToken)) {
     return { accessToken: curToken, expiresIn: 0, user: curUser };
   }
   if (typeof window !== "undefined") {
@@ -184,10 +213,18 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.accessToken === "string" && parsed.user && typeof parsed.user.id === "string") {
+        if (
+          parsed &&
+          typeof parsed.accessToken === "string" &&
+          !isJwtExpired(parsed.accessToken) &&
+          parsed.user &&
+          typeof parsed.user.id === "string"
+        ) {
           accessToken = parsed.accessToken;
           authenticatedUser = parsed.user;
           return { accessToken: parsed.accessToken, expiresIn: 0, user: parsed.user };
+        } else {
+          clearAuthSession();
         }
       }
     } catch {
@@ -314,6 +351,10 @@ export function getAccessToken(): string | null {
     } catch {
       // Ignore
     }
+  }
+  if (accessToken && isJwtExpired(accessToken)) {
+    clearAuthSession();
+    return null;
   }
   return accessToken;
 }
