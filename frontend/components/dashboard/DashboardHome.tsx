@@ -32,7 +32,7 @@ const navigation = [
   },
   {
     label: "Templates",
-    href: "/dashboard#templates",
+    href: "/templates",
     icon: "/figma/dashboard/nav-templates.svg",
   },
 ];

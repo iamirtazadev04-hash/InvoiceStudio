@@ -1,0 +1,654 @@
+"use client";
+
+import { useId, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import styles from "./TemplatesDashboard.module.css";
+
+interface TemplateItem {
+  id: string;
+  name: string;
+  description: string;
+  styleClass: string;
+  highlighted?: boolean;
+}
+
+const TEMPLATES: TemplateItem[] = [
+  {
+    id: "classic",
+    name: "Classic",
+    description: "Less noise. More focus on your work.",
+    styleClass: "classic",
+    highlighted: true,
+  },
+  {
+    id: "minimal",
+    name: "Minimal",
+    description: "Less noise. More focus on your work.",
+    styleClass: "minimal",
+  },
+  {
+    id: "bold",
+    name: "Bold",
+    description: "A confident first impression, every time.",
+    styleClass: "bold",
+  },
+  {
+    id: "studio",
+    name: "Studio",
+    description: "For creative work with a personal touch.",
+    styleClass: "studio",
+  },
+  {
+    id: "essential",
+    name: "Essential",
+    description: "Refined typography and generous space.",
+    styleClass: "essential",
+  },
+  {
+    id: "executive",
+    name: "Executive",
+    description: "Detailed line items, beautifully organized.",
+    styleClass: "executive",
+  },
+];
+
+export default function TemplatesDashboard() {
+  const router = useRouter();
+  const searchInputId = useId();
+
+  const workspaceName = "Jackson Studio";
+  const userName = "John Jackson";
+  const userRole = "Workspace Admin";
+
+  const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
+  const [showBrandingModal, setShowBrandingModal] = useState(false);
+  const [brandTagline, setBrandTagline] = useState("Design with purpose.");
+
+  const displayedTemplates =
+    activeTab === "all" ? TEMPLATES : TEMPLATES.slice(0, 3);
+
+  return (
+    <div className={styles.dashboard}>
+      {/* Sidebar */}
+      <aside className={styles.sidebar}>
+        <div className={styles.sidebarMain}>
+          <Link href="/dashboard" className={styles.brandLogo}>
+            Logo
+          </Link>
+
+          {/* Workspace Switcher */}
+          <button type="button" className={styles.workspaceCard}>
+            <span className={styles.workspaceAvatar}>JS</span>
+            <div className={styles.workspaceCopy}>
+              <small>WORKSPACE</small>
+              <strong>{workspaceName}</strong>
+            </div>
+            <span className={styles.chevronUpDown} aria-hidden="true">
+              ▾
+            </span>
+          </button>
+
+          {/* Nav Groups */}
+          <div className={styles.navGroups}>
+            <div className={styles.navGroup}>
+              <p className={styles.navHeading}>DASHBOARD</p>
+              <div className={styles.navList}>
+                <Link href="/dashboard" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-invoices.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Overview</span>
+                </Link>
+                <Link href="/dashboard" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-invoices.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Invoices</span>
+                  <span className={styles.navBadge}>12</span>
+                </Link>
+                <Link href="/create" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-create.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Create Invoice</span>
+                </Link>
+                <Link href="/clients" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-clients.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Clients</span>
+                </Link>
+                <Link
+                  href="/templates"
+                  className={`${styles.navLink} ${styles.navLinkActive}`}
+                >
+                  <img
+                    src="/figma/dashboard/nav-templates.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Templates</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className={styles.navGroup}>
+              <p className={styles.navHeading}>PREFERENCES</p>
+              <div className={styles.navList}>
+                <Link href="/dashboard" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-settings.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Settings</span>
+                </Link>
+                <Link href="/dashboard" className={styles.navLink}>
+                  <img
+                    src="/figma/dashboard/nav-help.svg"
+                    alt=""
+                    className={styles.navIcon}
+                  />
+                  <span>Help &amp; Support</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.sidebarBottom}>
+          {/* Quick Start Guide Card */}
+          <div className={styles.quickGuideCard}>
+            <img
+              src="/figma/dashboard/quick-start.svg"
+              alt=""
+              className={styles.quickGuideIcon}
+            />
+            <h4>Quick Start Guide</h4>
+            <p>Learn how to send your first invoice in a few minutes.</p>
+            <button
+              type="button"
+              className={styles.quickGuideBtn}
+              onClick={() => router.push("/dashboard")}
+            >
+              <span>Open Guide</span>
+              <span className={styles.quickGuideBtnArrow}>➔</span>
+            </button>
+          </div>
+
+          {/* Profile Row */}
+          <div className={styles.profileRow}>
+            <img
+              src="/figma/dashboard/avatar.png"
+              alt={userName}
+              className={styles.profileAvatar}
+            />
+            <div className={styles.profileCopy}>
+              <strong>{userName}</strong>
+              <small>{userRole}</small>
+            </div>
+            <button
+              type="button"
+              className={styles.profileDotsBtn}
+              aria-label="User menu"
+              onClick={() => router.push("/login")}
+            >
+              <img src="/figma/dashboard/dots.svg" alt="" width="16" height="16" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Container */}
+      <main className={styles.main}>
+        {/* Topbar */}
+        <header className={styles.topbar}>
+          <div className={styles.searchWrap}>
+            <img
+              src="/figma/dashboard/search.svg"
+              alt=""
+              className={styles.searchIcon}
+            />
+            <input
+              id={searchInputId}
+              type="search"
+              placeholder="Search anything..."
+              className={styles.searchInput}
+            />
+            <kbd className={styles.searchKbd}>⌘K</kbd>
+          </div>
+
+          <div className={styles.topbarActions}>
+            <button
+              type="button"
+              className={styles.bellBtn}
+              aria-label="Notifications"
+            >
+              <img
+                src="/figma/dashboard/bell.svg"
+                alt=""
+                className={styles.bellIcon}
+              />
+            </button>
+            <button
+              type="button"
+              className={styles.profileMenu}
+              onClick={() => router.push("/login")}
+            >
+              <img
+                src="/figma/dashboard/avatar.png"
+                alt={userName}
+                className={styles.profileMenuAvatar}
+              />
+              <span>{userName}</span>
+              <img
+                src="/figma/dashboard/chevron-down.svg"
+                alt=""
+                className={styles.chevronDownIcon}
+              />
+            </button>
+          </div>
+        </header>
+
+        {/* Content Area */}
+        <div className={styles.content}>
+          {/* Page Header */}
+          <div className={styles.pageHeader}>
+            <div className={styles.titleArea}>
+              <h1>Templates</h1>
+              <p>Make every invoice feel like your business.</p>
+            </div>
+            <button
+              type="button"
+              className={styles.btnBranding}
+              onClick={() => setShowBrandingModal(true)}
+            >
+              <img
+                src="/figma/dashboard/branding.svg"
+                alt=""
+                width="15"
+                height="15"
+              />
+              <span>Customize Branding</span>
+            </button>
+          </div>
+
+          {/* Filter Tabs */}
+          <div className={styles.tabsBar}>
+            <button
+              type="button"
+              className={`${styles.tabBtn} ${
+                activeTab === "all" ? styles.tabBtnActive : ""
+              }`}
+              onClick={() => setActiveTab("all")}
+            >
+              All Templates
+            </button>
+            <button
+              type="button"
+              className={`${styles.tabBtn} ${
+                activeTab === "recent" ? styles.tabBtnActive : ""
+              }`}
+              onClick={() => setActiveTab("recent")}
+            >
+              Recently Used
+            </button>
+          </div>
+
+          {/* Templates Grid (2 rows x 3 columns) */}
+          <div className={styles.templatesGrid}>
+            {displayedTemplates.map((template) => (
+              <div
+                key={template.id}
+                className={`${styles.templateCard} ${
+                  template.highlighted ? styles.templateCardHighlighted : ""
+                }`}
+              >
+                {/* Paper Preview Canvas */}
+                <div className={styles.previewCanvas}>
+                  {/* Card 1: Classic */}
+                  {template.styleClass === "classic" && (
+                    <div className={`${styles.miniPaper} ${styles.paperClassic}`}>
+                      <div>
+                        <div className={styles.classicHeader}>
+                          <div className={styles.classicBrand}>
+                            <h5>{workspaceName}</h5>
+                            <p>{brandTagline}</p>
+                          </div>
+                          <div className={styles.classicTitle}>INVOICE</div>
+                        </div>
+
+                        <div className={styles.classicMetaRow}>
+                          <div>
+                            <strong>BILL TO</strong>
+                            <div>Olivia Rhye</div>
+                            <div style={{ color: "#78716c", fontSize: "6.5px" }}>
+                              olivia@rhye.design
+                            </div>
+                          </div>
+                          <div style={{ textAlign: "right" }}>
+                            <strong>INV#13</strong>
+                            <div>Issued Nov 01, 2026</div>
+                            <div>Due Nov 14, 2026</div>
+                          </div>
+                        </div>
+
+                        <div className={styles.classicBanner}>
+                          <span>DESCRIPTION</span>
+                          <span>AMOUNT</span>
+                        </div>
+
+                        <div className={styles.classicItemRow}>
+                          <span>Brand strategy workshop</span>
+                          <span>$500.00</span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className={styles.classicTotalRow}>
+                          <span>Total due</span>
+                          <strong>$860.00</strong>
+                        </div>
+                        <div className={styles.classicFooterNote}>
+                          Thank you for trusting Jackson Studio with your brand.
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 2: Minimal */}
+                  {template.styleClass === "minimal" && (
+                    <div className={`${styles.miniPaper} ${styles.paperMinimal}`}>
+                      <div>
+                        <div className={styles.minimalBrand}>{workspaceName}</div>
+                        <div className={styles.minimalTitle}>Invoice.</div>
+                        <div className={styles.minimalDates}>
+                          <span>INV#13 · Nov 01, 2026</span>
+                          <span>Due Nov 14, 2026</span>
+                        </div>
+                        <div className={styles.minimalItems}>
+                          <div className={styles.minimalRow}>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
+                          </div>
+                          <div className={styles.minimalRow}>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className={styles.minimalTotal}>
+                        <span>TOTAL DUE</span>
+                        <strong>$860.00</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 3: Bold */}
+                  {template.styleClass === "bold" && (
+                    <div className={`${styles.miniPaper} ${styles.paperBold}`}>
+                      <div>
+                        <div className={styles.boldBrand}>{workspaceName}</div>
+                        <div className={styles.boldTitle}>Invoice.</div>
+                        <div className={styles.boldMeta}>
+                          <span>INV#13 · Nov 01, 2026</span>
+                          <span>Due Nov 14, 2026</span>
+                        </div>
+                        <div style={{ fontSize: "7px", color: "#8c8276", margin: "4px 0" }}>
+                          BILL TO: Olivia Rhye · USD ($)
+                        </div>
+                        <div className={styles.boldItems}>
+                          <div className={styles.boldRow}>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
+                          </div>
+                          <div className={styles.boldRow}>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className={styles.boldTotal}>
+                        <span>TOTAL DUE</span>
+                        <strong>$860.00</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 4: Studio */}
+                  {template.styleClass === "studio" && (
+                    <div className={`${styles.miniPaper} ${styles.paperStudio}`}>
+                      <div>
+                        <div className={styles.studioHeader}>
+                          <div className={styles.studioBrand}>
+                            Jackson<br />Studio
+                          </div>
+                          <div className={styles.studioTitle}>INVOICE</div>
+                        </div>
+                        <div className={styles.studioLine} />
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e" }}>
+                          <span>BILL TO: Olivia Rhye</span>
+                          <span>Due Nov 20, 2026</span>
+                        </div>
+                        <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "3px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
+                        <span>TOTAL DUE</span>
+                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 5: Essential */}
+                  {template.styleClass === "essential" && (
+                    <div className={`${styles.miniPaper} ${styles.paperEssential}`}>
+                      <div>
+                        <div className={styles.essentialBrand}>{workspaceName}</div>
+                        <div className={styles.essentialTitle}>INVOICE</div>
+                        <div className={styles.essentialDivider} />
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#78716c", marginBottom: "6px" }}>
+                          <span>BILL TO: Olivia Rhye</span>
+                          <span>USD ($)</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
+                        <span>TOTAL DUE</span>
+                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 6: Executive */}
+                  {template.styleClass === "executive" && (
+                    <div className={`${styles.miniPaper} ${styles.paperExecutive}`}>
+                      <div>
+                        <div className={styles.executiveHeader}>
+                          <div className={styles.executiveTitle}>INVOICE</div>
+                          <div className={styles.executiveBrand}>{workspaceName}</div>
+                        </div>
+                        <div className={styles.executiveRule} />
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e", marginBottom: "6px" }}>
+                          <span>BILL TO: Olivia Rhye</span>
+                          <span>USD ($)</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div>
+                        <div className={styles.executiveTotalRule} />
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingTop: "4px" }}>
+                          <span>TOTAL DUE</span>
+                          <strong style={{ fontSize: "12px", fontWeight: 800, color: "#000" }}>$860.00</strong>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Info Below Preview */}
+                <div className={styles.cardInfo}>
+                  <h3 className={styles.cardTitle}>{template.name}</h3>
+                  <p className={styles.cardDesc}>{template.description}</p>
+                  <Link
+                    href={`/create?template=${template.id}`}
+                    className={styles.useLink}
+                  >
+                    <span>Use template</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+
+      {/* Customize Branding Modal */}
+      {showBrandingModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.75)",
+            backdropFilter: "blur(4px)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+          onClick={() => setShowBrandingModal(false)}
+        >
+          <div
+            style={{
+              background: "#211f1c",
+              border: "1px solid var(--dash-line)",
+              borderRadius: "14px",
+              padding: "28px",
+              width: "min(460px, 100%)",
+              color: "var(--dash-ink)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: "0 0 16px", fontSize: "18px" }}>
+              Customize Branding
+            </h3>
+            <p style={{ margin: "0 0 20px", fontSize: "13px", color: "var(--dash-dim)" }}>
+              Changes will apply across all invoice templates.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                  Workspace Brand Name
+                </label>
+                <input
+                  type="text"
+                  defaultValue={workspaceName}
+                  disabled
+                  style={{
+                    width: "100%",
+                    height: "40px",
+                    background: "#171615",
+                    border: "1px solid var(--dash-line)",
+                    borderRadius: "8px",
+                    padding: "0 12px",
+                    color: "var(--dash-muted)",
+                    opacity: 0.8,
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                  Brand Tagline
+                </label>
+                <input
+                  type="text"
+                  value={brandTagline}
+                  onChange={(e) => setBrandTagline(e.target.value)}
+                  style={{
+                    width: "100%",
+                    height: "40px",
+                    background: "#171615",
+                    border: "1px solid var(--dash-line)",
+                    borderRadius: "8px",
+                    padding: "0 12px",
+                    color: "#fff",
+                  }}
+                />
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowBrandingModal(false)}
+                  style={{
+                    height: "38px",
+                    padding: "0 16px",
+                    borderRadius: "8px",
+                    border: "1px solid var(--dash-line)",
+                    background: "transparent",
+                    color: "#b8aea1",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBrandingModal(false)}
+                  style={{
+                    height: "38px",
+                    padding: "0 20px",
+                    borderRadius: "9999px",
+                    background: "#e5d7c3",
+                    color: "#171615",
+                    border: "none",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Save Branding
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

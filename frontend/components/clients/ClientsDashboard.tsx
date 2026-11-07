@@ -211,7 +211,7 @@ export default function ClientsDashboard() {
                   />
                   <span>Clients</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
+                <Link href="/templates" className={styles.navLink}>
                   <img
                     src="/figma/dashboard/nav-templates.svg"
                     alt=""
