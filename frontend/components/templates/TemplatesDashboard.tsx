@@ -144,7 +144,7 @@ export default function TemplatesDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink}>
+                <Link href="/settings" className={styles.navLink}>
                   <img
                     src="/figma/dashboard/nav-settings.svg"
                     alt=""

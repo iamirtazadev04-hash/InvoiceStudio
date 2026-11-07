@@ -40,7 +40,7 @@ const navigation = [
 const preferences = [
   {
     label: "Settings",
-    href: "/dashboard#settings",
+    href: "/settings",
     icon: "/figma/dashboard/nav-settings.svg",
   },
   {
