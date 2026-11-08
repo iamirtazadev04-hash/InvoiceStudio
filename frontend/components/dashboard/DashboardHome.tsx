@@ -14,10 +14,16 @@ const PAGE_SIZE = 5;
 
 const navigation = [
   {
+    label: "Overview",
+    href: "/dashboard",
+    icon: "/figma/dashboard/nav-invoices.svg",
+    active: true,
+  },
+  {
     label: "Invoices",
     href: "/dashboard#invoice-list",
     icon: "/figma/dashboard/nav-invoices.svg",
-    active: true,
+    active: false,
     showCount: true,
   },
   {
@@ -221,7 +227,7 @@ export default function DashboardHome() {
     setPage(1);
   }, [query, statusFilter]);
 
-  const workspaceName = "The Nevon";
+  const workspaceName = "Jackson Studio";
 
   const metrics = useMemo(() => {
     const currency = invoices[0]?.currency ?? "USD";
@@ -314,26 +320,19 @@ export default function DashboardHome() {
         aria-label="Workspace navigation"
       >
         <Link className="dash-brand" href="/" aria-label="Invoice Studio home">
-          <span className="dash-brand-mark" aria-hidden="true">
-            N
-          </span>
-          <span className="dash-brand-name">INVOICE STUDIO</span>
+          Logo
         </Link>
 
         <div className="dash-sidebar-main">
           <div className="dash-workspace">
-            <span className="dash-workspace-avatar">
-              <img src="/figma/dashboard/avatar.png" alt="" />
-            </span>
-            <span className="dash-workspace-copy">
-              <small>Workspace</small>
+            <span className="dash-workspace-avatar">JS</span>
+            <div className="dash-workspace-copy">
+              <small>WORKSPACE</small>
               <strong>{workspaceName}</strong>
+            </div>
+            <span className="dash-workspace-chevron" aria-hidden="true">
+              ⬍
             </span>
-            <img
-              className="dash-workspace-chevron"
-              src="/figma/dashboard/chevron-down.svg"
-              alt=""
-            />
           </div>
 
           <div className="dash-nav-groups">
@@ -586,8 +585,21 @@ export default function DashboardHome() {
                 )}
 
                 {loading && (
-                  <div className="dash-loading" role="status">
-                    Loading your invoices…
+                  <div className="dash-skeleton-rows" role="status" aria-label="Loading invoices">
+                    {[1, 2, 3, 4, 5].map((idx) => (
+                      <div className="dash-table-row dash-skeleton-row" key={idx}>
+                        <span className="dash-skeleton-box" style={{ width: 68 }} />
+                        <div className="dash-client">
+                          <span className="dash-skeleton-circle" />
+                          <span className="dash-skeleton-box" style={{ width: 110 }} />
+                        </div>
+                        <span className="dash-skeleton-box" style={{ width: 75 }} />
+                        <span className="dash-skeleton-box" style={{ width: 75 }} />
+                        <span className="dash-skeleton-box" style={{ width: 65 }} />
+                        <span className="dash-skeleton-box" style={{ width: 60, borderRadius: 20 }} />
+                        <span className="dash-row-menu" />
+                      </div>
+                    ))}
                   </div>
                 )}
 
