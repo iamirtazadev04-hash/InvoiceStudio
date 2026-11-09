@@ -170,6 +170,49 @@ export default function DashboardHome() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleClickOutside() {
+      setOpenMenuInvoiceId(null);
+    }
+    window.addEventListener("click", handleClickOutside);
+    return () => window.removeEventListener("click", handleClickOutside);
+  }, []);
+
+  function handleDeleteInvoice(id: string) {
+    if (!confirm("Are you sure you want to delete this invoice?")) return;
+    setInvoices((prev) => prev.filter((inv) => inv.id !== id));
+    try {
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        localStorage.setItem(
+          "invoicestudio_local_invoices",
+          JSON.stringify(arr.filter((i: { id: string }) => i.id !== id))
+        );
+      }
+    } catch {}
+    setOpenMenuInvoiceId(null);
+  }
+
+  function handleShareWhatsApp(invoice: InvoiceSummary) {
+    const text = encodeURIComponent(
+      `Hello ${invoice.clientName},\nHere is your invoice ${invoice.invoiceNumber} for ${amount(invoice.totalAmount, invoice.currency)}. Due date: ${date(invoice.dueAt)}.\nThank you!`
+    );
+    window.open(`https://wa.me/?text=${text}`, "_blank");
+    setOpenMenuInvoiceId(null);
+  }
+
+  function handleViewInvoice(invoice: InvoiceSummary) {
+    setOpenMenuInvoiceId(null);
+    router.push(`/create?id=${invoice.id}&preview=1`);
+  }
+
+  function handleDownloadPdf(invoice: InvoiceSummary) {
+    setOpenMenuInvoiceId(null);
+    router.push(`/create?id=${invoice.id}&download=1`);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -180,10 +223,28 @@ export default function DashboardHome() {
           return;
         }
         setDisplayName(session.user.fullName?.trim() || "John Jackson");
-        return listInvoices(controller.signal).then(setInvoices);
+        return listInvoices(controller.signal).then((backendInvoices) => {
+          let localInvoices: InvoiceSummary[] = [];
+          try {
+            const raw = localStorage.getItem("invoicestudio_local_invoices");
+            if (raw) localInvoices = JSON.parse(raw);
+          } catch {}
+          const backendIds = new Set(backendInvoices.map((i) => i.id));
+          const uniqueLocal = localInvoices.filter((i) => !backendIds.has(i.id));
+          setInvoices([...uniqueLocal, ...backendInvoices]);
+        });
       })
       .catch((loadError: unknown) => {
         if (loadError instanceof DOMException && loadError.name === "AbortError") {
+          return;
+        }
+        let localInvoices: InvoiceSummary[] = [];
+        try {
+          const raw = localStorage.getItem("invoicestudio_local_invoices");
+          if (raw) localInvoices = JSON.parse(raw);
+        } catch {}
+        if (localInvoices.length > 0) {
+          setInvoices(localInvoices);
           return;
         }
         const message =
@@ -662,9 +723,95 @@ export default function DashboardHome() {
                       >
                         {statusLabel(invoice.status)}
                       </span>
-                      <span className="dash-row-menu" aria-hidden="true">
-                        <img src="/figma/dashboard/kebab.svg" alt="" />
-                      </span>
+                      <div className="dash-row-menu-wrap">
+                        <button
+                          className={`dash-row-menu${openMenuInvoiceId === invoice.id ? " is-open" : ""}`}
+                          type="button"
+                          aria-label={`Options for invoice ${invoice.invoiceNumber}`}
+                          aria-expanded={openMenuInvoiceId === invoice.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuInvoiceId((curr) => (curr === invoice.id ? null : invoice.id));
+                          }}
+                        >
+                          <img src="/figma/dashboard/kebab.svg" alt="" />
+                        </button>
+
+                        {openMenuInvoiceId === invoice.id && (
+                          <div
+                            className="dash-row-dropdown"
+                            role="menu"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              className="dash-dropdown-item"
+                              role="menuitem"
+                              onClick={() => handleViewInvoice(invoice)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                <circle cx="12" cy="12" r="3" />
+                              </svg>
+                              <span>View Invoice</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="dash-dropdown-item"
+                              role="menuitem"
+                              onClick={() => router.push(`/create?id=${invoice.id}`)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M12 20h9" />
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                              </svg>
+                              <span>Edit Invoice</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="dash-dropdown-item"
+                              role="menuitem"
+                              onClick={() => handleDownloadPdf(invoice)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="7 10 12 15 17 10" />
+                                <line x1="12" y1="15" x2="12" y2="3" />
+                              </svg>
+                              <span>Download PDF</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="dash-dropdown-item"
+                              role="menuitem"
+                              onClick={() => handleShareWhatsApp(invoice)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                              </svg>
+                              <span>Send via WhatsApp</span>
+                            </button>
+
+                            <div className="dash-dropdown-divider" />
+
+                            <button
+                              type="button"
+                              className="dash-dropdown-item dash-dropdown-item--danger"
+                              role="menuitem"
+                              onClick={() => handleDeleteInvoice(invoice.id)}
+                            >
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                              </svg>
+                              <span>Delete Invoice</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
               </div>

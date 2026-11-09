@@ -96,6 +96,7 @@ export default function CreateInvoiceDashboard() {
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
+  const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
 
   // Load clients and query params on mount
   useEffect(() => {
@@ -117,6 +118,12 @@ export default function CreateInvoiceDashboard() {
         } else if (tmpl === "essential") {
           setAccentColor("#D8F5E5");
           setFontFamily("'IBM Plex Mono', monospace");
+        }
+
+        // Auto-open preview + trigger PDF download when coming from dashboard
+        if (params.get("download") === "1") {
+          setPreviewModalOpen(true);
+          setAutoDownloadPdf(true);
         }
       }
 
@@ -265,35 +272,70 @@ export default function CreateInvoiceDashboard() {
   async function handleSaveDraft() {
     setIsSaving(true);
     try {
+      const isoIssue = issueDate ? new Date(issueDate).toISOString() : new Date().toISOString();
+      const isoDue = dueDate ? new Date(dueDate).toISOString() : new Date(Date.now() + 14 * 86400000).toISOString();
+      const newInvoiceNumber = invoiceNumber.trim() || `INV#${Math.floor(Math.random() * 90 + 10)}`;
+
+      const newInvoiceRecord = {
+        id: "inv-" + Date.now(),
+        invoiceNumber: newInvoiceNumber,
+        status: "DRAFT" as const,
+        currency: "USD",
+        clientName: selectedClient.name,
+        clientEmail: selectedClient.email || null,
+        totalAmount: totalDue,
+        balanceDue: totalDue,
+        issuedAt: isoIssue,
+        dueAt: isoDue,
+        paidAt: null,
+      };
+
+      // Always save locally so it's guaranteed visible in the table
+      try {
+        const raw = localStorage.getItem("invoicestudio_local_invoices");
+        const list = raw ? JSON.parse(raw) : [];
+        localStorage.setItem(
+          "invoicestudio_local_invoices",
+          JSON.stringify([newInvoiceRecord, ...list])
+        );
+      } catch {}
+
+      // If logged in, also sync to backend
       const token = getAccessToken();
       if (token) {
-        // Submit real invoice to backend
-        const isoIssue = issueDate ? new Date(issueDate).toISOString() : new Date().toISOString();
-        const isoDue = dueDate ? new Date(dueDate).toISOString() : new Date(Date.now() + 14 * 86400000).toISOString();
-        
-        await createInvoice({
-          clientName: selectedClient.name,
-          clientEmail: selectedClient.email || undefined,
-          clientAddress: selectedClient.address || undefined,
-          currency: "USD",
-          issuedAt: isoIssue,
-          dueAt: isoDue,
-          paymentTerms: paymentTerms || undefined,
-          notes: noteToClient || undefined,
-          taxRate: taxPercent > 0 ? taxPercent / 100 : undefined,
-          items: items.map((it) => ({
-            description: it.description || "Service item",
-            quantity: it.quantity > 0 ? it.quantity : 1,
-            unitPrice: it.rate >= 0 ? it.rate : 0,
-          })),
-        });
+        try {
+          await createInvoice({
+            clientName: selectedClient.name,
+            clientEmail: selectedClient.email || undefined,
+            clientAddress: selectedClient.address || undefined,
+            currency: "USD",
+            issuedAt: isoIssue,
+            dueAt: isoDue,
+            paymentTerms: paymentTerms || undefined,
+            notes: noteToClient || undefined,
+            taxRate: taxPercent > 0 ? taxPercent / 100 : undefined,
+            items: items.map((it) => ({
+              description: it.description || "Service item",
+              quantity: it.quantity > 0 ? it.quantity : 1,
+              unitPrice: it.rate >= 0 ? it.rate : 0,
+            })),
+          });
+        } catch (apiError) {
+          console.warn("Backend sync failed, saved locally", apiError);
+        }
       }
+
       setIsSaved(true);
-      setTimeout(() => setIsSaved(false), 3000);
+      setTimeout(() => {
+        setIsSaved(false);
+        router.push("/dashboard");
+      }, 900);
     } catch {
-      // Local fallback on network error or offline
       setIsSaved(true);
-      setTimeout(() => setIsSaved(false), 2500);
+      setTimeout(() => {
+        setIsSaved(false);
+        router.push("/dashboard");
+      }, 900);
     } finally {
       setIsSaving(false);
     }
@@ -1071,6 +1113,7 @@ export default function CreateInvoiceDashboard() {
             <InvoicePreview
               invoice={previewInvoice}
               calculation={previewCalculation}
+              autoDownload={autoDownloadPdf}
             />
           </div>
         </div>

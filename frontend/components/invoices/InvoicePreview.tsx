@@ -17,6 +17,7 @@ type InvoicePreviewProps = {
   calculation: InvoiceCalculationResult;
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
+  autoDownload?: boolean;
 };
 
 type PrintState = "idle" | "preparing" | "dialog" | "error";
@@ -81,6 +82,7 @@ export default function InvoicePreview({
   calculation,
   onExportStateChange,
   showShareActions = true,
+  autoDownload = false,
 }: InvoicePreviewProps) {
   const previewRef = useRef<HTMLElement | null>(null);
   const previousTitle = useRef<string | null>(null);
@@ -117,6 +119,19 @@ export default function InvoicePreview({
       setPdfExportError("");
     }
   }, [invoice, calculation]);
+
+  // Auto-trigger PDF download when opened from the dashboard "Download PDF" action
+  const autoDownloadTriggered = useRef(false);
+  useEffect(() => {
+    if (!autoDownload || autoDownloadTriggered.current) return;
+    autoDownloadTriggered.current = true;
+    // Small delay to let the preview render fully
+    const timer = setTimeout(() => {
+      handleDownloadPdf();
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoDownload]);
 
   async function withPreparedPdf<T>(
     action: (element: HTMLElement) => Promise<T>,
