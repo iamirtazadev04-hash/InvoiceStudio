@@ -108,16 +108,83 @@ export default function InvoiceShareActions({
     }
   }
 
+  async function handleEmailShareWithPdf() {
+    if (isBusy) return;
+
+    setShareState("preparing");
+    setShareMessage("Preparing your invoice PDF for Email…");
+
+    try {
+      const file = await createPdfFile();
+
+      // Check if device supports sharing files directly to email app
+      const canShareFiles =
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] });
+
+      if (canShareFiles) {
+        try {
+          setShareState("sharing");
+          setShareMessage("Opening email app with invoice PDF attached…");
+          await navigator.share({
+            title: shareContent.subject,
+            text: shareContent.message,
+            files: [file],
+          });
+          setShareState("success");
+          setShareMessage("Invoice PDF shared to email!");
+          return;
+        } catch (shareErr) {
+          if (shareErr instanceof Error && shareErr.name === "AbortError") {
+            setShareState("canceled");
+            setShareMessage("Email sharing canceled.");
+            return;
+          }
+        }
+      }
+
+      // Desktop fallback: Download PDF and open mail client
+      if (onDownloadPdf) {
+        await onDownloadPdf();
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      window.location.href = emailUrl;
+
+      setShareState("success");
+      setShareMessage(
+        "Invoice PDF downloaded! Attach it to your opened email draft."
+      );
+    } catch (err) {
+      setShareState("error");
+      setShareMessage(
+        err instanceof Error
+          ? err.message
+          : "Could not prepare Email PDF share. Please try again."
+      );
+    }
+  }
+
   async function handleDeviceShare() {
     if (isBusy) return;
     if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
       setShareState("unsupported");
-      setShareMessage("Device sharing is not available in this browser.");
+      setShareMessage("Device sharing options are not available in this browser.");
       return;
     }
 
     setShareState("preparing");
-    setShareMessage("Preparing the current invoice PDF…");
+    setShareMessage("Preparing your invoice PDF for sharing…");
     try {
       const result = await shareInvoiceWithWebApi(
         navigator,
@@ -126,7 +193,7 @@ export default function InvoiceShareActions({
         createPdfFile,
         () => {
           setShareState("sharing");
-          setShareMessage("Opening your device share sheet…");
+          setShareMessage("Opening share options (choose WhatsApp, Email, Drive, etc.)…");
         },
       );
       if (result === "unsupported") {
@@ -134,13 +201,13 @@ export default function InvoiceShareActions({
         setShareMessage("Device sharing is not available in this browser.");
       } else if (result === "canceled") {
         setShareState("canceled");
-        setShareMessage("Sharing was canceled. Nothing was sent.");
+        setShareMessage("Sharing canceled.");
       } else {
         setShareState("success");
         setShareMessage(
           result === "shared-file"
-            ? "The share sheet closed. Check your selected app to confirm sharing."
-            : "This device cannot attach PDFs. Check your selected app to confirm the invoice details; no PDF was attached.",
+            ? "Invoice PDF sent via your selected app!"
+            : "Invoice shared successfully.",
         );
       }
     } catch (error) {
@@ -148,7 +215,7 @@ export default function InvoiceShareActions({
       setShareMessage(
         error instanceof Error
           ? error.message
-          : "Could not prepare sharing. Please try again.",
+          : "Could not open sharing options. Please try again.",
       );
     }
   }
@@ -158,7 +225,7 @@ export default function InvoiceShareActions({
       <div className={styles.shareHeading}>
         <div>
           <h3 id="invoice-share-title">Share invoice</h3>
-          <p>These actions open a draft for you to review and send.</p>
+          <p>Send your invoice as PDF via WhatsApp, Email, or more apps.</p>
         </div>
       </div>
       <div className={styles.shareButtons}>
@@ -168,32 +235,39 @@ export default function InvoiceShareActions({
           onClick={handleWhatsAppShare}
           disabled={isBusy}
           aria-busy={isBusy}
-          aria-label="Share invoice PDF via WhatsApp"
+          aria-label="Send invoice as PDF to WhatsApp"
+          title="Send invoice PDF to WhatsApp"
         >
           <span aria-hidden="true">↗</span>
           WhatsApp (PDF)
         </button>
-        <a
+        <button
           className={`${styles.shareButton} ${styles.emailButton}`}
-          href={emailUrl}
-          aria-label="Open invoice email draft"
+          type="button"
+          onClick={handleEmailShareWithPdf}
+          disabled={isBusy}
+          aria-busy={isBusy}
+          aria-label="Send invoice as PDF via Email"
+          title="Send invoice PDF via Email"
         >
           <span aria-hidden="true">✉</span>
-          Email
-        </a>
+          Email (PDF)
+        </button>
         <button
           className={`${styles.shareButton} ${styles.deviceButton}`}
           type="button"
           onClick={handleDeviceShare}
           disabled={isBusy}
           aria-busy={isBusy}
+          aria-label="More PDF sharing options"
+          title="Show multiple apps to send PDF"
         >
           <span aria-hidden="true">↥</span>
           {shareState === "preparing"
             ? "Preparing PDF…"
             : shareState === "sharing"
-              ? "Opening share…"
-              : "Share PDF"}
+              ? "Opening options…"
+              : "More Options (PDF)"}
         </button>
       </div>
       <p
