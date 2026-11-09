@@ -18,58 +18,7 @@ interface ClientRecord {
   status: "Active" | "Overdue";
 }
 
-const INITIAL_CLIENTS: ClientRecord[] = [
-  {
-    id: "cl-1",
-    name: "Olivia Rhye",
-    email: "olivia@rhye.design",
-    initials: "OR",
-    issueDate: "Nov 01, 2026",
-    dueDate: "Nov 14, 2026",
-    amount: 860.0,
-    status: "Active",
-  },
-  {
-    id: "cl-2",
-    name: "Apex Consulting",
-    email: "accounts@apex.io",
-    initials: "AC",
-    issueDate: "Oct 18, 2026",
-    dueDate: "Oct 22, 2026",
-    amount: 1200.0,
-    status: "Overdue",
-  },
-  {
-    id: "cl-3",
-    name: "Studio Terracotta",
-    email: "hello@studiot.co",
-    initials: "ST",
-    issueDate: "Oct 16, 2026",
-    dueDate: "Oct 20, 2026",
-    amount: 3750.0,
-    status: "Active",
-  },
-  {
-    id: "cl-4",
-    name: "Brightside Media",
-    email: "billing@brightside.media",
-    initials: "BM",
-    issueDate: "Oct 14, 2026",
-    dueDate: "Oct 18, 2026",
-    amount: 980.0,
-    status: "Active",
-  },
-  {
-    id: "cl-5",
-    name: "Olivia Rhye",
-    email: "olivia@rhye.design",
-    initials: "OR",
-    issueDate: "Oct 09, 2026",
-    dueDate: "Oct 14, 2026",
-    amount: 900.0,
-    status: "Active",
-  },
-];
+const INITIAL_CLIENTS: ClientRecord[] = [];
 
 export default function ClientsDashboard() {
   const router = useRouter();
@@ -128,12 +77,7 @@ export default function ClientsDashboard() {
         const fetched = await listClients();
         if (active && fetched.length > 0) {
           const records = fetched.map(backendToRecord);
-          // Combine fetched records with initial ones without duplicate names
-          const existingNames = new Set(records.map((r) => r.name.toLowerCase()));
-          const extra = INITIAL_CLIENTS.filter(
-            (c) => !existingNames.has(c.name.toLowerCase())
-          );
-          setClients([...records, ...extra]);
+          setClients(records);
         }
       } catch {
         // preserve existing mock data on offline

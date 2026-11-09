@@ -8,6 +8,13 @@ import { listClients, type BackendClient } from "../../lib/api/clients";
 import { createInvoice } from "../../lib/api/invoices";
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { calculateInvoice } from "../../lib/invoice/calculations";
+import {
+  getInvoiceFontPreset,
+  INVOICE_FONT_PRESETS,
+  invoiceThemeStyle,
+  presetForTemplate,
+  resolveInvoiceTheme,
+} from "../../lib/invoice/theme";
 import type { Invoice } from "../../lib/invoice/types";
 import InvoicePreview from "./InvoicePreview";
 
@@ -26,29 +33,15 @@ interface ItemRow {
   rate: number;
 }
 
-const CLIENT_OPTIONS: ClientOption[] = [
-  {
-    id: "client-1",
-    name: "Olivia Rhye",
-    email: "olivia@rhye.design",
-    address: "18 Market Street, San Francisco, CA 94103",
-    initials: "OR",
-  },
-  {
-    id: "client-2",
-    name: "Acme Global Corp",
-    email: "billing@acmeglobal.com",
-    address: "450 Lexington Ave, New York, NY 10017",
-    initials: "AG",
-  },
-  {
-    id: "client-3",
-    name: "Mokanata Studio",
-    email: "contact@mokanata.io",
-    address: "240 Stockton St, San Francisco, CA 94108",
-    initials: "MS",
-  },
-];
+const DEFAULT_FALLBACK_CLIENT: ClientOption = {
+  id: "client-default",
+  name: "Client Name",
+  email: "client@example.com",
+  address: "Billing Address",
+  initials: "CN",
+};
+
+const CLIENT_OPTIONS: ClientOption[] = [];
 
 const ACCENT_COLORS = [
   { label: "White", value: "#FFFFFF", bg: "#FFFFFF", border: "#D4D4D8" },
@@ -56,13 +49,6 @@ const ACCENT_COLORS = [
   { label: "Soft Blue", value: "#D5E4F8", bg: "#D5E4F8", border: "#B9D4F5" },
   { label: "Soft Cream", value: "#F7F2E9", bg: "#F7F2E9", border: "#EADFCB" },
   { label: "Soft Lavender", value: "#EBD8F8", bg: "#EBD8F8", border: "#DDC0F5" },
-];
-
-const FONT_OPTIONS = [
-  { label: "Aclonica", value: "Aclonica, sans-serif" },
-  { label: "Archivo", value: "Archivo, sans-serif" },
-  { label: "Inter", value: "Inter, sans-serif" },
-  { label: "IBM Plex Mono", value: "'IBM Plex Mono', monospace" },
 ];
 
 export default function CreateInvoiceDashboard() {
@@ -90,9 +76,9 @@ export default function CreateInvoiceDashboard() {
     "Thank you for trusting Jackson Studio with your brand."
   );
 
-  // Customization State - Default to Soft Cream (#F7F2E9) matching the Figma screenshot!
+  // Customization State - Default to the Studio preset matching the Figma screenshot.
   const [accentColor, setAccentColor] = useState<string>("#F7F2E9");
-  const [fontFamily, setFontFamily] = useState<string>("Aclonica, sans-serif");
+  const [fontPreset, setFontPreset] = useState<string>("studio");
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
@@ -106,18 +92,10 @@ export default function CreateInvoiceDashboard() {
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         const tmpl = params.get("template");
-        if (tmpl === "minimal") {
-          setAccentColor("#FFFFFF");
-          setFontFamily("Archivo, sans-serif");
-        } else if (tmpl === "bold") {
-          setAccentColor("#171615");
-          setFontFamily("Inter, sans-serif");
-        } else if (tmpl === "studio") {
-          setAccentColor("#F7F2E9");
-          setFontFamily("Aclonica, sans-serif");
-        } else if (tmpl === "essential") {
-          setAccentColor("#D8F5E5");
-          setFontFamily("'IBM Plex Mono', monospace");
+        const templatePreset = presetForTemplate(tmpl);
+        if (templatePreset) {
+          setFontPreset(templatePreset);
+          setAccentColor(getInvoiceFontPreset(templatePreset).accent);
         }
 
         // Auto-open preview + trigger PDF download when coming from dashboard
@@ -158,9 +136,7 @@ export default function CreateInvoiceDashboard() {
                 .join("")
                 .toUpperCase() || "CL",
           }));
-          const existingNames = new Set(mapped.map((m) => m.name.toLowerCase()));
-          const extra = CLIENT_OPTIONS.filter((c) => !existingNames.has(c.name.toLowerCase()));
-          setClientOptions([...mapped, ...extra]);
+          setClientOptions(mapped);
           if (mapped[0]) {
             setSelectedClientId(mapped[0].id);
           }
@@ -192,8 +168,17 @@ export default function CreateInvoiceDashboard() {
   ]);
 
   const selectedClient = useMemo(
-    () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? CLIENT_OPTIONS[0],
+    () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? DEFAULT_FALLBACK_CLIENT,
     [clientOptions, selectedClientId]
+  );
+
+  const invoiceThemeSelection = useMemo(
+    () => ({ fontPreset, accentColor }),
+    [fontPreset, accentColor],
+  );
+  const miniPreviewThemeStyle = useMemo(
+    () => invoiceThemeStyle(resolveInvoiceTheme(invoiceThemeSelection)),
+    [invoiceThemeSelection],
   );
 
   const previewInvoice = useMemo<Invoice>(
@@ -220,9 +205,11 @@ export default function CreateInvoiceDashboard() {
       taxRate: taxPercent / 100,
       notes: noteToClient,
       paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · "),
+      theme: invoiceThemeSelection,
     }),
     [
       workspaceName,
+      invoiceThemeSelection,
       invoiceNumber,
       issueDate,
       dueDate,
@@ -620,6 +607,9 @@ export default function CreateInvoiceDashboard() {
                         value={selectedClientId}
                         onChange={(e) => setSelectedClientId(e.target.value)}
                       >
+                        {clientOptions.length === 0 && (
+                          <option value="">No clients yet (click &ldquo;+ New client&rdquo;)</option>
+                        )}
                         {clientOptions.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
@@ -959,10 +949,7 @@ export default function CreateInvoiceDashboard() {
                 {/* Miniature A4 Invoice Paper (Soft Warm Cream default matching Figma) */}
                 <div
                   className={styles.paperContainer}
-                  style={{
-                    backgroundColor: accentColor,
-                    fontFamily: fontFamily,
-                  }}
+                  style={miniPreviewThemeStyle}
                 >
                   <div className={styles.paperHeader}>
                     <div className={styles.paperBrand}>
@@ -1074,12 +1061,16 @@ export default function CreateInvoiceDashboard() {
                   <select
                     aria-label="Select typography"
                     className={styles.selectInput}
-                    value={fontFamily}
-                    onChange={(e) => setFontFamily(e.target.value)}
+                    value={fontPreset}
+                    onChange={(e) => {
+                      const preset = getInvoiceFontPreset(e.target.value);
+                      setFontPreset(preset.id);
+                      setAccentColor(preset.accent);
+                    }}
                   >
-                    {FONT_OPTIONS.map((f) => (
-                      <option key={f.value} value={f.value}>
-                        {f.label}
+                    {INVOICE_FONT_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.label}
                       </option>
                     ))}
                   </select>
