@@ -171,13 +171,16 @@ export default function DashboardHome() {
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    function handleClickOutside() {
-      setOpenMenuInvoiceId(null);
+    function handlePointerDownOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenuInvoiceId(null);
+      }
     }
-    window.addEventListener("click", handleClickOutside);
-    return () => window.removeEventListener("click", handleClickOutside);
+    document.addEventListener("mousedown", handlePointerDownOutside);
+    return () => document.removeEventListener("mousedown", handlePointerDownOutside);
   }, []);
 
   function handleDeleteInvoice(id: string) {
@@ -723,7 +726,10 @@ export default function DashboardHome() {
                       >
                         {statusLabel(invoice.status)}
                       </span>
-                      <div className="dash-row-menu-wrap">
+                      <div
+                        className={`dash-row-menu-wrap${openMenuInvoiceId === invoice.id ? " is-active" : ""}`}
+                        ref={openMenuInvoiceId === invoice.id ? menuRef : null}
+                      >
                         <button
                           className={`dash-row-menu${openMenuInvoiceId === invoice.id ? " is-open" : ""}`}
                           type="button"
