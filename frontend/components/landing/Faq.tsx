@@ -125,6 +125,14 @@ export default function Faq() {
                   </motion.div>
                 )}
               </AnimatePresence>
+              <img
+                className="faq-underline"
+                src={`/figma/faq-underline-${index === 0 ? "a" : "b"}.svg`}
+                width="201"
+                height="3"
+                alt=""
+                aria-hidden="true"
+              />
             </motion.article>
           );
         })}
