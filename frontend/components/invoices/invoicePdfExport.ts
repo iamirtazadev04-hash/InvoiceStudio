@@ -12,7 +12,7 @@ type Html2PdfOptions = {
     scrollY: number;
   };
   jsPDF: { unit: "mm"; format: "a4"; orientation: "portrait" };
-  pagebreak: { mode: Array<"css" | "legacy">; avoid: string[] };
+  pagebreak: { mode: Array<"avoid-all" | "css" | "legacy">; avoid: string[] };
 };
 
 type Html2PdfWorker = {
@@ -47,8 +47,8 @@ function createPdfOptions(filename: string): Html2PdfOptions {
     },
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     pagebreak: {
-      mode: ["css", "legacy"],
-      avoid: [".itemsTable tbody tr", ".documentTotals > div"],
+      mode: ["avoid-all", "css", "legacy"],
+      avoid: [".itemsTable tbody tr", ".documentTotals > div", ".documentFooter"],
     },
   };
 }

@@ -200,11 +200,8 @@ export default function DashboardHome() {
   }
 
   function handleShareWhatsApp(invoice: InvoiceSummary) {
-    const text = encodeURIComponent(
-      `Hello ${invoice.clientName},\nHere is your invoice ${invoice.invoiceNumber} for ${amount(invoice.totalAmount, invoice.currency)}. Due date: ${date(invoice.dueAt)}.\nThank you!`
-    );
-    window.open(`https://wa.me/?text=${text}`, "_blank");
     setOpenMenuInvoiceId(null);
+    router.push(`/create?id=${invoice.id}&whatsapp=1`);
   }
 
   function handleViewInvoice(invoice: InvoiceSummary) {

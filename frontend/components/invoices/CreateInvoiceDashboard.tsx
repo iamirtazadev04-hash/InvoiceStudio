@@ -125,6 +125,18 @@ export default function CreateInvoiceDashboard() {
           setPreviewModalOpen(true);
           setAutoDownloadPdf(true);
         }
+
+        // Auto-open preview and trigger WhatsApp flow with PDF
+        if (params.get("whatsapp") === "1") {
+          setPreviewModalOpen(true);
+          setAutoDownloadPdf(true);
+          const pdfMessage = encodeURIComponent(
+            "Hello, please find attached invoice in PDF format. Thank you!"
+          );
+          setTimeout(() => {
+            window.open(`https://wa.me/?text=${pdfMessage}`, "_blank");
+          }, 1200);
+        }
       }
 
       // Fetch clients from backend

@@ -280,6 +280,7 @@ export default function InvoicePreview({
           invoice={invoice}
           calculation={calculation}
           createPdfFile={createPdfFileForSharing}
+          onDownloadPdf={handleDownloadPdf}
         />
       ) : null}
       <p
