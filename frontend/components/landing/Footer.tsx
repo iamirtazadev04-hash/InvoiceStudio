@@ -19,6 +19,9 @@ export default function Footer() {
           your clients are.
         </p>
         <div className="footer-newsletter" role="group" aria-label="Email signup">
+          <label className="footer-newsletter-label" htmlFor="footer-email">
+            Get product updates
+          </label>
           <img
             className="footer-email-icon"
             src="/figma/footer-email.svg"
@@ -27,11 +30,12 @@ export default function Footer() {
             alt=""
           />
           <input
+            id="footer-email"
             type="email"
-            aria-label="Your email address"
-            placeholder="Enter your email"
+            aria-label="Email address for product updates"
+            placeholder="Enter your email address"
           />
-          <button type="button" aria-label="Submit email">
+          <button type="button" aria-label="Sign up for product updates">
             <span className="footer-arrow-icon">
               <img src="/figma/footer-arrow-right.svg" alt="" />
             </span>
@@ -44,15 +48,15 @@ export default function Footer() {
           <ul>
             <li><a href="#top">Home</a></li>
             <li><a href="#about">About us</a></li>
-            <li><a href="#templates">Listing</a></li>
-            <li><a href="#create">Agents</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#templates">Templates</a></li>
           </ul>
         </div>
         <div className="footer-link-group">
           <h2>SUPPORT</h2>
           <ul>
-            <li><a href="#faqs">Contact us</a></li>
-            <li><a href="#faqs">Help</a></li>
+            <li><a href="#faqs">FAQ</a></li>
+            <li><a href="/create?template=executive">Create an invoice</a></li>
           </ul>
         </div>
         <div className="footer-link-group footer-social-group">

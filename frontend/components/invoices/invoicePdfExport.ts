@@ -26,18 +26,46 @@ type Html2PdfFactory = () => Html2PdfWorker;
 
 export type Html2PdfLoader = () => Promise<Html2PdfFactory>;
 
+export type InvoicePdfExportOptions = {
+  backgroundColor?: string;
+  loader?: Html2PdfLoader;
+};
+
+type InvoicePdfExportArgument = Html2PdfLoader | InvoicePdfExportOptions;
+
+const DEFAULT_PDF_BACKGROUND = "#fffefa";
+
+const defaultHtml2PdfLoader: Html2PdfLoader = async () =>
+  (await import("html2pdf.js")).default;
+
+function resolveExportArgument(argument?: InvoicePdfExportArgument): {
+  backgroundColor: string;
+  loader: Html2PdfLoader;
+} {
+  if (typeof argument === "function") {
+    return { backgroundColor: DEFAULT_PDF_BACKGROUND, loader: argument };
+  }
+  return {
+    backgroundColor: argument?.backgroundColor ?? DEFAULT_PDF_BACKGROUND,
+    loader: argument?.loader ?? defaultHtml2PdfLoader,
+  };
+}
+
 export function invoicePdfFilename(invoiceNumber: string): string {
   const safeNumber = invoiceNumber.trim().replace(/[^\w.-]+/g, "-");
   return "Invoice-" + (safeNumber || "Draft") + ".pdf";
 }
 
-function createPdfOptions(filename: string): Html2PdfOptions {
+function createPdfOptions(
+  filename: string,
+  backgroundColor: string = DEFAULT_PDF_BACKGROUND,
+): Html2PdfOptions {
   return {
     margin: 0,
     filename,
     image: { type: "jpeg", quality: 0.98 },
     html2canvas: {
-      backgroundColor: "#fffefa",
+      backgroundColor,
       scale: 2,
       useCORS: true,
       windowWidth: 794,
@@ -63,11 +91,12 @@ async function loadHtml2Pdf(
 export async function createInvoicePdfBlob(
   element: HTMLElement,
   filename: string,
-  loader: Html2PdfLoader = async () => (await import("html2pdf.js")).default,
+  argument?: InvoicePdfExportArgument,
 ): Promise<Blob> {
+  const { backgroundColor, loader } = resolveExportArgument(argument);
   const html2pdf = await loadHtml2Pdf(loader);
   return html2pdf()
-    .set(createPdfOptions(filename))
+    .set(createPdfOptions(filename, backgroundColor))
     .from(element)
     .outputPdf("blob");
 }
@@ -79,9 +108,12 @@ export async function createInvoicePdfBlob(
 export async function downloadInvoiceElement(
   element: HTMLElement,
   filename: string,
-  loadHtml2Pdf: Html2PdfLoader = async () =>
-    (await import("html2pdf.js")).default,
+  argument?: InvoicePdfExportArgument,
 ): Promise<void> {
-  const html2pdf = await loadHtml2Pdf();
-  await html2pdf().set(createPdfOptions(filename)).from(element).save(filename);
+  const { backgroundColor, loader } = resolveExportArgument(argument);
+  const html2pdf = await loadHtml2Pdf(loader);
+  await html2pdf()
+    .set(createPdfOptions(filename, backgroundColor))
+    .from(element)
+    .save(filename);
 }

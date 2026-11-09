@@ -9,7 +9,7 @@ import { usePointerTilt } from "../../animations/hooks/usePointerTilt";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
 const templates = [
-  { name: "The Nevon Executive", status: "ACTIVE TEMPLATE", style: "executive" },
+  { name: "The Nevon Executive", status: "TEMPLATE", style: "executive" },
   { name: "Modern Minimal", status: "TEMPLATE", style: "modern" },
   { name: "Classic Corporate", status: "TEMPLATE", style: "corporate" },
 ];

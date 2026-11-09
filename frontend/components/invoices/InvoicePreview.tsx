@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
+import {
+  invoiceThemeStyle,
+  resolveInvoiceTheme,
+  type InvoiceThemeSelection,
+} from "../../lib/invoice/theme";
 import type { Invoice } from "../../lib/invoice/types";
+import { ensureInvoiceFonts } from "./invoiceFontLoading";
 import {
   createInvoicePdfBlob,
   downloadInvoiceElement,
@@ -15,9 +21,10 @@ import styles from "./InvoicePreview.module.css";
 type InvoicePreviewProps = {
   invoice: Invoice;
   calculation: InvoiceCalculationResult;
+  autoDownload?: boolean;
+  fallbackTheme?: InvoiceThemeSelection;
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
-  autoDownload?: boolean;
 };
 
 type PrintState = "idle" | "preparing" | "dialog" | "error";
@@ -80,9 +87,10 @@ function nextPaint(): Promise<void> {
 export default function InvoicePreview({
   invoice,
   calculation,
+  autoDownload,
+  fallbackTheme,
   onExportStateChange,
   showShareActions = true,
-  autoDownload = false,
 }: InvoicePreviewProps) {
   const previewRef = useRef<HTMLElement | null>(null);
   const previousTitle = useRef<string | null>(null);
@@ -94,6 +102,14 @@ export default function InvoicePreview({
   const [pdfExportStyle, setPdfExportStyle] = useState(false);
 
   const preview = createInvoicePreviewModel(invoice, calculation);
+  const resolvedTheme = useMemo(
+    () => resolveInvoiceTheme(invoice.theme, fallbackTheme),
+    [invoice.theme, fallbackTheme],
+  );
+  const resolvedThemeStyle = useMemo(
+    () => invoiceThemeStyle(resolvedTheme),
+    [resolvedTheme],
+  );
 
   useEffect(() => {
     function finishPrint() {
@@ -145,11 +161,13 @@ export default function InvoicePreview({
     setPdfExportStyle(true);
 
     try {
-      await document.fonts.ready;
       await nextPaint();
 
       const target = previewRef.current;
       if (!target) throw new Error("The invoice preview is not ready.");
+
+      await ensureInvoiceFonts(target, resolvedTheme);
+      await nextPaint();
 
       const images = Array.from(target.querySelectorAll("img"));
       await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
@@ -174,6 +192,7 @@ export default function InvoicePreview({
         await downloadInvoiceElement(
           target,
           invoicePdfFilename(invoice.invoiceNumber),
+          { backgroundColor: resolvedTheme.pageBackground },
         );
       });
       setPdfExportState("success");
@@ -194,7 +213,9 @@ export default function InvoicePreview({
     }
     const filename = invoicePdfFilename(invoice.invoiceNumber);
     return withPreparedPdf(async (target) => {
-      const blob = await createInvoicePdfBlob(target, filename);
+      const blob = await createInvoicePdfBlob(target, filename, {
+        backgroundColor: resolvedTheme.pageBackground,
+      });
       return new File([blob], filename, { type: "application/pdf" });
     });
   }
@@ -204,8 +225,7 @@ export default function InvoicePreview({
 
     setPrintState("preparing");
     try {
-      // Wait for fonts, any future inline images, and React's committed preview DOM.
-      await document.fonts.ready;
+      await ensureInvoiceFonts(previewRef.current, resolvedTheme);
       const images = Array.from(previewRef.current.querySelectorAll("img"));
       await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
       await nextPaint();
@@ -311,6 +331,7 @@ export default function InvoicePreview({
           <article
             ref={previewRef}
             className={styles.paper + (pdfExportStyle ? " " + styles.pdfExport : "")}
+            style={resolvedThemeStyle}
             aria-label={"Invoice " + displayValue(preview.invoiceNumber)}
           >
             <header className={styles.documentHeader}>

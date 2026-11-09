@@ -18,7 +18,7 @@
   margin-inline: auto;
   background: var(--dash-bg);
   color: var(--dash-ink);
-  font-family: "Archivo", Arial, sans-serif;
+  font-family: var(--font-archivo, "Archivo"), Arial, sans-serif;
 }
 
 /* Sidebar */

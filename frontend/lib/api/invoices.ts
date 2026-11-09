@@ -1,11 +1,12 @@
 import type { InvoiceStatus } from "../dashboard/types";
+import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getAccessToken } from "../auth/auth-api";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
 ).replace(/\/+$/, "");
 
-export type InvoiceSummary = {
+export type InvoiceSummary = InvoiceBrandingFields & {
   id: string;
   invoiceNumber: string;
   status: InvoiceStatus;
@@ -28,7 +29,7 @@ export type InvoiceItemInput = {
   taxRate?: number;
 };
 
-export type CreateInvoiceInput = {
+export type CreateInvoiceInput = InvoiceBrandingFields & {
   clientId?: string;
   clientName?: string;
   clientCompany?: string;
@@ -43,11 +44,17 @@ export type CreateInvoiceInput = {
   items: InvoiceItemInput[];
 };
 
+export type UpdateInvoiceInput = Partial<CreateInvoiceInput>;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isInvoiceSummary(value: unknown): value is InvoiceSummary {
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+export function isInvoiceSummary(value: unknown): value is InvoiceSummary {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
@@ -69,8 +76,15 @@ function isInvoiceSummary(value: unknown): value is InvoiceSummary {
     typeof value.dueAt === "string" &&
     (value.paidAt === undefined ||
       value.paidAt === null ||
-      typeof value.paidAt === "string")
+      typeof value.paidAt === "string") &&
+    isOptionalString(value.templateKey) &&
+    isOptionalString(value.fontKey) &&
+    isOptionalString(value.accentColor)
   );
+}
+
+export function serializeCreateInvoiceInput(dto: CreateInvoiceInput): string {
+  return JSON.stringify(dto);
 }
 
 export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary[]> {
@@ -134,7 +148,7 @@ export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSum
         Authorization: `Bearer ${token}`,
       },
       credentials: "include",
-      body: JSON.stringify(dto),
+      body: serializeCreateInvoiceInput(dto),
     });
   } catch {
     throw new Error("Could not connect to the server to create invoice.");

@@ -7,6 +7,38 @@ import {
 } from "../../animations/variants/landing";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
+type PillarIconType = "setup" | "whatsapp" | "pdf";
+
+function PillarIcon({ type }: { type: PillarIconType }) {
+  return (
+    <svg
+      className="pillar-icon"
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {type === "setup" ? (
+        <path d="M18.5 2.5 8 17h7l-1.5 12.5L24 14h-7l1.5-11.5Z" />
+      ) : type === "whatsapp" ? (
+        <>
+          <path d="M26 15.2a10 10 0 0 1-14.8 8.7L5 26l2.1-6A10 10 0 1 1 26 15.2Z" />
+          <path d="M12 11.5c.6 3.8 3 6.7 6.8 7.8l1.4-1.8-2.7-1.4-1.1 1.2a8.3 8.3 0 0 1-3.3-3.7l1-1.1-1.3-2.6-1.8 1.6Z" />
+        </>
+      ) : (
+        <>
+          <path d="M9 3.5h9l5 5v20H9z" />
+          <path d="M18 3.5v5h5M12.5 15h7M12.5 19h7M12.5 23h5" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 const pillars = [
   {
     title: "60-Second Setup",
@@ -20,7 +52,7 @@ const pillars = [
       </>
     ),
     background: "pillar-setup.svg",
-    icon: "pillar-setup-icon.svg",
+    icon: "setup" as const,
     className: "pillar-setup",
   },
   {
@@ -35,7 +67,7 @@ const pillars = [
       </>
     ),
     background: "pillar-whatsapp.svg",
-    icon: "whatsapp-icon.svg",
+    icon: "whatsapp" as const,
     className: "pillar-whatsapp",
   },
   {
@@ -44,13 +76,11 @@ const pillars = [
       <>
         Get crisp, print-ready PDFs with clean,
         <br />
-        selectable typography. heer is teh
-        <br />
-        content of teh cards
+        selectable typography.
       </>
     ),
     background: "pillar-pdf.svg",
-    icon: "pillar-pdf-icon.svg",
+    icon: "pdf" as const,
     className: "pillar-pdf",
   },
 ];
@@ -86,19 +116,7 @@ export default function CorePillars() {
               height={pillar.className === "pillar-setup" ? "229.544" : "229.184"}
               alt=""
             />
-            <img
-              className={`pillar-icon ${pillar.className}-icon`}
-              src={`/figma/${pillar.icon}`}
-              width={pillar.className === "pillar-pdf" ? "123" : "123"}
-              height={
-                pillar.className === "pillar-pdf"
-                  ? "63"
-                  : pillar.className === "pillar-setup"
-                    ? "59.5379"
-                    : "29.537"
-              }
-              alt=""
-            />
+            <PillarIcon type={pillar.icon} />
             <span className="pillar-number">0{index + 1}</span>
             <div className="pillar-copy">
               <h3>{pillar.title}</h3>

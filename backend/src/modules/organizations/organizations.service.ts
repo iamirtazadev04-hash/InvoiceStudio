@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
 
@@ -16,6 +16,18 @@ export class OrganizationsService {
         },
         role: { select: { code: true, name: true } },
       },
+    });
+  }
+
+  updateName(user: AuthenticatedUser, organizationId: string, name: string) {
+    if (organizationId !== user.organizationId) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    return this.prisma.organization.update({
+      where: { id: organizationId },
+      data: { name },
+      select: { id: true, name: true, slug: true, defaultCurrency: true },
     });
   }
 }

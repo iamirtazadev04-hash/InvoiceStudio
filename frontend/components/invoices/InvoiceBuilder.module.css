@@ -127,7 +127,7 @@
   border: 1px solid rgba(214, 197, 167, 0.3);
   border-radius: 50%;
   color: var(--builder-gold);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-ibm-plex-mono, "IBM Plex Mono"), monospace;
   font-size: 10px;
 }
 
@@ -349,7 +349,7 @@
 
 .currencyBadge {
   color: var(--builder-gold);
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-ibm-plex-mono, "IBM Plex Mono"), monospace;
   font-size: 11px;
 }
 
