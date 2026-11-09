@@ -28,7 +28,7 @@ const questions = [
   {
     question: "Can I send invoices by email?",
     answer:
-      "You can dispatch your invoice directly through email. The invoice is prepared as a clean, professional PDF attachment. Simply enter the recipient details.",
+      "Yes. Send your invoice by email as a clean, professional PDF attachment. Simply enter the recipient details.",
   },
   {
     question: "Can I preview my invoice before sending it?",
@@ -43,7 +43,9 @@ const questions = [
 ];
 
 export default function Faq() {
-  const [openItems, setOpenItems] = useState(() => new Set(questions.map((_, i) => i)));
+  const [openItems, setOpenItems] = useState(
+    () => new Set(questions.map((_, index) => index)),
+  );
   const reduceMotion = useReducedMotionPreference();
 
   function toggleQuestion(index: number) {
@@ -69,7 +71,7 @@ export default function Faq() {
     >
       <motion.header className="faq-heading" variants={revealItemVariants}>
         <h2>
-          Frequently Asked <span>Question</span>
+          Frequently Asked <span>Questions</span>
         </h2>
         <p>
           Quick answers to the most common questions about creating,
@@ -121,21 +123,6 @@ export default function Faq() {
                   >
                     <p className="faq-answer">{item.answer}</p>
                   </motion.div>
-                )}
-              </AnimatePresence>
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.img
-                    className="faq-underline"
-                    src={`/figma/faq-underline-${index === 0 ? "a" : "b"}.svg`}
-                    width="201"
-                    height="3"
-                    alt=""
-                    initial={reduceMotion ? false : { opacity: 0, scaleX: 0.7 }}
-                    animate={{ opacity: 1, scaleX: 1 }}
-                    exit={reduceMotion ? undefined : { opacity: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.21 }}
-                  />
                 )}
               </AnimatePresence>
             </motion.article>
