@@ -18,6 +18,7 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 104px;
   scrollbar-gutter: stable;
+  overflow-x: clip;
 }
 
 body {
@@ -67,7 +68,7 @@ button:focus-visible {
 .landing-header {
   position: absolute;
   z-index: 10;
-  top: 42px;
+  top: 20px;
   left: 50%;
   width: 1280px;
   height: 68px;
@@ -292,9 +293,10 @@ button:focus-visible {
   width: 195px;
   height: 204px;
   transform-style: preserve-3d;
-  padding: 9px 11px 8px;
+  padding: 12px 11px 5px;
   border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 7px;
+  background: #f4efe6;
   color: #29241e;
   font-size: 8px;
   line-height: 1;
@@ -355,7 +357,16 @@ button:focus-visible {
 .hero-invoice-cream {
   top: 174px;
   right: 22px;
-  background: #f4efe6;
+}
+
+@media (min-width: 1440px) {
+  .landing-frame {
+    overflow: visible;
+  }
+
+  .hero-invoice-cream {
+    right: 74px;
+  }
 }
 
 .hero-invoice-cream .hero-invoice-head,
@@ -395,21 +406,6 @@ button:focus-visible {
 .hero-invoice-light {
   top: 371px;
   left: 80px;
-  background: #fff;
-  padding-top: 12px;
-  padding-bottom: 5px;
-}
-
-.hero-invoice-light::before {
-  background: #fff;
-}
-
-.hero-invoice-light::after {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.12),
-    transparent 38%
-  );
 }
 
 .hero-invoice-light .hero-invoice-total {
@@ -1820,7 +1816,7 @@ button:focus-visible {
   .landing-header {
     top: auto;
     width: calc(100% - 40px);
-    margin: 24px auto 0;
+    margin: 20px auto 0;
   }
 
   .landing-nav {
@@ -2161,7 +2157,7 @@ button:focus-visible {
     z-index: 10;
     width: calc(100% - 32px);
     height: 58px;
-    margin: 16px auto 0;
+    margin: 20px auto 0;
   }
 
   .landing-nav {
