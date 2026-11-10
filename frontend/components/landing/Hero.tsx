@@ -42,9 +42,9 @@ function InvoiceCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="hero-invoice-head">
-        <strong>{variant === "cream" ? "INVOICE STUDIO" : "INVOICE"}</strong>
+        <strong>INVOICE STUDIO</strong>
         {variant === "cream" && <span>#INV-0082</span>}
-        <small>{variant === "cream" ? "THE NEVON ECOSYSTEM" : "THE NEVON"}</small>
+        <small>THE NEVON</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
       <div className="hero-invoice-meta">

@@ -664,7 +664,7 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   border-right: 1px solid rgba(214, 197, 167, 0.17);
   text-align: center;
 }
@@ -675,16 +675,16 @@ button:focus-visible {
 
 .stats-item strong {
   color: var(--gold);
-  font-size: 36px;
+  font-size: 42px;
   font-weight: 700;
-  letter-spacing: -1.62px;
+  letter-spacing: -1.5px;
   line-height: 1;
 }
 
-.stats-item span {
+.stats-item > span {
   color: var(--muted);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 14px;
+  line-height: 18px;
   white-space: nowrap;
 }
 
@@ -1933,11 +1933,11 @@ button:focus-visible {
   }
 
   .stats-item strong {
-    font-size: 30px;
+    font-size: 34px;
   }
 
-  .stats-item span {
-    font-size: 10px;
+  .stats-item > span {
+    font-size: 12px;
   }
 
   .pillars-section {
@@ -2338,25 +2338,25 @@ button:focus-visible {
 
   .stats-section {
     width: 100%;
-    height: 88px;
+    height: 92px;
     grid-template-columns: repeat(3, 1fr);
   }
 
   .stats-item {
-    height: 42px;
+    height: 46px;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
     border-right: 1px solid rgba(214, 197, 167, 0.17);
     text-align: center;
   }
 
   .stats-item strong {
-    font-size: clamp(19px, 5.5vw, 27px);
+    font-size: clamp(22px, 6vw, 28px);
   }
 
-  .stats-item span {
-    font-size: 9px;
-    line-height: 1.25;
+  .stats-item > span {
+    font-size: 10px;
+    line-height: 13px;
   }
 
   .pillars-section {
