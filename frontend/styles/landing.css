@@ -186,7 +186,7 @@ button:focus-visible {
   top: 0;
   left: 0;
   width: 1440px;
-  height: 639px;
+  height: 100vh;
 }
 
 .hero-grid {
@@ -647,11 +647,11 @@ button:focus-visible {
 .stats-section {
   position: absolute;
   top: 639px;
-  left: 0;
+  left: 20px;
   display: grid;
-  width: 1440px;
-  height: 96px;
-  grid-template-columns: repeat(3, 413.33px);
+  width: calc(100% - 37px);
+  height: 80px;
+  grid-template-columns: 1.25fr 1fr 1.25fr;
   align-items: center;
   justify-content: center;
   border-top: 1px solid rgba(214, 197, 167, 0.17);
@@ -660,13 +660,12 @@ button:focus-visible {
 
 .stats-item {
   display: flex;
-  height: auto;
+  min-width: 0;
+  height: 34px;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 6px;
+  gap: clamp(4px, 1.25vw, 18px);
   border-right: 1px solid rgba(214, 197, 167, 0.17);
-  text-align: center;
 }
 
 .stats-item:last-child {
@@ -675,17 +674,18 @@ button:focus-visible {
 
 .stats-item strong {
   color: var(--gold);
-  font-size: 42px;
+  flex: 0 0 auto;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -1.5px;
+  letter-spacing: -1px;
   line-height: 1;
 }
 
 .stats-item > span {
   color: var(--muted);
-  font-size: 14px;
-  line-height: 18px;
-  white-space: nowrap;
+  font-size: 9px;
+  line-height: 12px;
+  white-space: pre-line;
 }
 
 .pillars-section {
@@ -1776,8 +1776,23 @@ button:focus-visible {
   }
 
   .stats-section {
-    width: 100%;
-    grid-template-columns: repeat(3, 1fr);
+    width: calc(100% - 37px);
+    margin-inline: 0;
+  }
+
+  .stats-item:first-child > strong,
+  .stats-item:first-child > span {
+    transform: translateX(clamp(-32px, -2.56vw, -18px));
+  }
+
+  .stats-item:nth-child(2) > strong,
+  .stats-item:nth-child(2) > span {
+    transform: translateX(clamp(0px, 0.48vw, 6px));
+  }
+
+  .stats-item:last-child > strong,
+  .stats-item:last-child > span {
+    transform: translateX(clamp(-18px, -1.44vw, -10px));
   }
 
   .pillars-section,
@@ -1829,7 +1844,6 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
-    height: 780px;
     margin-top: 14px;
   }
 
@@ -1892,10 +1906,6 @@ button:focus-visible {
   }
 
   @media (min-width: 1025px) {
-    .hero-section {
-      height: 590px;
-    }
-
     .hero-copy {
       top: 100px;
       width: min(650px, 74%);
@@ -1925,19 +1935,12 @@ button:focus-visible {
   }
 
   .stats-section {
-    height: 96px;
+    left: 20px;
+    height: 80px;
   }
 
   .stats-item {
-    gap: 6px;
-  }
-
-  .stats-item strong {
-    font-size: 34px;
-  }
-
-  .stats-item > span {
-    font-size: 12px;
+    gap: clamp(10px, 1.6vw, 20px);
   }
 
   .pillars-section {
@@ -2250,7 +2253,7 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
-    height: 800px;
+    height: 100vh;
     margin-top: 8px;
   }
 
@@ -2337,26 +2340,24 @@ button:focus-visible {
   }
 
   .stats-section {
-    width: 100%;
-    height: 92px;
-    grid-template-columns: repeat(3, 1fr);
+    width: calc(100% - 40px);
+    height: 80px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: auto;
   }
 
   .stats-item {
-    height: 46px;
-    flex-direction: column;
-    gap: 4px;
-    border-right: 1px solid rgba(214, 197, 167, 0.17);
-    text-align: center;
+    height: 34px;
+    gap: 3px;
   }
 
   .stats-item strong {
-    font-size: clamp(22px, 6vw, 28px);
+    font-size: clamp(16px, 5vw, 22px);
   }
 
   .stats-item > span {
-    font-size: 10px;
-    line-height: 13px;
+    font-size: clamp(8px, 2.4vw, 10px);
+    line-height: 12px;
   }
 
   .pillars-section {
