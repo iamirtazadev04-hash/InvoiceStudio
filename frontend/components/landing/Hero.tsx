@@ -20,19 +20,21 @@ function InvoiceCard({
   amount,
   delay,
   reduceMotion,
+  billedTo = "Acme Corp.",
 }: {
   variant: "light" | "cream";
   date: string;
   amount: string;
   delay: number;
   reduceMotion: boolean;
+  billedTo?: string;
 }) {
   const { rotateX, rotateY, onPointerMove, onPointerLeave } = usePointerTilt(3);
 
   return (
     <motion.div
       className={`hero-invoice hero-invoice-${variant}`}
-      initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+      initial={reduceMotion ? false : { y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.58, delay, ease: [0.22, 1, 0.36, 1] }}
       style={{ rotateX, rotateY, transformPerspective: 1000 }}
@@ -40,19 +42,19 @@ function InvoiceCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="hero-invoice-head">
-        <strong>INVOICE</strong>
-        <span>#INV-0082</span>
-        <small>THE NEVON ECOSYSTEM</small>
+        <strong>INVOICE STUDIO</strong>
+        {variant === "cream" && <span>#INV-0082</span>}
+        <small>THE NEVON</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
       <div className="hero-invoice-meta">
         <span>
           <small>BILLED TO</small>
-          <strong>Acme Corp.</strong>
+          <strong suppressHydrationWarning>{billedTo}</strong>
         </span>
         <span>
           <small>DATE</small>
-          <strong>{date}</strong>
+          <strong suppressHydrationWarning>{date}</strong>
         </span>
       </div>
       <div className="hero-invoice-line hero-invoice-column">
@@ -60,7 +62,7 @@ function InvoiceCard({
         <span>AMOUNT</span>
       </div>
       <div className="hero-invoice-line">
-        <span>Product</span>
+        <span>{variant === "cream" ? "UI Redesign" : "Product"}</span>
         <strong>{amount}</strong>
       </div>
       <div className="hero-invoice-line">
@@ -195,7 +197,7 @@ export default function Hero() {
           Polish in every document.
         </motion.p>
         <motion.div className="hero-buttons" variants={revealItemVariants}>
-          <a className="button-gold hero-primary" href="#create">
+          <a className="button-gold hero-primary" href="/create?template=executive">
             <span>Create Your First Invoice Free</span>
             <img
               src="/figma/arrow-button.svg"

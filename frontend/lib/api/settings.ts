@@ -10,6 +10,21 @@ export interface UserProfile {
   name?: string;
   organizationId?: string;
   organizationName?: string;
+  organizationRole?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getResponseMessage(payload: unknown): string | undefined {
+  if (!isRecord(payload)) return undefined;
+  const message = payload.message;
+  if (typeof message === "string") return message;
+  if (Array.isArray(message) && message.every((item) => typeof item === "string")) {
+    return message.join(" ");
+  }
+  return undefined;
 }
 
 export interface WorkspaceSettings {
@@ -59,19 +74,37 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
 
     if (!res.ok) return null;
 
-    const user = await res.json();
+    const user: unknown = await res.json();
+    if (!isRecord(user) || typeof user.email !== "string") return null;
 
     // Also fetch organizations
     let orgName = "Jackson Studio";
+    let organizationRole: string | undefined;
     try {
       const orgRes = await fetch(`${API_BASE_URL}/organizations`, {
         headers: { Authorization: `Bearer ${token}` },
         credentials: "include",
       });
       if (orgRes.ok) {
-        const orgs = await orgRes.json();
-        if (Array.isArray(orgs) && orgs.length > 0 && orgs[0].organization?.name) {
-          orgName = orgs[0].organization.name;
+        const organizations: unknown = await orgRes.json();
+        if (Array.isArray(organizations)) {
+          const currentMembership = organizations.find((entry: unknown) => {
+            if (!isRecord(entry) || !isRecord(entry.organization)) return false;
+            return (
+              typeof user.organizationId !== "string" ||
+              entry.organization.id === user.organizationId
+            );
+          });
+          if (isRecord(currentMembership)) {
+            const organization = currentMembership.organization;
+            const role = currentMembership.role;
+            if (isRecord(organization) && typeof organization.name === "string") {
+              orgName = organization.name;
+            }
+            if (isRecord(role) && typeof role.code === "string") {
+              organizationRole = role.code;
+            }
+          }
         }
       }
     } catch {
@@ -79,15 +112,70 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     }
 
     return {
-      userId: user.userId ?? user.id,
+      userId:
+        typeof user.userId === "string"
+          ? user.userId
+          : typeof user.id === "string"
+            ? user.id
+            : "",
       email: user.email,
-      name: user.name ?? (user.email ? user.email.split("@")[0] : "User"),
-      organizationId: user.organizationId,
+      name: typeof user.name === "string" ? user.name : user.email.split("@")[0],
+      organizationId:
+        typeof user.organizationId === "string" ? user.organizationId : undefined,
       organizationName: orgName,
+      organizationRole,
     };
   } catch {
     return null;
   }
+}
+
+export async function updateOrganizationName(
+  organizationId: string,
+  name: string,
+): Promise<string> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Sign in to update workspace branding.");
+
+  const normalizedName = name.trim();
+  if (!normalizedName || normalizedName.length > 160) {
+    throw new Error("Workspace name must be between 1 and 160 characters.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/organizations/${encodeURIComponent(organizationId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({ name: normalizedName }),
+      },
+    );
+  } catch {
+    throw new Error("Could not reach the workspace service. Check your connection and try again.");
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("The workspace service returned an unreadable response.");
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      getResponseMessage(payload) ?? `Workspace update failed (${response.status}).`,
+    );
+  }
+  if (!isRecord(payload) || typeof payload.name !== "string") {
+    throw new Error("The workspace service returned an unexpected response.");
+  }
+  return payload.name;
 }
 
 export function getStoredSettings(): WorkspaceSettings {

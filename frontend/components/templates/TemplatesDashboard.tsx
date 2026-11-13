@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
 import styles from "./TemplatesDashboard.module.css";
 
 interface TemplateItem {
@@ -57,13 +58,85 @@ export default function TemplatesDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const workspaceName = "Jackson Studio";
+  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
   const userName = "John Jackson";
   const userRole = "Workspace Admin";
 
   const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
   const [showBrandingModal, setShowBrandingModal] = useState(false);
   const [brandTagline, setBrandTagline] = useState("Design with purpose.");
+  const [organizationId, setOrganizationId] = useState<string>();
+  const [brandNameDraft, setBrandNameDraft] = useState(workspaceName);
+  const [canEditBrandName, setCanEditBrandName] = useState(false);
+  const [isBrandingLoading, setIsBrandingLoading] = useState(true);
+  const [isBrandingSaving, setIsBrandingSaving] = useState(false);
+  const [brandingError, setBrandingError] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    fetchUserProfile()
+      .then((profile) => {
+        if (!active) return;
+        if (!profile) {
+          setBrandingError("Sign in to edit workspace branding.");
+          return;
+        }
+
+        const name = profile.organizationName || workspaceName;
+        setWorkspaceName(name);
+        setBrandNameDraft(name);
+        setOrganizationId(profile.organizationId);
+        const canEdit =
+          profile.organizationRole === "OWNER" || profile.organizationRole === "ADMIN";
+        setCanEditBrandName(canEdit);
+        if (!canEdit) {
+          setBrandingError("Your account does not have permission to edit this workspace name.");
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setBrandingError(
+            error instanceof Error ? error.message : "Could not load workspace branding.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsBrandingLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSaveBrandName() {
+    if (isBrandingSaving) return;
+    if (!organizationId || !canEditBrandName) {
+      setBrandingError("You do not have permission to edit this workspace name.");
+      return;
+    }
+
+    setIsBrandingSaving(true);
+    setBrandingError(undefined);
+    try {
+      const savedName = await updateOrganizationName(organizationId, brandNameDraft);
+      setWorkspaceName(savedName);
+      setBrandNameDraft(savedName);
+      setShowBrandingModal(false);
+    } catch (error: unknown) {
+      setBrandingError(
+        error instanceof Error ? error.message : "Could not save workspace branding.",
+      );
+    } finally {
+      setIsBrandingSaving(false);
+    }
+  }
+
+  function handleCancelBranding() {
+    setBrandNameDraft(workspaceName);
+    setBrandingError(undefined);
+    setShowBrandingModal(false);
+  }
 
   const displayedTemplates =
     activeTab === "all" ? TEMPLATES : TEMPLATES.slice(0, 3);
@@ -270,7 +343,11 @@ export default function TemplatesDashboard() {
             <button
               type="button"
               className={styles.btnBranding}
-              onClick={() => setShowBrandingModal(true)}
+              onClick={() => {
+                setBrandNameDraft(workspaceName);
+                setBrandingError(undefined);
+                setShowBrandingModal(true);
+              }}
             >
               <img
                 src="/figma/dashboard/branding.svg"
@@ -570,17 +647,21 @@ export default function TemplatesDashboard() {
               Customize Branding
             </h3>
             <p style={{ margin: "0 0 20px", fontSize: "13px", color: "var(--dash-dim)" }}>
-              Changes will apply across all invoice templates.
+              Workspace name changes are saved and shown in these template previews.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                <label htmlFor="workspace-brand-name" style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
                   Workspace Brand Name
                 </label>
                 <input
+                  id="workspace-brand-name"
                   type="text"
-                  defaultValue={workspaceName}
-                  disabled
+                  value={brandNameDraft}
+                  onChange={(event) => setBrandNameDraft(event.currentTarget.value)}
+                  maxLength={160}
+                  required
+                  disabled={!canEditBrandName || isBrandingLoading || isBrandingSaving}
                   style={{
                     width: "100%",
                     height: "40px",
@@ -588,8 +669,8 @@ export default function TemplatesDashboard() {
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
-                    color: "var(--dash-muted)",
-                    opacity: 0.8,
+                    color: canEditBrandName ? "#fff" : "var(--dash-muted)",
+                    opacity: canEditBrandName ? 1 : 0.8,
                   }}
                 />
               </div>
@@ -612,10 +693,16 @@ export default function TemplatesDashboard() {
                   }}
                 />
               </div>
+              {brandingError ? (
+                <p role="alert" style={{ margin: 0, color: "#ff9b8f", fontSize: "12px" }}>
+                  {brandingError}
+                </p>
+              ) : null}
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
                 <button
                   type="button"
-                  onClick={() => setShowBrandingModal(false)}
+                  onClick={handleCancelBranding}
+                  disabled={isBrandingSaving}
                   style={{
                     height: "38px",
                     padding: "0 16px",
@@ -630,19 +717,20 @@ export default function TemplatesDashboard() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowBrandingModal(false)}
+                  onClick={handleSaveBrandName}
+                  disabled={!canEditBrandName || isBrandingLoading || isBrandingSaving}
                   style={{
                     height: "38px",
                     padding: "0 20px",
                     borderRadius: "9999px",
-                    background: "#e5d7c3",
+                    background: !canEditBrandName || isBrandingLoading || isBrandingSaving ? "#b8aea1" : "#e5d7c3",
                     color: "#171615",
                     border: "none",
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: !canEditBrandName || isBrandingLoading || isBrandingSaving ? "not-allowed" : "pointer",
                   }}
                 >
-                  Save Branding
+                  {isBrandingSaving ? "Saving…" : "Save Branding"}
                 </button>
               </div>
             </div>

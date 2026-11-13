@@ -18,7 +18,7 @@
   margin-inline: auto;
   background: var(--dash-bg);
   color: var(--dash-ink);
-  font-family: "Archivo", Arial, sans-serif;
+  font-family: var(--font-archivo, "Archivo"), Arial, sans-serif;
 }
 
 /* Sidebar */
@@ -935,8 +935,12 @@
   position: relative;
   width: 100%;
   min-height: 340px;
+  border: 1px solid var(--invoice-accent-line, transparent);
   border-radius: 8px;
   padding: 28px 24px 32px;
+  background: var(--invoice-page-bg, #f7f2e9);
+  color: var(--invoice-text-ink, #1c1917);
+  font-family: var(--invoice-body, "Archivo", Arial, sans-serif);
   box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
   font-size: 11px;
   display: flex;
@@ -955,7 +959,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #171615;
+  color: var(--invoice-text-ink, #171615);
 }
 
 .paperBrand p {
@@ -968,12 +972,12 @@
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #171615;
+  color: var(--invoice-text-ink, #171615);
 }
 
 .paperDivider {
   height: 1px;
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--invoice-accent-line, rgba(0, 0, 0, 0.08));
   margin: 2px 0 6px;
 }
 
@@ -987,14 +991,14 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: #78716c;
+  color: var(--invoice-accent, #78716c);
   text-transform: uppercase;
 }
 
 .paperMetaVal {
   font-size: 11px;
   font-weight: 700;
-  color: #1c1917;
+  color: var(--invoice-text-ink, #1c1917);
   margin-top: 2px;
 }
 
@@ -1014,7 +1018,7 @@
   justify-content: space-between;
   padding: 6px 8px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--invoice-accent-soft, rgba(0, 0, 0, 0.04));
   font-size: 9px;
   font-weight: 700;
   color: #57534e;
@@ -1038,19 +1042,19 @@
   justify-content: space-between;
   align-items: baseline;
   padding-top: 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  border-top: 1px solid var(--invoice-accent-line, rgba(0, 0, 0, 0.1));
 }
 
 .paperTotalLabel {
   font-size: 11px;
   font-weight: 600;
-  color: #44403c;
+  color: var(--invoice-text-ink, #44403c);
 }
 
 .paperTotalValue {
   font-size: 17px;
   font-weight: 800;
-  color: #0c0a09;
+  color: var(--invoice-text-ink, #0c0a09);
 }
 
 .paperFooterNote {
@@ -1073,8 +1077,8 @@
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: #7c3aed;
-  color: #fff;
+  background: var(--invoice-accent, #7c3aed);
+  color: var(--invoice-accent-block-ink, #fff);
   font-size: 13px;
   font-weight: 700;
   display: flex;

@@ -1,3 +1,5 @@
+import type { InvoiceThemeSelection } from "./theme";
+
 /** Values accepted from editable invoice fields before validation. */
 export type NumericInput = number | string | null | undefined;
 
@@ -9,6 +11,20 @@ export type CurrencyCode = string;
 
 /** Tax rates are fractions in the inclusive range 0–1, matching the API contract. */
 export type TaxRate = NumericInput;
+
+/** Branding keys transported by the invoice API. */
+export type InvoiceTemplateKey = string;
+export type InvoiceFontKey = string;
+
+/**
+ * API-facing invoice branding. These optional fields stay separate from the
+ * resolved `Invoice.theme` so legacy invoices without branding still load.
+ */
+export interface InvoiceBrandingFields {
+  templateKey?: InvoiceTemplateKey | null;
+  fontKey?: InvoiceFontKey | null;
+  accentColor?: string | null;
+}
 
 export interface ClientDetails {
   name: string;
@@ -55,4 +71,6 @@ export interface Invoice {
   paidAmount?: NumericInput;
   notes?: string;
   paymentTerms?: string;
+  /** Frozen invoice branding; absent values resolve to the legacy studio theme. */
+  theme?: InvoiceThemeSelection;
 }

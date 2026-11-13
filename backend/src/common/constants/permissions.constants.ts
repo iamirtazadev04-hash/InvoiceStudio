@@ -6,6 +6,7 @@ export const PERMISSIONS = {
   INVOICES_WRITE: 'invoices:write',
   INVOICES_DELETE: 'invoices:delete',
   ORGANIZATION_READ: 'organization:read',
+  ORGANIZATION_WRITE: 'organization:write',
   MEMBERS_MANAGE: 'members:manage',
 } as const;
 

@@ -128,11 +128,11 @@
   min-height: 1123px;
   flex-direction: column;
   margin: 0 auto;
-  border: 1px solid #e7e2d9;
-  background: #fffefa;
+  border: 1px solid var(--invoice-accent-line, #e7e2d9);
+  background: var(--invoice-page-bg, #fffefa);
   box-shadow: 0 22px 55px rgba(0, 0, 0, 0.28);
-  color: #26231f;
-  font-family: "Archivo", Arial, sans-serif;
+  color: var(--invoice-text-ink, #26231f);
+  font-family: var(--invoice-body, "Archivo", Arial, sans-serif);
   font-size: 13px;
   line-height: 1.5;
   padding: 66px 62px 40px;
@@ -145,12 +145,12 @@
   justify-content: space-between;
   gap: 24px;
   padding-bottom: 28px;
-  border-bottom: 2px solid #b69b73;
+  border-bottom: 2px solid var(--invoice-accent, #b69b73);
 }
 
 .documentEyebrow {
   margin: 0 0 9px;
-  color: #92794f;
+  color: var(--invoice-accent, #92794f);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.19em;
@@ -159,7 +159,7 @@
 .documentHeader h3 {
   margin: 0 0 7px;
   color: #25221e;
-  font-family: var(--display, Georgia, serif);
+  font-family: var(--invoice-display, Georgia, serif);
   font-size: 25px;
   font-weight: 400;
   line-height: 1.2;
@@ -182,10 +182,10 @@
   height: 48px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #d6c5a7;
+  border: 1px solid var(--invoice-accent-line, #d6c5a7);
   border-radius: 50%;
-  color: #92794f;
-  font-family: var(--display, Georgia, serif);
+  color: var(--invoice-accent, #92794f);
+  font-family: var(--invoice-display, Georgia, serif);
   font-size: 16px;
 }
 
@@ -200,15 +200,15 @@
 .invoiceTitleRow h4 {
   margin: 0;
   color: #25221e;
-  font-family: var(--display, Georgia, serif);
+  font-family: var(--invoice-display, Georgia, serif);
   font-size: 31px;
   font-weight: 400;
   line-height: 1.15;
 }
 
 .invoiceTitleRow strong {
-  color: #685b46;
-  font-family: "IBM Plex Mono", monospace;
+  color: var(--invoice-accent, #685b46);
+  font-family: var(--invoice-mono, "IBM Plex Mono", monospace);
   font-size: 12px;
   overflow-wrap: anywhere;
   text-align: right;
@@ -224,7 +224,7 @@
 .parties h5,
 .documentNotes h5 {
   margin: 0 0 9px;
-  color: #91774d;
+  color: var(--invoice-accent, #91774d);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -369,8 +369,8 @@
 }
 
 .thankYou {
-  color: #7a6a50 !important;
-  font-family: var(--display, Georgia, serif);
+  color: var(--invoice-accent, #7a6a50) !important;
+  font-family: var(--invoice-display, Georgia, serif);
   font-size: 14px !important;
 }
 
@@ -403,8 +403,8 @@
 
 .grandTotal {
   margin-top: 4px;
-  border-top: 1px solid #b69b73;
-  border-bottom: 1px solid #b69b73 !important;
+  border-top: 1px solid var(--invoice-accent, #b69b73);
+  border-bottom: 1px solid var(--invoice-accent, #b69b73) !important;
   font-size: 13px !important;
   font-weight: 700;
   padding: 11px 0 !important;
@@ -417,8 +417,8 @@
 
 .balance {
   margin-top: 7px;
-  border: 1px solid #d7c8ae !important;
-  background: #f7f2e9;
+  border: 1px solid var(--invoice-accent-line, #d7c8ae) !important;
+  background: var(--invoice-accent-soft, #f7f2e9);
   font-size: 12px !important;
   font-weight: 700;
   padding: 11px 9px !important;
@@ -426,7 +426,7 @@
 
 .balance dt,
 .balance dd {
-  color: #715b38;
+  color: var(--invoice-accent, #715b38);
 }
 
 .documentFooter {
@@ -436,7 +436,7 @@
   margin-top: auto;
   padding-top: 28px;
   color: #8b8377;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--invoice-mono, "IBM Plex Mono", monospace);
   font-size: 8px;
   overflow-wrap: anywhere;
 }
@@ -567,14 +567,13 @@
   }
 }
 
-/* html2pdf captures this live article at its desktop A4 layout on every viewport. */
 .paper.pdfExport {
   width: 794px !important;
-  max-width: none !important;
-  min-height: 1123px !important;
+  max-width: 794px !important;
+  box-sizing: border-box !important;
   aspect-ratio: auto !important;
   margin: 0 !important;
-  padding: 66px 62px 40px !important;
+  padding: 50px 54px 28px !important;
   font-size: 13px !important;
 }
 
@@ -665,7 +664,7 @@
 }
 
 .paper.pdfExport .documentFooter {
-  padding-top: 28px;
+  padding-top: 14px;
   font-size: 8px;
 }
 
@@ -679,7 +678,7 @@
     width: auto;
     margin: 0;
     padding: 0;
-    color: #26231f;
+    color: var(--invoice-text-ink, #26231f);
   }
 
   .previewToolbar,

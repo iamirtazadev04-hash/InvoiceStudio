@@ -146,4 +146,8 @@ test("preview stylesheet sets responsive A4 dimensions and paginates long invoic
   expect(stylesheet).toContain("size: A4;");
   expect(stylesheet).toContain("break-inside: avoid;");
   expect(stylesheet).toContain("overflow-wrap: anywhere;");
+  expect(stylesheet).toContain("background: var(--invoice-page-bg, #fffefa);");
+  expect(stylesheet).toContain(
+    'font-family: var(--invoice-body, "Archivo", Arial, sans-serif);',
+  );
 });

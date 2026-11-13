@@ -47,8 +47,12 @@ test("exports the exact preview element with A4 dimensions and pagination rules"
       windowHeight: 1123,
     },
     pagebreak: {
-      mode: ["css", "legacy"],
-      avoid: [".itemsTable tbody tr", ".documentTotals > div"],
+      mode: ["avoid-all", "css", "legacy"],
+      avoid: [
+        ".itemsTable tbody tr",
+        ".documentTotals > div",
+        ".documentFooter",
+      ],
     },
   });
 });
@@ -94,5 +98,35 @@ test("creates a shareable PDF blob from the exact live preview using the downloa
     filename: "Invoice-INV-2042.pdf",
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     html2canvas: { windowWidth: 794, windowHeight: 1123 },
+  });
+});
+
+test("uses the resolved invoice page colour as the PDF capture background", async () => {
+  const element = {} as HTMLElement;
+  const blob = new Blob(["themed-pdf"]);
+  let options: Record<string, unknown> = {};
+  const worker = {
+    set(value: Record<string, unknown>) {
+      options = value;
+      return this;
+    },
+    from() {
+      return this;
+    },
+    outputPdf() {
+      return Promise.resolve(blob);
+    },
+  };
+  const fakeLoader: Html2PdfLoader = async () =>
+    (() => worker) as unknown as Awaited<ReturnType<Html2PdfLoader>>;
+
+  const result = await createInvoicePdfBlob(element, "themed.pdf", {
+    backgroundColor: "#EDE7DC",
+    loader: fakeLoader,
+  });
+
+  expect(result).toBe(blob);
+  expect(options).toMatchObject({
+    html2canvas: { backgroundColor: "#EDE7DC" },
   });
 });

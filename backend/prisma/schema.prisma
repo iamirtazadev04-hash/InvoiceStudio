@@ -87,21 +87,24 @@ model User {
 }
 
 model Organization {
-  id              String               @id @default(uuid()) @db.Uuid
-  name            String               @db.VarChar(160)
-  slug            String               @unique @db.VarChar(180)
-  defaultCurrency String               @default("USD") @db.VarChar(3)
-  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime             @updatedAt @db.Timestamptz(3)
-  memberships     OrganizationMember[]
-  clients         Client[]
-  invoices        Invoice[]
-  sequences       InvoiceSequence[]
-  emailSettings   EmailSettings?
-  invitations     Invitation[]
-  notifications   Notification[]
-  activityLogs    InvoiceActivityLog[]
-  sessions        Session[]
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String               @db.VarChar(160)
+  slug               String               @unique @db.VarChar(180)
+  defaultCurrency    String               @default("USD") @db.VarChar(3)
+  defaultTemplateKey String               @default("classic") @db.VarChar(32)
+  defaultFontKey     String               @default("studio") @db.VarChar(32)
+  defaultAccentColor String               @default("#F7F2E9") @db.VarChar(7)
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+  memberships        OrganizationMember[]
+  clients            Client[]
+  invoices           Invoice[]
+  sequences          InvoiceSequence[]
+  emailSettings      EmailSettings?
+  invitations        Invitation[]
+  notifications      Notification[]
+  activityLogs       InvoiceActivityLog[]
+  sessions           Session[]
 
   @@index([createdAt])
 }
@@ -186,6 +189,9 @@ model Invoice {
   invoiceNumber       String               @db.VarChar(64)
   status              InvoiceStatus        @default(DRAFT)
   currency            String               @db.VarChar(3)
+  templateKey         String               @default("classic") @db.VarChar(32)
+  fontKey             String               @default("studio") @db.VarChar(32)
+  accentColor         String               @default("#F7F2E9") @db.VarChar(7)
   issuedAt            DateTime             @db.Timestamptz(3)
   dueAt               DateTime             @db.Timestamptz(3)
   subtotal            Decimal              @db.Decimal(19, 4)
