@@ -30,7 +30,7 @@ export default function CtaBanner() {
       </div>
       <motion.a
         className="button-gold cta-button"
-        href="/create?template=executive"
+        href="/login"
         whileHover={reduceMotion ? undefined : { scale: 1.025 }}
         whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       >

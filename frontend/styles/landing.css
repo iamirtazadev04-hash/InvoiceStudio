@@ -789,13 +789,13 @@ button:focus-visible {
 .one-invoice-section {
   position: absolute;
   top: 1259px;
-  left: 80px;
+  left: 160px;
   display: grid;
-  width: 1280px;
-  height: 433px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  width: 1120px;
+  height: 360px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 64px;
+  gap: 48px;
 }
 
 .delivery-copy {
@@ -865,7 +865,7 @@ button:focus-visible {
   position: relative;
   width: 100%;
   max-width: 542px;
-  height: 416px;
+  height: 360px;
   justify-self: end;
   overflow: hidden;
   border: 1px solid rgba(214, 197, 167, 0.17);
@@ -1414,7 +1414,7 @@ button:focus-visible {
   z-index: 1;
   display: flex;
   width: 100%;
-  min-height: 47px;
+  min-height: 2.6em;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
@@ -1530,6 +1530,7 @@ button:focus-visible {
   height: 346px;
   grid-template-columns: minmax(0, 374px) minmax(0, 1fr);
   gap: 48px;
+  align-items: start;
   padding-top: 50px;
 }
 
@@ -1551,7 +1552,7 @@ button:focus-visible {
   color: var(--white);
   font-family: var(--display);
   font-size: 34px;
-  line-height: 51px;
+  line-height: 1.2;
 }
 
 .footer-description {
@@ -1591,6 +1592,7 @@ button:focus-visible {
 .footer-newsletter input {
   min-width: 0;
   width: 100%;
+  height: 40px;
   padding: 0;
   border: 0;
   outline: 0;
@@ -1681,12 +1683,13 @@ button:focus-visible {
 }
 
 .footer-social-group {
-  width: auto;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .footer-social-links {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 12px;
@@ -1964,7 +1967,7 @@ button:focus-visible {
   .one-invoice-section {
     width: min(900px, calc(100% - 48px));
     height: auto;
-    grid-template-columns: minmax(300px, 0.85fr) minmax(380px, 1.15fr);
+    grid-template-columns: minmax(280px, 0.85fr) minmax(340px, 1.15fr);
     gap: 32px;
     margin: 88px auto 0;
   }
@@ -2447,7 +2450,7 @@ button:focus-visible {
   .delivery-preview {
     width: 100%;
     height: auto;
-    aspect-ratio: 542 / 416;
+    aspect-ratio: 542 / 360;
   }
 
   .preview-toolbar {
@@ -2462,7 +2465,7 @@ button:focus-visible {
     top: 25%;
     left: 9.4%;
     width: 81.2%;
-    height: 57.5%;
+    height: 67.5%;
     padding: 0 5%;
   }
 
@@ -2603,7 +2606,7 @@ button:focus-visible {
   }
 
   .faq-question {
-    min-height: 38px;
+    min-height: 2.6em;
     font-size: 16px;
   }
 
@@ -2690,12 +2693,12 @@ button:focus-visible {
 
   .footer-logo {
     font-size: 29px;
-    line-height: 1.5;
+    line-height: 1.2;
   }
 
   .footer-description {
     width: 100%;
-    margin-top: 14px;
+    margin-top: 8px;
     font-size: 14px;
     line-height: 1.45;
   }

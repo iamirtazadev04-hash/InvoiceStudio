@@ -43,9 +43,7 @@ const questions = [
 ];
 
 export default function Faq() {
-  const [openItems, setOpenItems] = useState(
-    () => new Set(questions.map((_, index) => index)),
-  );
+  const [openItems, setOpenItems] = useState(() => new Set<number>());
   const reduceMotion = useReducedMotionPreference();
 
   function toggleQuestion(index: number) {
