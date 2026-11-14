@@ -1516,12 +1516,79 @@ button:focus-visible {
 }
 
 .cta-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: 52px;
   padding: 0 24px;
   font-size: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(23, 22, 21, 0.12);
   transition:
     background-color 180ms ease,
-    transform 180ms ease;
+    transform 180ms ease,
+    box-shadow 320ms ease;
+}
+
+.cta-button > * {
+  position: relative;
+  z-index: 2;
+}
+
+.cta-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0.12) 42%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  backdrop-filter: blur(10px) saturate(150%);
+  opacity: 0.6;
+  transition:
+    opacity 320ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-button::after {
+  content: "";
+  position: absolute;
+  top: -60%;
+  left: -70%;
+  z-index: 1;
+  width: 45%;
+  height: 220%;
+  border-radius: 50%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: rotate(18deg) translateX(0);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cta-button:hover {
+  box-shadow:
+    0 18px 40px -12px rgba(214, 197, 167, 0.45),
+    0 0 0 1px rgba(214, 197, 167, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.cta-button:hover::before {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.cta-button:hover::after {
+  transform: rotate(18deg) translateX(420%);
 }
 
 .landing-footer {
@@ -1706,22 +1773,56 @@ button:focus-visible {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   gap: 12px;
 }
 
-.footer-social-links > img,
-.footer-twitter-mask,
-.footer-twitter-mask img {
+.footer-social-link {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.footer-social-link:hover {
+  color: var(--gold);
+  transform: translateY(-2px);
+}
+
+.footer-social-link:focus-visible {
+  color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.footer-social-icon {
   display: block;
   width: 24px;
   height: 24px;
+  background: currentColor;
+  mask: var(--social-icon) center / 24px 24px no-repeat;
 }
 
-.footer-twitter-mask {
-  overflow: hidden;
-  mask: url("/figma/footer-twitter-mask.svg") center / 24px 24px no-repeat;
+.footer-social-link.is-x {
+  --social-icon: url("/figma/footer-twitter.svg");
+}
+
+.footer-social-link.is-facebook {
+  --social-icon: url("/figma/footer-facebook.svg");
+}
+
+.footer-social-link.is-instagram {
+  --social-icon: url("/figma/footer-instagram.svg");
+}
+
+.footer-social-link.is-linkedin {
+  --social-icon: url("/figma/footer-linkedin.svg");
 }
 
 @media (max-width: 1439px) and (min-width: 761px) {
@@ -1907,7 +2008,7 @@ button:focus-visible {
   }
 
   .hero-invoice-light {
-    top: 468px;
+    top: 478px;
     left: calc(50% - 245px);
     right: auto;
     transform-origin: top left;
@@ -1922,7 +2023,7 @@ button:focus-visible {
   }
 
   .hero-invoice-cream {
-    top: 468px;
+    top: 478px;
     left: auto;
     right: calc(50% - 245px);
     transform-origin: top right;
@@ -3456,6 +3557,15 @@ button:focus-visible {
   }
 }
 
+@media (max-width: 768px) and (min-width: 360px) {
+  .footer-newsletter {
+    margin-top: 32px;
+  }
+
+  .footer-links {
+    margin-top: 32px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
