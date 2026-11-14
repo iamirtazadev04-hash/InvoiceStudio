@@ -7,21 +7,24 @@ import TemplateGallery from "../components/landing/TemplateGallery";
 import Faq from "../components/landing/Faq";
 import CtaBanner from "../components/landing/CtaBanner";
 import Footer from "../components/landing/Footer";
+import LandingMotion from "../components/landing/LandingMotion";
 
 export default function HomePage() {
   return (
-    <div className="landing-frame">
-      <Navbar />
-      <main className="landing-main">
-        <Hero />
-        <Stats />
-        <CorePillars />
-        <OneInvoice />
-        <TemplateGallery />
-        <Faq />
-        <CtaBanner />
-      </main>
-      <Footer />
-    </div>
+    <LandingMotion>
+      <div className="landing-frame">
+        <Navbar />
+        <main className="landing-main">
+          <Hero />
+          <Stats />
+          <CorePillars />
+          <OneInvoice />
+          <TemplateGallery />
+          <Faq />
+          <CtaBanner />
+        </main>
+        <Footer />
+      </div>
+    </LandingMotion>
   );
 }
