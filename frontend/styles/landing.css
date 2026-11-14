@@ -560,14 +560,6 @@ button:focus-visible {
   animation: hero-float 4.2s ease-in-out infinite;
 }
 
-.hero-delivery-email {
-  animation-delay: -1.4s;
-}
-
-.hero-delivery-whatsapp {
-  animation-delay: -2.8s;
-}
-
 @keyframes hero-float {
   0%,
   100% {
@@ -585,6 +577,7 @@ button:focus-visible {
 }
 
 .hero-delivery-whatsapp {
+  padding-right: 4px;
   top: 500px;
   left: 1084px;
 }
@@ -789,10 +782,10 @@ button:focus-visible {
   top: auto;
   left: auto;
   display: grid;
-  width: min(1120px, calc(100% - 48px));
+  width: min(1281px, calc(100% - 48px));
   height: auto;
   min-height: 360px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(360px, 1fr) minmax(460px, 1.25fr);
   align-items: center;
   gap: 48px;
   margin: 80px auto 0;
@@ -1419,11 +1412,11 @@ button:focus-visible {
 .faq-question {
   position: relative;
   z-index: 1;
-  display: flex;
+  display: grid;
   width: 100%;
   min-height: 2.6em;
-  align-items: flex-start;
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: start;
   gap: 10px;
   padding: 0;
   border: 0;
@@ -1437,7 +1430,8 @@ button:focus-visible {
 }
 
 .faq-question > span:first-child {
-  max-width: 301px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .faq-toggle {
@@ -1867,6 +1861,7 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
+    height: 672px;
     margin-top: 14px;
   }
 
@@ -1885,7 +1880,7 @@ button:focus-visible {
 
   .hero-copy h1 {
     width: 100%;
-    font-size: clamp(38px, 5vw, 56px);
+    font-size: 38px;
     line-height: 1.1;
   }
 
@@ -1900,32 +1895,36 @@ button:focus-visible {
     scale: 0.74;
   }
 
-  /* Fluid horizontal + vertical gap fix for 761px–1024px */
+  /* Aligned with hero buttons for 761px–1024px:
+     Left cards align with start of "Create..." button.
+     Right cards align with end of "View Templates" button (middle to end). */
   .hero-delivery-email {
-    top: 455px;
-    left: clamp(16px, 22vw, 260px);
+    top: 380px;
+    left: calc(50% - 245px);
+    right: auto;
     scale: 0.82;
     transform-origin: top left;
   }
 
   .hero-invoice-light {
-    top: 558px;
-    left: clamp(16px, 22vw, 260px);
+    top: 468px;
+    left: calc(50% - 245px);
+    right: auto;
     transform-origin: top left;
   }
 
   .hero-delivery-whatsapp {
-    top: 455px;
-    right: clamp(16px, 22vw, 260px);
+    top: 380px;
     left: auto;
+    right: calc(50% - 245px);
     scale: 0.82;
     transform-origin: top right;
   }
 
   .hero-invoice-cream {
-    top: 558px;
-    right: clamp(16px, 22vw, 260px);
+    top: 468px;
     left: auto;
+    right: calc(50% - 245px);
     transform-origin: top right;
   }
 
@@ -1987,9 +1986,9 @@ button:focus-visible {
   }
 
   .one-invoice-section {
-    width: min(900px, calc(100% - 48px));
+    width: min(1281px, calc(100% - 48px));
     height: auto;
-    grid-template-columns: minmax(280px, 0.85fr) minmax(340px, 1.15fr);
+    grid-template-columns: minmax(320px, 1fr) minmax(400px, 1.25fr);
     gap: 32px;
     margin: 88px auto 0;
   }
@@ -2629,7 +2628,7 @@ button:focus-visible {
   }
 
   .faq-question > span:first-child {
-    max-width: calc(100% - 48px);
+    max-width: 100%;
   }
 
   .faq-toggle {
@@ -2805,11 +2804,17 @@ button:focus-visible {
   }
 
   .pillars-list {
-    display: grid;
-    grid-template-columns: repeat(3, 344px);
-    justify-content: center;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
     gap: clamp(24px, 2vw, 32px);
     margin-top: 48px;
+  }
+
+  .one-invoice-section {
+    width: min(1281px, calc(100% - 96px));
+    grid-template-columns: minmax(340px, 1fr) minmax(440px, 1.25fr);
+    gap: 36px;
   }
 }
 
@@ -2836,8 +2841,8 @@ button:focus-visible {
   }
 
   .one-invoice-section {
-    width: min(820px, calc(100% - 48px));
-    grid-template-columns: minmax(240px, 0.85fr) minmax(300px, 1.15fr);
+    width: min(980px, calc(100% - 48px));
+    grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.25fr);
     gap: 28px;
   }
 
@@ -2863,9 +2868,9 @@ button:focus-visible {
   }
 
   .pillars-list {
-    display: grid;
-    grid-template-columns: repeat(3, 300px);
-    justify-content: center;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
     gap: 18px;
     margin-top: 40px;
   }
@@ -2939,7 +2944,9 @@ button:focus-visible {
   }
 
   .one-invoice-section {
-    width: min(820px, calc(100% - 48px));
+    width: calc(100% - 48px);
+    grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.15fr);
+    gap: 28px;
   }
 
   .pillars-section,
@@ -2957,56 +2964,55 @@ button:focus-visible {
   }
 
   .pillars-list {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    gap: 18px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    justify-content: center;
     margin-top: 40px;
-    padding: 0 12px 12px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .pillars-list::-webkit-scrollbar {
-    display: none;
+    padding: 0;
   }
 
   .pillar-card {
-    flex: 0 0 300px;
-    width: 300px;
-    max-width: 300px;
-    height: 230px;
-    scroll-snap-align: start;
-    flex-basis: 300px;
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+    height: 220px;
   }
 
   .pillar-shape {
-    width: 300px;
-    height: 200px;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    top: 0;
   }
 
   .pillar-icon {
-    left: 28px;
+    left: 18px;
+    top: 14px;
+    width: 26px;
+    height: 26px;
   }
 
   .pillar-number {
-    right: 32px;
+    right: 18px;
+    top: 18px;
   }
 
   .pillar-copy {
-    left: 24px;
-    width: calc(100% - 48px);
+    left: 16px;
+    top: 80px;
+    width: calc(100% - 32px);
   }
 
   .pillar-copy h3 {
-    font-size: 20px;
+    font-size: 16px;
+    margin-bottom: 8px;
   }
 
   .pillar-copy p {
-    font-size: 14px;
+    font-size: 12px;
+    line-height: 1.4;
   }
 }
 
