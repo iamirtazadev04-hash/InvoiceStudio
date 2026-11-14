@@ -3,7 +3,7 @@ import type { Variants } from "motion/react";
 const easeOut = [0.22, 1, 0.36, 1] as const;
 
 export const revealVariants: Variants = {
-  hidden: { opacity: 0, y: 18 },
+  hidden: { opacity: 1, y: 18 },
   visible: {
     opacity: 1,
     y: 0,
@@ -21,7 +21,7 @@ export const staggerVariants: Variants = {
 };
 
 export const revealItemVariants: Variants = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 1, y: 14 },
   visible: {
     opacity: 1,
     y: 0,

@@ -101,8 +101,12 @@ export default function OneInvoice() {
               aria-pressed={activeChannel === channel.id}
               onClick={() => setActiveChannel(channel.id)}
             >
-              <span>{channel.label}</span>
-              {activeChannel === channel.id && <span aria-hidden="true">↗</span>}
+              <span className="delivery-option-label">{channel.label}</span>
+              {activeChannel === channel.id && (
+                <span className="delivery-option-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              )}
             </button>
           ))}
         </div>
