@@ -3623,7 +3623,7 @@ button:focus-visible {
     left: auto;
   }
 }
-@media (min-width: 1921px) {
+@media (min-width: 1536px) {
   .hero-section {
     height: calc(100vh - 100px);
   }
