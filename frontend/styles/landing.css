@@ -3566,6 +3566,79 @@ button:focus-visible {
     margin-top: 32px;
   }
 }
+@media (min-width: 1201px) and (max-width: 1440px) {
+  .hero-section {
+    height: clamp(560px, calc(100vh - 350px), 600px);
+  }
+
+  .hero-grid {
+    top: 105px;
+    width: 100%;
+    height: auto;
+  }
+
+  .hero-copy {
+    top: 100px;
+    left: 50%;
+    width: min(650px, 74%);
+    transform: translateX(-50%);
+  }
+
+  .hero-copy h1 {
+    width: 100%;
+  }
+
+  .hero-copy > p {
+    width: min(595px, 100%);
+    height: auto;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hero-invoice,
+  .hero-delivery {
+    scale: 0.9;
+  }
+
+  .hero-delivery-email {
+    top: 130px;
+    left: 20px;
+  }
+
+  .hero-invoice-light {
+    top: 340px;
+    right: auto;
+    left: 20px;
+  }
+
+  .hero-invoice-cream {
+    top: 90px;
+    right: 20px;
+    left: auto;
+  }
+
+  .hero-delivery-whatsapp {
+    top: 385px;
+    right: 20px;
+    left: auto;
+  }
+}
+@media (min-width: 1921px) {
+  .hero-section {
+    height: calc(100vh - 100px);
+  }
+
+  .hero-copy {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .hero-delivery-email { top: calc(50% - 240px); }
+  .hero-invoice-light { top: calc(50% - 79px); }
+  .hero-invoice-cream { top: calc(50% - 276px); }
+  .hero-delivery-whatsapp { top: calc(50% + 50px); }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
