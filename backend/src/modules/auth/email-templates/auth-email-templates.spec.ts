@@ -16,15 +16,24 @@ describe('account email templates', () => {
     expect(email.text).toContain('https://invoicestudio.example/verify-email');
   });
 
-  it('renders a plain-text alternative and a short-lived reset link', () => {
+  it('renders the Figma-matched reset email', () => {
     const email = passwordResetEmail(
       'Alex Morgan',
       'https://invoicestudio.example/reset-password?token=abc',
+      'https://invoicestudio.example/figma/reset-password-icon.svg',
     );
 
     expect(email.subject).toContain('Reset');
-    expect(email.html).toContain('expires in 30 minutes');
-    expect(email.html).toContain('only be used once');
+    expect(email.html).toContain('expire in 1 hours');
+    expect(email.html).toContain('Invoice Generator');
+    expect(email.html).toContain('© 2026 Invoice generator. All rights reserved.');
+    expect(email.html).toContain(
+      'https://invoicestudio.example/figma/reset-password-icon.svg',
+    );
+    expect(email.html).toContain('#b69b73');
+    expect(email.html).toContain('width:519px');
+    expect(email.html).toContain('border-radius:24px');
+    expect(email.html).toContain('Hi Alex Morgan,');
     expect(email.text).toContain('https://invoicestudio.example/reset-password');
   });
 });

@@ -18,12 +18,13 @@ export function escapeHtml(value: string): string {
   });
 }
 
-export function emailLayout(content: string): string {
+export function emailLayout(content: string, headHtml = ''): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    ${headHtml}
     <meta name="color-scheme" content="dark">
     <title>InvoiceStudio · THE NEVON</title>
   </head>
