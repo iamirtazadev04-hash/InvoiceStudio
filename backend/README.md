@@ -1,4 +1,4 @@
-# Invoice Studio Backend
+# InvoiceStudio Backend
 
 NestJS REST API using TypeScript, PostgreSQL and Prisma.
 

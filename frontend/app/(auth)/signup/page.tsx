@@ -3,8 +3,8 @@ import AuthShell from "../../../components/auth/AuthShell";
 import SignupForm from "../../../components/auth/SignupForm";
 
 export const metadata: Metadata = {
-  title: "Create an account | Invoice Studio",
-  description: "Create your Invoice Studio account and build polished invoices.",
+  title: "Create an account | InvoiceStudio",
+  description: "Create your InvoiceStudio account and build polished invoices.",
 };
 
 export default function SignupPage() {

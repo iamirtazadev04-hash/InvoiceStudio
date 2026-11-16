@@ -1,0 +1,138 @@
+"use client";
+
+import { useRef, type ReactNode } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import type Lenis from "lenis";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger, useGSAP);
+}
+
+interface LandingMotionProps {
+  children: ReactNode;
+}
+
+export default function LandingMotion({ children }: LandingMotionProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      let isCancelled = false;
+      let lenisInstance: Lenis | null = null;
+      let tickerCallback: ((time: number) => void) | null = null;
+      let handleAnchorClick: ((e: MouseEvent) => void) | null = null;
+      const wrapper = containerRef.current;
+
+      const init = async () => {
+        const isFinePointer = window.matchMedia("(pointer: fine)").matches;
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        if (!isFinePointer || prefersReducedMotion || isCancelled) {
+          return;
+        }
+
+        const { default: Lenis } = await import("lenis");
+        if (isCancelled) return;
+
+        const lenis = new Lenis({
+          lerp: 0.1,
+          wheelMultiplier: 1,
+          smoothWheel: true,
+          syncTouch: false,
+        });
+        lenisInstance = lenis;
+
+        lenis.on("scroll", ScrollTrigger.update);
+
+        tickerCallback = (time: number) => {
+          lenis.raf(time * 1000);
+        };
+        gsap.ticker.add(tickerCallback);
+        gsap.ticker.lagSmoothing(0);
+
+        handleAnchorClick = (e: MouseEvent) => {
+          const target = (e.target as HTMLElement).closest<HTMLAnchorElement>(
+            'a[href^="#"]'
+          );
+          if (!target) return;
+          const href = target.getAttribute("href");
+          if (!href || href === "#") return;
+          const targetEl = document.querySelector<HTMLElement>(href);
+          if (!targetEl) return;
+
+          e.preventDefault();
+          lenis.scrollTo(targetEl, {
+            duration: 1.1,
+            easing: (t: number) => 1 - Math.pow(1 - t, 3), // easeOutCubic
+          });
+          window.history.pushState(null, "", href);
+        };
+
+        wrapper?.addEventListener("click", handleAnchorClick);
+
+        // Safe leaf targets for subtle parallax scrub
+        const targets = [
+          { selector: ".pillars-title", y: -20 },
+          { selector: ".templates-section > h2", y: -20 },
+          { selector: ".delivery-copy h2", y: -20 },
+          { selector: ".faq-heading h2", y: -20 },
+          { selector: ".pillar-shape", y: -14 },
+          { selector: ".faq-glow", y: -22 },
+        ];
+
+        targets.forEach(({ selector, y }) => {
+          const elements = gsap.utils.toArray<HTMLElement>(
+            selector,
+            wrapper || undefined
+          );
+          elements.forEach((el) => {
+            gsap.fromTo(
+              el,
+              { y: 0 },
+              {
+                y,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 0.8,
+                },
+              }
+            );
+          });
+        });
+
+        if (document.fonts?.ready) {
+          document.fonts.ready.then(() => {
+            if (!isCancelled) {
+              ScrollTrigger.refresh();
+            }
+          });
+        }
+      };
+
+      init();
+
+      return () => {
+        isCancelled = true;
+        if (tickerCallback) {
+          gsap.ticker.remove(tickerCallback);
+        }
+        if (lenisInstance) {
+          lenisInstance.destroy();
+        }
+        if (handleAnchorClick && wrapper) {
+          wrapper.removeEventListener("click", handleAnchorClick);
+        }
+      };
+    },
+    { scope: containerRef }
+  );
+
+  return <div ref={containerRef}>{children}</div>;
+}

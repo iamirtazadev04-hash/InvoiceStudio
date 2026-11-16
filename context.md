@@ -1,4 +1,4 @@
-# Invoice Studio — Master Project Context
+# InvoiceStudio — Master Project Context
 
 > **Purpose:** This is the primary project reference for GitHub Copilot and other AI coding agents. Read it before planning or changing the project. It consolidates the product requirements from `Invoice_Studio_Master_Product_Documentation.pdf` (53 pages) and `Invoice_Studio_Developer_Implementation_Guide.pdf` (26 pages), the approved architecture decision, and the verified state of this workspace.
 >
@@ -6,7 +6,7 @@
 
 ## 1. Product summary
 
-**Invoice Studio**, operating under **The Nevon** brand, is a billing and invoice-management product for internal finance teams, invoice creators, and client recipients. The main workflow is to create an accurate branded invoice, preview its printable pages, persist it, and deliver it to a client through email, WhatsApp, or (when a provider is chosen) SMS.
+**InvoiceStudio**, operating under **The Nevon** brand, is a billing and invoice-management product for internal finance teams, invoice creators, and client recipients. The main workflow is to create an accurate branded invoice, preview its printable pages, persist it, and deliver it to a client through email, WhatsApp, or (when a provider is chosen) SMS.
 
 ### Product goals
 

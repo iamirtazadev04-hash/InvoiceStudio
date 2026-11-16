@@ -22,7 +22,7 @@ html {
 }
 
 body {
-  min-width: 320px;
+  min-width: 0;
   margin: 0;
   background: var(--page);
   color: var(--ink);
@@ -54,8 +54,7 @@ button:focus-visible {
 .landing-frame {
   position: relative;
   width: min(100%, 1440px);
-  height: 3585px;
-  min-height: 3585px;
+  min-height: 100vh;
   margin-inline: auto;
   overflow: hidden;
   background: var(--page);
@@ -182,11 +181,13 @@ button:focus-visible {
 }
 
 .hero-section {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 1440px;
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  max-width: 1440px;
   height: 639px;
+  margin-inline: auto;
 }
 
 .hero-grid {
@@ -304,7 +305,7 @@ button:focus-visible {
     0 28px 42px rgba(0, 0, 0, 0.4),
     0 9px 18px rgba(0, 0, 0, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  animation: hero-invoice-float 6.4s ease-in-out infinite;
+  animation: hero-invoice-float 4.4s ease-in-out infinite;
   backface-visibility: hidden;
 }
 
@@ -349,8 +350,8 @@ button:focus-visible {
   }
 
   50% {
-    translate: 0 -7px;
-    rotate: 0.45deg;
+    translate: 0 -12px;
+    rotate: 0deg;
   }
 }
 
@@ -453,7 +454,8 @@ button:focus-visible {
 }
 
 .hero-invoice-cream .hero-invoice-head > span {
-  color: #958878;
+  color: #5b5146;
+  font-size: 12px;
 }
 
 .hero-invoice-head > small {
@@ -490,13 +492,13 @@ button:focus-visible {
 }
 
 .hero-invoice-meta small {
-  color: #958878;
-  font-size: 6px;
+  color: #5b5146;
+  font-size: 12px;
 }
 
 .hero-invoice-meta strong {
   color: #000;
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 600;
 }
 
@@ -549,21 +551,13 @@ button:focus-visible {
   height: 83px;
   flex-direction: column;
   gap: 9px;
-  padding: 12px;
+  padding: 8px;
   border: 1px solid rgba(214, 197, 167, 0.16);
   border-radius: 15px;
   background: rgba(57, 51, 45, 0.78);
   box-shadow: 0 25px 65px rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(20px);
-  animation: hero-float 6.2s ease-in-out infinite;
-}
-
-.hero-delivery-email {
-  animation-delay: -2s;
-}
-
-.hero-delivery-whatsapp {
-  animation-delay: -4s;
+  animation: hero-float 4.2s ease-in-out infinite;
 }
 
 @keyframes hero-float {
@@ -573,19 +567,17 @@ button:focus-visible {
   }
 
   50% {
-    translate: 0 -5px;
+    translate: 0 -10px;
   }
 }
 
 .hero-delivery-email {
   top: 210px;
   left: 153px;
-  width: 140px;
-  height: 75px;
-  padding: 8px;
 }
 
 .hero-delivery-whatsapp {
+  padding-right: 4px;
   top: 500px;
   left: 1084px;
 }
@@ -645,13 +637,14 @@ button:focus-visible {
 }
 
 .stats-section {
-  position: absolute;
-  top: 639px;
-  left: 0;
+  position: relative;
+  top: auto;
+  left: auto;
   display: grid;
-  width: 1440px;
-  height: 96px;
-  grid-template-columns: repeat(3, 413.33px);
+  width: 100%;
+  height: 80px;
+  margin-inline: 0;
+  grid-template-columns: 1.25fr 1fr 1.25fr;
   align-items: center;
   justify-content: center;
   border-top: 1px solid rgba(214, 197, 167, 0.17);
@@ -660,13 +653,12 @@ button:focus-visible {
 
 .stats-item {
   display: flex;
-  height: auto;
+  min-width: 0;
+  height: 34px;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 6px;
+  gap: clamp(4px, 1.25vw, 18px);
   border-right: 1px solid rgba(214, 197, 167, 0.17);
-  text-align: center;
 }
 
 .stats-item:last-child {
@@ -675,25 +667,28 @@ button:focus-visible {
 
 .stats-item strong {
   color: var(--gold);
-  font-size: 42px;
+  flex: 0 0 auto;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -1.5px;
+  letter-spacing: -1px;
   line-height: 1;
 }
 
 .stats-item > span {
   color: var(--muted);
-  font-size: 14px;
-  line-height: 18px;
-  white-space: nowrap;
+  font-size: 9px;
+  line-height: 12px;
+  white-space: pre-line;
 }
 
 .pillars-section {
-  position: absolute;
-  top: 815px;
-  left: 79px;
-  width: 1281px;
-  height: 364px;
+  position: relative;
+  top: auto;
+  left: auto;
+  width: min(1281px, calc(100% - 48px));
+  height: auto;
+  min-height: 364px;
+  margin: 96px auto 0;
 }
 
 .pillars-title {
@@ -734,12 +729,8 @@ button:focus-visible {
 }
 
 .pillar-shape {
+  height: 229.544px;
   top: 6.46px;
-}
-
-.pillar-whatsapp .pillar-shape,
-.pillar-pdf .pillar-shape {
-  top: 6.82px;
 }
 
 .pillar-icon {
@@ -781,21 +772,23 @@ button:focus-visible {
 
 .pillar-copy p {
   margin: 0;
-  color: #78716c;
+  color: #625c56;
   font-size: 16px;
   line-height: 1.4;
 }
 
 .one-invoice-section {
-  position: absolute;
-  top: 1259px;
-  left: 80px;
+  position: relative;
+  top: auto;
+  left: auto;
   display: grid;
-  width: 1280px;
-  height: 433px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  width: min(1281px, calc(100% - 48px));
+  height: auto;
+  min-height: 360px;
+  grid-template-columns: minmax(360px, 1fr) minmax(460px, 1.25fr);
   align-items: center;
-  gap: 64px;
+  gap: 48px;
+  margin: 80px auto 0;
 }
 
 .delivery-copy {
@@ -847,25 +840,21 @@ button:focus-visible {
   text-align: left;
 }
 
-.delivery-option:first-child {
-  height: 59.8px;
-  color: var(--gold);
-}
-
 .delivery-option.is-active {
   color: var(--gold);
 }
 
-.delivery-option > span:last-child {
-  font-family: var(--font-ibm-plex-mono, "IBM Plex Mono"), monospace;
-  font-size: 16px;
+.delivery-option-label {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
 }
 
 .delivery-preview {
   position: relative;
   width: 100%;
   max-width: 542px;
-  height: 416px;
+  height: 360px;
   justify-self: end;
   overflow: hidden;
   border: 1px solid rgba(214, 197, 167, 0.17);
@@ -990,11 +979,14 @@ button:focus-visible {
 }
 
 .templates-section {
-  position: absolute;
-  top: 1771.8px;
-  left: 100px;
-  width: 1239.77px;
-  height: 455px;
+  position: relative;
+  top: auto;
+  left: auto;
+  width: min(1240px, calc(100% - 48px));
+  height: auto;
+  min-height: 455px;
+  margin: 80px auto 0;
+  padding-bottom: 16px;
 }
 
 .templates-section > h2 {
@@ -1015,7 +1007,7 @@ button:focus-visible {
 
 .templates-grid {
   display: grid;
-  height: 349px;
+  height: auto;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
@@ -1335,11 +1327,13 @@ button:focus-visible {
 }
 
 .faq-section {
-  position: absolute;
-  top: 2306.8px;
-  left: 120px;
-  width: 1200px;
-  height: 600px;
+  position: relative;
+  top: auto;
+  left: auto;
+  width: min(1200px, calc(100% - 48px));
+  height: auto;
+  margin: 80px auto 0;
+  padding-bottom: 16px;
 }
 
 .faq-heading {
@@ -1384,14 +1378,13 @@ button:focus-visible {
 
 .faq-card {
   position: relative;
-  min-height: 200px;
   overflow: hidden;
   padding: 24px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.02);
   backdrop-filter: blur(20px);
-  transition: border-color 0.25s ease, background-color 0.25s ease;
+  transition: border-color 0.25s ease, background-color 0.25s ease, height 0.25s ease;
 }
 
 .faq-card:hover {
@@ -1412,11 +1405,11 @@ button:focus-visible {
 .faq-question {
   position: relative;
   z-index: 1;
-  display: flex;
+  display: grid;
   width: 100%;
-  min-height: 47px;
-  align-items: flex-start;
-  justify-content: space-between;
+  min-height: 2.6em;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: start;
   gap: 10px;
   padding: 0;
   border: 0;
@@ -1430,7 +1423,8 @@ button:focus-visible {
 }
 
 .faq-question > span:first-child {
-  max-width: 301px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .faq-toggle {
@@ -1476,14 +1470,16 @@ button:focus-visible {
 }
 
 .cta-section {
-  position: absolute;
-  top: 2987px;
-  left: 122px;
+  position: relative;
+  top: auto;
+  left: auto;
   display: flex;
-  width: 1189px;
-  height: 172px;
+  width: min(1189px, calc(100% - 48px));
+  height: auto;
+  min-height: 172px;
   align-items: center;
   justify-content: space-between;
+  margin: 80px auto 0;
 }
 
 .cta-copy {
@@ -1513,24 +1509,95 @@ button:focus-visible {
 }
 
 .cta-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: 52px;
   padding: 0 24px;
   font-size: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(23, 22, 21, 0.12);
   transition:
     background-color 180ms ease,
-    transform 180ms ease;
+    transform 180ms ease,
+    box-shadow 320ms ease;
+}
+
+.cta-button > * {
+  position: relative;
+  z-index: 2;
+}
+
+.cta-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0.12) 42%,
+    rgba(255, 255, 255, 0) 62%
+  );
+  backdrop-filter: blur(10px) saturate(150%);
+  opacity: 0.6;
+  transition:
+    opacity 320ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-button::after {
+  content: "";
+  position: absolute;
+  top: -60%;
+  left: -70%;
+  z-index: 1;
+  width: 45%;
+  height: 220%;
+  border-radius: 50%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: rotate(18deg) translateX(0);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cta-button:hover {
+  box-shadow:
+    0 18px 40px -12px rgba(214, 197, 167, 0.45),
+    0 0 0 1px rgba(214, 197, 167, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.cta-button:hover::before {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.cta-button:hover::after {
+  transform: rotate(18deg) translateX(420%);
 }
 
 .landing-footer {
-  position: absolute;
-  top: 3239px;
-  left: 120px;
+  position: relative;
+  top: auto;
+  left: auto;
   display: grid;
-  width: 1200px;
-  height: 346px;
+  width: min(1200px, calc(100% - 48px));
+  height: auto;
+  min-height: 346px;
   grid-template-columns: minmax(0, 374px) minmax(0, 1fr);
   gap: 48px;
+  align-items: start;
+  margin: 80px auto 0;
   padding-top: 50px;
+  padding-bottom: 48px;
 }
 
 .footer-divider {
@@ -1538,6 +1605,9 @@ button:focus-visible {
   top: 0;
   left: 0;
   display: block;
+  width: 100%;
+  height: 1px;
+  background: rgba(214, 197, 167, 0.25);
 }
 
 .footer-brand {
@@ -1551,7 +1621,7 @@ button:focus-visible {
   color: var(--white);
   font-family: var(--display);
   font-size: 34px;
-  line-height: 51px;
+  line-height: 1.2;
 }
 
 .footer-description {
@@ -1591,6 +1661,7 @@ button:focus-visible {
 .footer-newsletter input {
   min-width: 0;
   width: 100%;
+  height: 40px;
   padding: 0;
   border: 0;
   outline: 0;
@@ -1647,7 +1718,7 @@ button:focus-visible {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   color: #fff8f2;
   font-size: 18px;
   line-height: normal;
@@ -1664,7 +1735,7 @@ button:focus-visible {
 .footer-link-group ul {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   color: rgba(255, 255, 255, 0.6);
@@ -1680,29 +1751,71 @@ button:focus-visible {
   color: var(--gold);
 }
 
+.template-card-link {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
 .footer-social-group {
-  width: auto;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .footer-social-links {
   display: flex;
-  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
   flex-wrap: wrap;
   gap: 12px;
 }
 
-.footer-social-links > img,
-.footer-twitter-mask,
-.footer-twitter-mask img {
+.footer-social-link {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.footer-social-link:hover {
+  color: var(--gold);
+  transform: translateY(-2px);
+}
+
+.footer-social-link:focus-visible {
+  color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.footer-social-icon {
   display: block;
   width: 24px;
   height: 24px;
+  background: currentColor;
+  mask: var(--social-icon) center / 24px 24px no-repeat;
 }
 
-.footer-twitter-mask {
-  overflow: hidden;
-  mask: url("/figma/footer-twitter-mask.svg") center / 24px 24px no-repeat;
+.footer-social-link.is-x {
+  --social-icon: url("/figma/footer-twitter.svg");
+}
+
+.footer-social-link.is-facebook {
+  --social-icon: url("/figma/footer-facebook.svg");
+}
+
+.footer-social-link.is-instagram {
+  --social-icon: url("/figma/footer-instagram.svg");
+}
+
+.footer-social-link.is-linkedin {
+  --social-icon: url("/figma/footer-linkedin.svg");
 }
 
 @media (max-width: 1439px) and (min-width: 761px) {
@@ -1736,9 +1849,7 @@ button:focus-visible {
   .footer-social-links {
     gap: 16px;
   }
-}
 
-@media (max-width: 1439px) and (min-width: 761px) {
   .landing-frame {
     overflow: hidden;
   }
@@ -1777,7 +1888,22 @@ button:focus-visible {
 
   .stats-section {
     width: 100%;
-    grid-template-columns: repeat(3, 1fr);
+    margin-inline: 0;
+  }
+
+  .stats-item:first-child > strong,
+  .stats-item:first-child > span {
+    transform: translateX(clamp(-32px, -2.56vw, -18px));
+  }
+
+  .stats-item:nth-child(2) > strong,
+  .stats-item:nth-child(2) > span {
+    transform: translateX(clamp(0px, 0.48vw, 6px));
+  }
+
+  .stats-item:last-child > strong,
+  .stats-item:last-child > span {
+    transform: translateX(clamp(-18px, -1.44vw, -10px));
   }
 
   .pillars-section,
@@ -1790,7 +1916,7 @@ button:focus-visible {
   }
 }
 
-@media (max-width: 1439px) and (min-width: 761px) {
+@media (max-width: 1440px) and (min-width: 761px) {
   .landing-frame {
     height: auto;
     min-height: 0;
@@ -1829,7 +1955,7 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
-    height: 780px;
+    height: 672px;
     margin-top: 14px;
   }
 
@@ -1848,7 +1974,7 @@ button:focus-visible {
 
   .hero-copy h1 {
     width: 100%;
-    font-size: clamp(38px, 5vw, 56px);
+    font-size: 38px;
     line-height: 1.1;
   }
 
@@ -1863,39 +1989,40 @@ button:focus-visible {
     scale: 0.74;
   }
 
+  /* Aligned with hero buttons for 761px–1024px:
+     Left cards align with start of "Create..." button.
+     Right cards align with end of "View Templates" button (middle to end). */
   .hero-delivery-email {
-    top: 465px;
-    left: calc(50% - 260px);
+    top: 380px;
+    left: calc(50% - 245px);
+    right: auto;
     scale: 0.82;
     transform-origin: top left;
   }
 
   .hero-invoice-light {
-    top: 535px;
-    left: calc(50% - 260px);
+    top: 478px;
+    left: calc(50% - 245px);
+    right: auto;
     transform-origin: top left;
   }
 
   .hero-delivery-whatsapp {
-    top: 465px;
-    right: calc(50% - 260px);
+    top: 380px;
     left: auto;
+    right: calc(50% - 245px);
     scale: 0.82;
     transform-origin: top right;
   }
 
   .hero-invoice-cream {
-    top: 535px;
-    right: calc(50% - 260px);
+    top: 478px;
     left: auto;
+    right: calc(50% - 245px);
     transform-origin: top right;
   }
 
   @media (min-width: 1025px) {
-    .hero-section {
-      height: 590px;
-    }
-
     .hero-copy {
       top: 100px;
       width: min(650px, 74%);
@@ -1925,19 +2052,13 @@ button:focus-visible {
   }
 
   .stats-section {
-    height: 96px;
+    left: auto;
+    width: 100%;
+    height: 80px;
   }
 
   .stats-item {
-    gap: 6px;
-  }
-
-  .stats-item strong {
-    font-size: 34px;
-  }
-
-  .stats-item > span {
-    font-size: 12px;
+    gap: clamp(10px, 1.6vw, 20px);
   }
 
   .pillars-section {
@@ -1959,9 +2080,9 @@ button:focus-visible {
   }
 
   .one-invoice-section {
-    width: min(900px, calc(100% - 48px));
+    width: min(1281px, calc(100% - 48px));
     height: auto;
-    grid-template-columns: minmax(300px, 0.85fr) minmax(380px, 1.15fr);
+    grid-template-columns: minmax(320px, 1fr) minmax(400px, 1.25fr);
     gap: 32px;
     margin: 88px auto 0;
   }
@@ -2072,7 +2193,6 @@ button:focus-visible {
 
   .faq-card {
     height: auto;
-    min-height: 200px;
   }
 
   .faq-question {
@@ -2134,7 +2254,7 @@ button:focus-visible {
     width: 100%;
     height: auto;
     min-height: 100vh;
-    padding-bottom: 64px;
+    padding-bottom: 0;
     overflow: hidden;
   }
 
@@ -2250,7 +2370,7 @@ button:focus-visible {
 
   .hero-section {
     width: 100%;
-    height: 800px;
+    height: 100vh;
     margin-top: 8px;
   }
 
@@ -2284,7 +2404,7 @@ button:focus-visible {
   .hero-buttons {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
+    gap: 16px;
   }
 
   .hero-primary {
@@ -2338,25 +2458,23 @@ button:focus-visible {
 
   .stats-section {
     width: 100%;
-    height: 92px;
-    grid-template-columns: repeat(3, 1fr);
+    height: 80px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline: 0;
   }
 
   .stats-item {
-    height: 46px;
-    flex-direction: column;
-    gap: 4px;
-    border-right: 1px solid rgba(214, 197, 167, 0.17);
-    text-align: center;
+    height: 34px;
+    gap: 3px;
   }
 
   .stats-item strong {
-    font-size: clamp(22px, 6vw, 28px);
+    font-size: clamp(16px, 5vw, 22px);
   }
 
   .stats-item > span {
-    font-size: 10px;
-    line-height: 13px;
+    font-size: clamp(8px, 2.4vw, 10px);
+    line-height: 12px;
   }
 
   .pillars-section {
@@ -2439,14 +2557,10 @@ button:focus-visible {
     font-size: 15px;
   }
 
-  .delivery-option:first-child {
-    height: 52px;
-  }
-
   .delivery-preview {
     width: 100%;
     height: auto;
-    aspect-ratio: 542 / 416;
+    aspect-ratio: 542 / 360;
   }
 
   .preview-toolbar {
@@ -2461,7 +2575,7 @@ button:focus-visible {
     top: 25%;
     left: 9.4%;
     width: 81.2%;
-    height: 57.5%;
+    height: 67.5%;
     padding: 0 5%;
   }
 
@@ -2602,12 +2716,12 @@ button:focus-visible {
   }
 
   .faq-question {
-    min-height: 38px;
+    min-height: 2.6em;
     font-size: 16px;
   }
 
   .faq-question > span:first-child {
-    max-width: calc(100% - 48px);
+    max-width: 100%;
   }
 
   .faq-toggle {
@@ -2675,7 +2789,8 @@ button:focus-visible {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     margin: 68px auto 0;
-    padding-top: 36px;
+    padding-top: 48px;
+    padding-bottom: 48px;
   }
 
   .footer-brand {
@@ -2689,12 +2804,12 @@ button:focus-visible {
 
   .footer-logo {
     font-size: 29px;
-    line-height: 1.5;
+    line-height: 1.2;
   }
 
   .footer-description {
     width: 100%;
-    margin-top: 14px;
+    margin-top: 8px;
     font-size: 14px;
     line-height: 1.45;
   }
@@ -2714,18 +2829,26 @@ button:focus-visible {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 16px;
-    margin-top: 36px;
+    margin-top: 48px;
+  }
+
+  .footer-link-group:first-child {
+    grid-row: span 2;
   }
 
   .footer-link-group {
     width: auto;
-    gap: 16px;
+    gap: 10px;
     font-size: 15px;
+  }
+
+  .footer-social-group {
+    margin-top: 28px;
   }
 
   .footer-social-links {
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 16px;
   }
 }
 
@@ -2750,6 +2873,771 @@ button:focus-visible {
   }
 }
 
+/* ================================================================
+   CONSOLIDATED RESPONSIVE ARCHITECTURE LAYER (PHASE 1)
+   Preserving all baseline declarations, cascade precedence, and boundaries.
+   ================================================================ */
+
+/* ------------------------------------------------------------------
+   TIER 2A: Large Desktop / Compact Laptop (1201px – 1440px)
+   ------------------------------------------------------------------ */
+@media (min-width: 1201px) and (max-width: 1440px) {
+  .hero-section {
+    height: clamp(560px, calc(100vh - 350px), 600px);
+  }
+
+  .hero-invoice,
+  .hero-delivery {
+    scale: 0.9;
+  }
+
+  .pillars-section {
+    width: min(1281px, calc(100% - 96px));
+    height: auto;
+  }
+
+  .pillars-list {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    gap: clamp(24px, 2vw, 32px);
+    margin-top: 48px;
+  }
+
+  .one-invoice-section {
+    width: min(1281px, calc(100% - 96px));
+    grid-template-columns: minmax(340px, 1fr) minmax(440px, 1.25fr);
+    gap: 36px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 2B: Standard Laptop (1025px – 1200px)
+   ------------------------------------------------------------------ */
+@media (min-width: 1025px) and (max-width: 1200px) {
+  .hero-section {
+    height: 560px;
+  }
+
+  .hero-copy {
+    top: 86px;
+    width: min(540px, 70%);
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(36px, 4.5vw, 50px);
+    line-height: 1.1;
+  }
+
+  .hero-copy > p {
+    font-size: 14px;
+  }
+
+  .one-invoice-section {
+    width: min(980px, calc(100% - 48px));
+    grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.25fr);
+    gap: 28px;
+  }
+
+  .templates-section {
+    width: min(900px, calc(100% - 48px));
+  }
+
+  .faq-section {
+    width: min(900px, calc(100% - 48px));
+  }
+
+  .cta-section {
+    width: min(820px, calc(100% - 48px));
+  }
+
+  .landing-footer {
+    width: min(820px, calc(100% - 48px));
+  }
+
+  .pillars-section {
+    width: min(980px, calc(100% - 48px));
+    height: auto;
+  }
+
+  .pillars-list {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    gap: 18px;
+    margin-top: 40px;
+  }
+
+  .pillar-card {
+    width: 300px;
+    height: 230px;
+    max-width: 300px;
+  }
+
+  .pillar-shape {
+    width: 300px;
+    height: 200px;
+  }
+
+  .pillar-icon {
+    left: 28px;
+  }
+
+  .pillar-number {
+    right: 32px;
+  }
+
+  .pillar-copy {
+    left: 24px;
+    width: calc(100% - 48px);
+  }
+
+  .pillar-copy h3 {
+    font-size: 20px;
+  }
+
+  .pillar-copy p {
+    font-size: 14px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 3: Tablet (761px – 1024px)
+   ------------------------------------------------------------------ */
+@media (max-width: 1024px) and (min-width: 761px) {
+  .landing-header {
+    width: calc(100% - 48px);
+  }
+
+  .templates-section {
+    width: min(700px, calc(100% - 48px));
+    height: auto;
+  }
+
+  .templates-grid {
+    height: auto;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .faq-section {
+    width: min(820px, calc(100% - 48px));
+    height: auto;
+  }
+
+  .faq-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    gap: 16px;
+  }
+
+  .faq-card {
+    height: auto;
+  }
+
+  .one-invoice-section {
+    width: calc(100% - 48px);
+    grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.15fr);
+    gap: 28px;
+  }
+
+  .pillars-section,
+  .one-invoice-section,
+  .templates-section,
+  .faq-section,
+  .cta-section {
+    margin-top: clamp(48px, 7vw, 88px);
+  }
+
+  .pillars-section {
+    width: calc(100% - 48px);
+    height: auto;
+    overflow: visible;
+  }
+
+  .pillars-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    justify-content: center;
+    margin-top: 40px;
+    padding: 0;
+  }
+
+  .pillar-card {
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+    height: 220px;
+  }
+
+  .pillar-shape {
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    top: 0;
+  }
+
+  .pillar-icon {
+    left: 18px;
+    top: 14px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .pillar-number {
+    right: 18px;
+    top: 18px;
+  }
+
+  .pillar-copy {
+    left: 16px;
+    top: 80px;
+    width: calc(100% - 32px);
+  }
+
+  .pillar-copy h3 {
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+
+  .pillar-copy p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+
+/* ------------------------------------------------------------------
+   COMPONENT QUERY: Scoped Navigation Dropdown (761px – 960px)
+   ------------------------------------------------------------------ */
+@media (max-width: 960px) and (min-width: 761px) {
+  .landing-nav {
+    position: relative;
+    grid-template-columns: 1fr auto;
+    border-radius: 999px;
+  }
+
+  .nav-toggle {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 1px solid rgba(214, 197, 167, 0.23);
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .nav-toggle span {
+    width: 15px;
+    height: 1px;
+    background: var(--ink);
+  }
+
+  .nav-links {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: 0;
+    display: none;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    padding: 12px 18px;
+    border: 1px solid rgba(214, 197, 167, 0.16);
+    border-radius: 9px;
+    background: #2b2926;
+    font-size: 14px;
+  }
+
+  .nav-links.is-open {
+    display: flex;
+  }
+
+  .nav-links > a {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(214, 197, 167, 0.12);
+  }
+
+  .nav-mobile-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .nav-links .nav-mobile-actions a {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid rgba(214, 197, 167, 0.2);
+    border-radius: 7px;
+  }
+
+  .nav-links .nav-mobile-actions .nav-mobile-cta {
+    justify-content: center;
+    border-color: var(--gold);
+    background: var(--gold);
+    color: var(--page);
+    font-weight: 700;
+  }
+
+  .nav-actions {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 4 & 5 SHARED MOBILE: (≤ 760px)
+   ------------------------------------------------------------------ */
+@media (max-width: 760px) {
+  .landing-nav {
+    border-radius: 999px;
+  }
+
+  .nav-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pillars-list {
+    gap: 20px;
+    margin-top: 32px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 4: Large Mobile / Phablet (481px – 760px)
+   ------------------------------------------------------------------ */
+@media (max-width: 760px) and (min-width: 481px) {
+  .hero-section {
+    height: 760px;
+  }
+
+  .hero-copy {
+    width: calc(100% - 48px);
+  }
+
+  .hero-delivery-email {
+    top: 410px;
+  }
+
+  .hero-invoice-light,
+  .hero-invoice-cream {
+    top: 485px;
+  }
+
+  .stats-section {
+    height: auto;
+    min-height: 80px;
+    padding-block: 14px;
+  }
+
+  .stats-item {
+    height: auto;
+    min-height: 50px;
+  }
+
+  .pillars-section {
+    width: min(460px, calc(100% - 32px));
+  }
+
+  .pillar-card {
+    width: 344px;
+    max-width: 100%;
+  }
+
+  .one-invoice-section {
+    width: min(480px, calc(100% - 32px));
+  }
+
+  .templates-section {
+    width: min(480px, calc(100% - 32px));
+  }
+
+  .templates-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .faq-section {
+    width: min(480px, calc(100% - 32px));
+  }
+
+  .cta-section {
+    width: min(480px, calc(100% - 32px));
+  }
+
+  .landing-footer {
+    width: min(480px, calc(100% - 32px));
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 5: Small Mobile (≤ 480px)
+   ------------------------------------------------------------------ */
+@media (max-width: 480px) {
+  .hero-section {
+    height: auto;
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 32px;
+    padding-bottom: 0;
+  }
+
+  .hero-copy {
+    order: 1;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: calc(100% - 36px);
+    gap: 12px;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(26px, 8.5vw, 38px);
+    line-height: 1.12;
+  }
+
+  .hero-copy > p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .hero-buttons {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .hero-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hero-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .hero-parallax-layer {
+    order: 2;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: 250px;
+    margin-top: 40px;
+  }
+
+  .hero-delivery-email {
+    top: 0;
+    left: calc(50% - 74px);
+    right: auto;
+    scale: 0.76;
+    transform-origin: top center;
+    z-index: 3;
+  }
+
+  .hero-invoice-light {
+    top: 75px;
+    left: 12px;
+    right: auto;
+    scale: 0.70;
+    transform-origin: top left;
+    z-index: 2;
+  }
+
+  .hero-invoice-cream {
+    top: 75px;
+    right: 12px;
+    left: auto;
+    scale: 0.70;
+    transform-origin: top right;
+    z-index: 1;
+  }
+
+  .stats-section {
+    height: auto;
+    min-height: 76px;
+    padding-block: 12px;
+  }
+
+  .stats-item {
+    height: auto;
+    min-height: 44px;
+    gap: 3px;
+  }
+
+  .stats-item > span {
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  .one-invoice-section,
+  .faq-section,
+  .cta-section {
+    width: calc(100% - 32px);
+  }
+
+  .templates-section {
+    width: calc(100% - 32px);
+  }
+
+  .templates-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-footer {
+    width: 100%;
+    padding-left: 48px;
+    padding-right: 48px;
+    box-sizing: border-box;
+    padding-top: 24px;
+    padding-bottom: 32px;
+  }
+
+  .footer-brand {
+    width: 100%;
+  }
+
+  .footer-newsletter {
+    width: 100%;
+  }
+
+  .footer-links {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    row-gap: 20px;
+    column-gap: 20px;
+    margin-top: 24px;
+  }
+
+  .footer-link-group:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .footer-link-group:first-child h2 {
+    margin: 0 0 10px 0;
+  }
+
+  .footer-link-group:first-child ul {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .footer-link-group:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .footer-social-group {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  .footer-social-links {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  .delivery-copy h2 {
+    font-size: clamp(32px, 9vw, 42px);
+  }
+
+  .delivery-option {
+    height: 44px;
+    font-size: 14px;
+  }
+
+  .faq-heading h2 {
+    font-size: clamp(28px, 8vw, 38px);
+  }
+
+  .faq-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .cta-copy h2 {
+    font-size: clamp(28px, 9vw, 38px);
+  }
+
+  .pillars-section,
+  .one-invoice-section,
+  .templates-section,
+  .faq-section,
+  .cta-section {
+    margin-top: 36px;
+  }
+
+  .landing-footer {
+    margin-top: 24px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   TIER 5 SUB-TIER: Ultra-Small Mobile (≤ 360px)
+   ------------------------------------------------------------------ */
+@media (max-width: 360px) {
+  .hero-copy h1 {
+    font-size: 26px;
+  }
+
+  .stats-item strong {
+    font-size: 18px;
+  }
+
+  .stats-item > span {
+    font-size: 8px;
+  }
+
+  .hero-primary,
+  .hero-secondary {
+    font-size: 12px;
+  }
+
+  .nav-logo {
+    font-size: 18px;
+  }
+
+  .pillar-card {
+    width: 300px;
+    max-width: 100%;
+  }
+
+  .pillar-shape {
+    transform: scaleX(0.78);
+    transform-origin: top left;
+  }
+
+  .pillar-copy,
+  .pillar-whatsapp .pillar-copy,
+  .pillar-pdf .pillar-copy {
+    width: calc(100% - 60px);
+  }
+
+  .faq-card {
+    padding: 14px;
+  }
+
+  .cta-button {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 768px) and (min-width: 360px) {
+  .footer-newsletter {
+    margin-top: 32px;
+  }
+
+  .footer-links {
+    margin-top: 32px;
+  }
+}
+@media (min-width: 1201px) and (max-width: 1440px) {
+  .hero-section {
+    height: clamp(560px, calc(100vh - 350px), 600px);
+  }
+
+  .hero-grid {
+    top: 105px;
+    width: 100%;
+    height: auto;
+  }
+
+  .hero-copy {
+    top: 100px;
+    left: 50%;
+    width: min(650px, 74%);
+    transform: translateX(-50%);
+  }
+
+  .hero-copy h1 {
+    width: 100%;
+  }
+
+  .hero-copy > p {
+    width: min(595px, 100%);
+    height: auto;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hero-invoice,
+  .hero-delivery {
+    scale: 0.9;
+  }
+
+  .hero-delivery-email {
+    top: 130px;
+    left: 20px;
+  }
+
+  .hero-invoice-light {
+    top: 340px;
+    right: auto;
+    left: 20px;
+  }
+
+  .hero-invoice-cream {
+    top: 90px;
+    right: 20px;
+    left: auto;
+  }
+
+  .hero-delivery-whatsapp {
+    top: 385px;
+    right: 20px;
+    left: auto;
+  }
+}
+@media (min-width: 1536px) {
+  .hero-section {
+    height: calc(100vh - 100px);
+  }
+
+  .hero-copy {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .hero-delivery-email { top: max(112px, calc(50% - 240px)); }
+  .hero-invoice-light { top: calc(50% - 79px); }
+  .hero-invoice-cream { top: max(112px, calc(50% - 276px)); }
+  .hero-delivery-whatsapp { top: calc(50% + 50px); }
+}
+@media (width: 1536px) and (min-height: 700px) and (max-height: 899px) {
+  .hero-copy { top: calc(50% + 50vh - 290.5px); }
+  .hero-parallax-layer { top: calc(50vh - 290.5px); bottom: calc(290.5px - 50vh); }
+  .hero-delivery-email { top: calc(50% - 184.5px); }
+  .hero-invoice-light { top: calc(50% - 64.5px); }
+  .hero-invoice-cream { top: calc(50% - 184.5px); }
+  .hero-delivery-whatsapp { top: calc(50% + 61.5px); }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2817,3 +3705,28 @@ button:focus-visible {
     transform: none;
   }
 }
+
+/* Lenis smooth scroll adapter */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}
+
+
+

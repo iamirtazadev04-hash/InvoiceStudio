@@ -113,7 +113,7 @@ export default function CorePillars() {
               className="pillar-shape"
               src={`/figma/${pillar.background}`}
               width="344"
-              height={pillar.className === "pillar-setup" ? "229.544" : "229.184"}
+              height="229.544"
               alt=""
             />
             <PillarIcon type={pillar.icon} />

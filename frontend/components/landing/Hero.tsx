@@ -18,18 +18,22 @@ function InvoiceCard({
   variant,
   date,
   amount,
+  taxAmount,
   delay,
   reduceMotion,
   billedTo = "Acme Corp.",
 }: {
   variant: "light" | "cream";
   date: string;
-  amount: string;
+  amount: number;
+  taxAmount: number;
   delay: number;
   reduceMotion: boolean;
   billedTo?: string;
 }) {
   const { rotateX, rotateY, onPointerMove, onPointerLeave } = usePointerTilt(3);
+  const total = amount + taxAmount;
+  const formatAmount = (value: number) => value.toLocaleString("en-US");
 
   return (
     <motion.div
@@ -42,14 +46,13 @@ function InvoiceCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="hero-invoice-head">
-        <strong>INVOICE STUDIO</strong>
+        <strong>InvoiceStudio</strong>
         {variant === "cream" && <span>#INV-0082</span>}
         <small>THE NEVON</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
-      <div className="hero-invoice-meta">
+      <div className="hero-invoice-meta" suppressHydrationWarning>
         <span>
-          <small>BILLED TO</small>
           <strong suppressHydrationWarning>{billedTo}</strong>
         </span>
         <span>
@@ -63,15 +66,15 @@ function InvoiceCard({
       </div>
       <div className="hero-invoice-line">
         <span>{variant === "cream" ? "UI Redesign" : "Product"}</span>
-        <strong>{amount}</strong>
+        <strong>{formatAmount(amount)}</strong>
       </div>
       <div className="hero-invoice-line">
-        <span>Tax</span>
-        <span>Calculated</span>
+        <span>Tax (10%)</span>
+        <strong>{formatAmount(taxAmount)}</strong>
       </div>
       <div className="hero-invoice-total">
         <span>Total Due</span>
-        <strong>{amount}</strong>
+        <strong>{formatAmount(total)}</strong>
       </div>
     </motion.div>
   );
@@ -91,7 +94,7 @@ function DeliveryCard({
   return (
     <motion.div
       className={`hero-delivery hero-delivery-${type}`}
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+      initial={reduceMotion ? false : { opacity: 1, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
     >
@@ -164,14 +167,16 @@ export default function Hero() {
         <InvoiceCard
           variant="cream"
           date="02 Nov 2026"
-          amount="3,500"
+          amount={3500}
+          taxAmount={350}
           delay={0.4}
           reduceMotion={reduceMotion}
         />
         <InvoiceCard
           variant="light"
           date="09 Nov 2026"
-          amount="2,300"
+          amount={2300}
+          taxAmount={230}
           delay={0.32}
           reduceMotion={reduceMotion}
         />

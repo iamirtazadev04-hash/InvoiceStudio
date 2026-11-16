@@ -28,7 +28,7 @@ const GENERIC_FAMILIES = new Set([
   "fangsong",
 ]);
 
-const FONT_LOAD_TEXT = "Invoice Studio 0123456789";
+const FONT_LOAD_TEXT = "InvoiceStudio 0123456789";
 
 export function fontFamilyNamesFromStack(stack: string): string[] {
   return stack

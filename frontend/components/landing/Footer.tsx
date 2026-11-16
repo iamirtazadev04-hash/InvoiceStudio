@@ -10,7 +10,7 @@ export default function Footer() {
       />
       <div className="footer-brand">
         <a className="footer-logo" href="#top">
-          Invoice Studio
+          InvoiceStudio
         </a>
         <p className="footer-description">
           Simple invoicing. Smarter sending.
@@ -19,9 +19,6 @@ export default function Footer() {
           your clients are.
         </p>
         <div className="footer-newsletter" role="group" aria-label="Email signup">
-          <label className="footer-newsletter-label" htmlFor="footer-email">
-            Get product updates
-          </label>
           <img
             className="footer-email-icon"
             src="/figma/footer-email.svg"
@@ -62,12 +59,42 @@ export default function Footer() {
         <div className="footer-link-group footer-social-group">
           <h2>SOCIAL</h2>
           <div className="footer-social-links" aria-label="Social media">
-            <span className="footer-twitter-mask" role="img" aria-label="X">
-              <img src="/figma/footer-twitter.svg" width="24" height="24" alt="" />
-            </span>
-            <img src="/figma/footer-facebook.svg" width="24" height="24" alt="Facebook" />
-            <img src="/figma/footer-instagram.svg" width="24" height="24" alt="Instagram" />
-            <img src="/figma/footer-linkedin.svg" width="24" height="24" alt="LinkedIn" />
+            <a
+              className="footer-social-link is-x"
+              href="https://x.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X (Twitter)"
+            >
+              <span className="footer-social-icon" aria-hidden="true" />
+            </a>
+            <a
+              className="footer-social-link is-facebook"
+              href="https://facebook.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+            >
+              <span className="footer-social-icon" aria-hidden="true" />
+            </a>
+            <a
+              className="footer-social-link is-instagram"
+              href="https://instagram.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+            >
+              <span className="footer-social-icon" aria-hidden="true" />
+            </a>
+            <a
+              className="footer-social-link is-linkedin"
+              href="https://linkedin.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn"
+            >
+              <span className="footer-social-icon" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </nav>

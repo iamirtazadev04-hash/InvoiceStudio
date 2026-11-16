@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import Link from "next/link";
 import {
   revealItemVariants,
   staggerVariants,
@@ -9,9 +10,24 @@ import { usePointerTilt } from "../../animations/hooks/usePointerTilt";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
 const templates = [
-  { name: "The Nevon Executive", status: "TEMPLATE", style: "executive" },
-  { name: "Modern Minimal", status: "TEMPLATE", style: "modern" },
-  { name: "Classic Corporate", status: "TEMPLATE", style: "corporate" },
+  {
+    name: "The Nevon Executive",
+    status: "TEMPLATE",
+    style: "executive",
+    templateId: "executive",
+  },
+  {
+    name: "Modern Minimal",
+    status: "TEMPLATE",
+    style: "modern",
+    templateId: "minimal",
+  },
+  {
+    name: "Classic Corporate",
+    status: "TEMPLATE",
+    style: "corporate",
+    templateId: "classic",
+  },
 ];
 
 function ExecutiveTemplate() {
@@ -138,26 +154,32 @@ function TemplateCard({
   const { rotateX, rotateY, onPointerMove, onPointerLeave } = usePointerTilt(5);
 
   return (
-    <motion.article
-      className={`template-card template-card-${template.style}`}
-      variants={revealItemVariants}
-      whileHover={reduceMotion ? undefined : { y: -5, zIndex: 1 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
-      style={{
-        rotateX,
-        rotateY,
-        transformPerspective: 900,
-      }}
-      onPointerMove={onPointerMove}
-      onPointerLeave={onPointerLeave}
+    <Link
+      className="template-card-link"
+      href={`/create?template=${template.templateId}`}
+      aria-label={`Use ${template.name} invoice template`}
     >
-      <Preview />
-      <div className="template-caption">
-        <strong>{template.name}</strong>
-        <span>{template.status}</span>
-      </div>
-    </motion.article>
+      <motion.article
+        className={`template-card template-card-${template.style}`}
+        variants={revealItemVariants}
+        whileHover={reduceMotion ? undefined : { y: -5, zIndex: 1 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        style={{
+          rotateX,
+          rotateY,
+          transformPerspective: 900,
+        }}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+      >
+        <Preview />
+        <div className="template-caption">
+          <strong>{template.name}</strong>
+          <span>{template.status}</span>
+        </div>
+      </motion.article>
+    </Link>
   );
 }
 

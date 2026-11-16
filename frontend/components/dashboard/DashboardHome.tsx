@@ -380,7 +380,7 @@ export default function DashboardHome() {
         className={`dash-sidebar${mobileNavigationOpen ? " is-open" : ""}`}
         aria-label="Workspace navigation"
       >
-        <Link className="dash-brand" href="/" aria-label="Invoice Studio home">
+        <Link className="dash-brand" href="/" aria-label="InvoiceStudio home">
           Logo
         </Link>
 

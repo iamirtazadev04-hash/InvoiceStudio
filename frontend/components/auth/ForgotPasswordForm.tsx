@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
 
@@ -9,6 +9,17 @@ export default function ForgotPasswordForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [resendSeconds, setResendSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!sent || resendSeconds === 0) return;
+
+    const timer = window.setTimeout(() => {
+      setResendSeconds((seconds) => seconds - 1);
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [sent, resendSeconds]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -17,6 +28,7 @@ export default function ForgotPasswordForm() {
     try {
       await postAuthAction("forgot-password", { email: email.trim() });
       setSent(true);
+      setResendSeconds(30);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -28,18 +40,67 @@ export default function ForgotPasswordForm() {
     }
   }
 
+  async function handleResend() {
+    setError("");
+    setSubmitting(true);
+    try {
+      await postAuthAction("forgot-password", { email: email.trim() });
+      setResendSeconds(30);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "We could not resend the link. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (sent) {
     return (
-      <div className="auth-success-panel" role="status">
+      <div
+        className="auth-success-panel auth-success-panel--forgot"
+        aria-labelledby="forgot-success-title"
+      >
         <span className="auth-success-icon" aria-hidden="true">
           ✓
         </span>
-        <h2>Check your inbox</h2>
+        <h2 id="forgot-success-title" role="status">
+          Check your inbox
+        </h2>
         <p>
           If an account exists for <strong>{email}</strong>, we’ve sent a secure
           password reset link.
         </p>
-        <Link className="auth-submit" href="/login">
+        {error && (
+          <p className="auth-form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          className="auth-success-action auth-success-action--primary"
+          type="button"
+          onClick={handleResend}
+          disabled={resendSeconds > 0 || submitting}
+        >
+          {submitting
+            ? "Sending…"
+            : resendSeconds > 0
+              ? `Resend reset link (${resendSeconds}s)`
+              : "Resend reset link"}
+        </button>
+        <button
+          className="auth-success-action auth-success-action--secondary"
+          type="button"
+          onClick={() => {
+            setSent(false);
+            setError("");
+          }}
+        >
+          Use a different email
+        </button>
+        <Link className="auth-success-login" href="/login">
           Back to log in
         </Link>
       </div>

@@ -358,7 +358,7 @@ export default function CreateInvoiceDashboard() {
       <aside className={styles.sidebar}>
         <div className={styles.sidebarMain}>
           {/* Logo */}
-          <Link href="/" className={styles.brandLogo} aria-label="Invoice Studio Home">
+          <Link href="/" className={styles.brandLogo} aria-label="InvoiceStudio Home">
             Logo
           </Link>
 
