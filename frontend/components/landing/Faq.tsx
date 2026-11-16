@@ -11,9 +11,9 @@ import { useReducedMotionPreference } from "../../animations/hooks/useReducedMot
 
 const questions = [
   {
-    question: "Is Invoice Studio really free?",
+    question: "Is InvoiceStudio really free?",
     answer:
-      "Yes. Invoice Studio is built as a 100% free invoice engine. Create, customize, and send professional invoices without a subscription.",
+      "Yes. InvoiceStudio is built as a 100% free invoice engine. Create, customize, and send professional invoices without a subscription.",
   },
   {
     question: "Can I customize my invoice currency and tax rates?",
@@ -23,7 +23,7 @@ const questions = [
   {
     question: "How does WhatsApp forwarding work?",
     answer:
-      "Generate your invoice and choose WhatsApp when you're ready to send it. Invoice Studio creates a direct link to forward the invoice to your client.",
+      "Generate your invoice and choose WhatsApp when you're ready to send it. InvoiceStudio creates a direct link to forward the invoice to your client.",
   },
   {
     question: "Can I send invoices by email?",
@@ -38,7 +38,7 @@ const questions = [
   {
     question: "Can I choose different invoice templates?",
     answer:
-      "Yes. Invoice Studio includes multiple professional invoice styles. Choose from options such as Nevon Executive, Modern Minimal, and Classic Corporate.",
+      "Yes. InvoiceStudio includes multiple professional invoice styles. Choose from options such as Nevon Executive, Modern Minimal, and Classic Corporate.",
   },
 ];
 
@@ -75,7 +75,7 @@ export default function Faq() {
           Quick answers to the most common questions about creating,
           customizing, and sending invoices
           <br />
-          with Invoice Studio.
+          with InvoiceStudio.
         </p>
       </motion.header>
       <motion.div className="faq-grid" variants={staggerVariants}>

@@ -10,7 +10,7 @@ export default function Footer() {
       />
       <div className="footer-brand">
         <a className="footer-logo" href="#top">
-          Invoice Studio
+          InvoiceStudio
         </a>
         <p className="footer-description">
           Simple invoicing. Smarter sending.

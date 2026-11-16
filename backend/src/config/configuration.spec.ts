@@ -36,7 +36,7 @@ describe('validateEnvironment SMTP settings', () => {
         ...developmentEnvironment,
         NODE_ENV: 'production',
         MAIL_HOST: 'smtp.example.com',
-        MAIL_FROM: 'Invoice Studio <noreply@example.com>',
+        MAIL_FROM: 'InvoiceStudio <noreply@example.com>',
         APP_PUBLIC_URL: 'http://invoicestudio.example',
         JWT_ACCESS_SECRET: 's'.repeat(48),
       }),

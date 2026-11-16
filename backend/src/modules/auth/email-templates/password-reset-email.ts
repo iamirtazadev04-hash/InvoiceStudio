@@ -12,8 +12,8 @@ export function passwordResetEmail(
     : '';
 
   return {
-    subject: 'Reset your Invoice Studio password',
-    text: `Hi ${name},\n\nUse this secure link to choose a new Invoice Studio password:\n${resetUrl}\n\nThis link expires in 30 minutes. If you did not request a password reset, you can ignore this email.`,
+    subject: 'Reset your InvoiceStudio password',
+    text: `Hi ${name},\n\nUse this secure link to choose a new InvoiceStudio password:\n${resetUrl}\n\nThis link expires in 30 minutes. If you did not request a password reset, you can ignore this email.`,
     html: emailLayout(`
       <tr><td style="padding:91px 40px 0;"><div style="width:122px;height:4px;border-radius:4px;background:${emailColors.gold};"></div></td></tr>
       <tr>
@@ -24,7 +24,7 @@ export function passwordResetEmail(
               <td width="25" style="width:25px;font-size:0;line-height:0;">&nbsp;</td>
               <td width="411" valign="top" style="width:411px;color:${emailColors.ink};">
                 <h1 style="margin:0;font-family:Aclonica,Georgia,serif;font-size:34px;font-weight:400;line-height:47px;">Reset your Password</h1>
-                <p style="margin:8px 0 0;font-family:Archivo,Arial,sans-serif;font-size:16px;line-height:24px;">You're almost there! Complete this quick step to access your Invoice Generator</p>
+                <p style="margin:8px 0 0;font-family:Archivo,Arial,sans-serif;font-size:16px;line-height:24px;">You're almost there! Complete this quick step to access your InvoiceStudio</p>
               </td>
             </tr>
           </table>
@@ -34,7 +34,7 @@ export function passwordResetEmail(
       <tr>
         <td style="padding:24px 50px 0;color:${emailColors.ink};font-family:Archivo,Arial,sans-serif;">
           <h2 style="margin:0;font-family:Aclonica,Georgia,serif;font-size:28px;font-weight:400;line-height:34px;">We received a request to reset your password.</h2>
-          <p style="margin:16px 0 0;font-size:16px;line-height:28px;">Hi ${safeName},<br><br>Click the button below to choose a new password and get back into your Invoice generator.</p>
+          <p style="margin:16px 0 0;font-size:16px;line-height:28px;">Hi ${safeName},<br><br>Click the button below to choose a new password and get back into your InvoiceStudio.</p>
         </td>
       </tr>
       <tr>
@@ -48,7 +48,7 @@ export function passwordResetEmail(
       <tr><td height="30" style="height:30px;font-size:0;line-height:0;">&nbsp;</td></tr>
       <tr>
         <td align="center" height="67" bgcolor="${emailColors.gold}" style="height:67px;background:${emailColors.gold};color:#171615;font-family:Archivo,Arial,sans-serif;font-size:10px;font-weight:500;line-height:20px;">
-          © 2026 Invoice generator. All rights reserved.<br>
+          © 2026 InvoiceStudio. All rights reserved.<br>
           Privacy Policy • Terms of Service • Contact Support
         </td>
       </tr>

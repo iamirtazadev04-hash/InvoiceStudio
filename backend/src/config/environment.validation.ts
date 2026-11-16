@@ -49,7 +49,7 @@ export function validateEnvironment(
     MAIL_HOST: environment.MAIL_HOST ?? 'smtp.gmail.com',
     MAIL_PORT: mailPort,
     MAIL_SECURE: mailSecure,
-    MAIL_FROM: environment.MAIL_FROM ?? 'Invoice Studio <no-reply@gmail.com>',
+    MAIL_FROM: environment.MAIL_FROM ?? 'InvoiceStudio <no-reply@gmail.com>',
     APP_PUBLIC_URL: publicUrl,
     CORS_ORIGINS:
       environment.CORS_ORIGINS ?? 'https://invoice-studio-lyart.vercel.app',

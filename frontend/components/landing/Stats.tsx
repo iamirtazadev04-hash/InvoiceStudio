@@ -35,7 +35,7 @@ export default function Stats() {
   return (
     <motion.section
       className="stats-section"
-      aria-label="Invoice Studio statistics"
+      aria-label="InvoiceStudio statistics"
       initial={reduceMotion ? false : "hidden"}
       whileInView="visible"
       viewport={{ once: true, amount: 0.6 }}

@@ -54,8 +54,8 @@ export function configureApp(app: INestApplication): AppConfig {
 
   if (config.environment !== 'production') {
     const swagger = new DocumentBuilder()
-      .setTitle('Invoice Studio API')
-      .setDescription('NestJS REST API for Invoice Studio')
+      .setTitle('InvoiceStudio API')
+      .setDescription('NestJS REST API for InvoiceStudio')
       .setVersion('1.0')
       .addBearerAuth()
       .build();

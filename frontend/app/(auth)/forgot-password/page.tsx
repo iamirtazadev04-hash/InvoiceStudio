@@ -3,8 +3,8 @@ import AuthShell from "../../../components/auth/AuthShell";
 import ForgotPasswordForm from "../../../components/auth/ForgotPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Forgot password | Invoice Studio",
-  description: "Request a secure password reset link for Invoice Studio.",
+  title: "Forgot password | InvoiceStudio",
+  description: "Request a secure password reset link for InvoiceStudio.",
 };
 
 export default function ForgotPasswordPage() {

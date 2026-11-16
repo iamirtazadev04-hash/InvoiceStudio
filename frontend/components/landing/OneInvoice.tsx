@@ -38,7 +38,7 @@ function InvoiceEmailPreview({
         >
           <div className="preview-toolbar">
             <span>{channels.find((item) => item.id === channel)?.title}</span>
-            <span>INVOICE STUDIO</span>
+            <span>InvoiceStudio</span>
           </div>
           <div className="email-window">
             <div className="email-window-head">
@@ -102,11 +102,6 @@ export default function OneInvoice() {
               onClick={() => setActiveChannel(channel.id)}
             >
               <span className="delivery-option-label">{channel.label}</span>
-              {activeChannel === channel.id && (
-                <span className="delivery-option-arrow" aria-hidden="true">
-                  ↗
-                </span>
-              )}
             </button>
           ))}
         </div>

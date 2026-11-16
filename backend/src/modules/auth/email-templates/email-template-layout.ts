@@ -25,14 +25,14 @@ export function emailLayout(content: string): string {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <title>INVOICE STUDIO · THE NEVON</title>
+    <title>InvoiceStudio · THE NEVON</title>
   </head>
   <body style="margin:0;padding:0;background:${colors.background};font-family:Arial,Helvetica,sans-serif;color:${colors.ink};">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:${colors.background};">
       <tr>
         <td align="center" style="padding:0;">
           <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;border-collapse:collapse;border-radius:8px;background:${colors.background};">
-            <tr><td style="display:none;font-size:1px;line-height:1px;color:${colors.background};">INVOICE STUDIO</td></tr>
+            <tr><td style="display:none;font-size:1px;line-height:1px;color:${colors.background};">InvoiceStudio</td></tr>
             ${content}
           </table>
         </td>

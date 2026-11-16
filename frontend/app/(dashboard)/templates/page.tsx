@@ -3,7 +3,7 @@ import TemplatesDashboard from "../../../components/templates/TemplatesDashboard
 import { publicSiteOrigin } from "../../../lib/seo";
 
 export const metadata: Metadata = {
-  title: "Templates | Invoice Studio",
+  title: "Templates | InvoiceStudio",
   description: "Make every invoice feel like your business. Choose from professional invoice templates.",
   alternates: publicSiteOrigin
     ? { canonical: new URL("/templates", publicSiteOrigin) }
