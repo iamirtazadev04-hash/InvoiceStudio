@@ -20,7 +20,7 @@ describe('account email templates', () => {
     const email = passwordResetEmail(
       'Alex Morgan',
       'https://invoicestudio.example/reset-password?token=abc',
-      'https://invoicestudio.example/figma/reset-password-icon.svg',
+      'https://invoicestudio.example/figma/reset-password-icon.png',
     );
 
     expect(email.subject).toContain('Reset');
@@ -28,7 +28,7 @@ describe('account email templates', () => {
     expect(email.html).toContain('Invoice Generator');
     expect(email.html).toContain('© 2026 Invoice generator. All rights reserved.');
     expect(email.html).toContain(
-      'https://invoicestudio.example/figma/reset-password-icon.svg',
+      'https://invoicestudio.example/figma/reset-password-icon.png',
     );
     expect(email.html).toContain('#b69b73');
     expect(email.html).toContain('width:519px');
