@@ -3,11 +3,12 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { postAuthAction } from "../../lib/auth/auth-api";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
 
-export default function ResetPasswordForm({ recoveryAuthorized = false }: { recoveryAuthorized?: boolean }) {
+export default function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,33 +28,22 @@ export default function ResetPasswordForm({ recoveryAuthorized = false }: { reco
       setError("Your passwords do not match.");
       return;
     }
-    if (!recoveryAuthorized) {
-      setError("Your reset session is invalid or expired. Request a new reset link.");
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const response = await fetch("/auth/recovery", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      if (!response.ok) {
-        setError(response.status === 401
-          ? "Your reset session is invalid or expired. Request a new reset link."
-          : "We could not update your password. Request a new reset link.");
-        return;
-      }
+      await postAuthAction("reset-password", { token, password });
       router.replace("/login?passwordReset=1");
-    } catch {
-      setError("We could not update your password. Check your connection and try again.");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "We could not update your password. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (!recoveryAuthorized) {
+  if (!token) {
     return (
       <div className="auth-form auth-form--request">
         <p className="auth-form-error" role="alert">

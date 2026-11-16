@@ -7,14 +7,23 @@ export const metadata: Metadata = {
   description: "Set a new secure password for your Invoice Studio account.",
 };
 
-export default function ResetPasswordPage() {
+type ResetPasswordPageProps = {
+  searchParams: Promise<{ token?: string | string[] }>;
+};
+
+export default async function ResetPasswordPage({
+  searchParams,
+}: ResetPasswordPageProps) {
+  const { token } = await searchParams;
+  const resetToken = typeof token === "string" ? token : "";
+
   return (
     <AuthShell
       variant="reset"
       title="Reset your password"
-      description="Enter your email address, and we'll send you a secure link to reset your password and regain access to your account."
+      description="Choose a new secure password to regain access to your account."
     >
-      <ResetPasswordForm />
+      <ResetPasswordForm token={resetToken} />
     </AuthShell>
   );
 }
