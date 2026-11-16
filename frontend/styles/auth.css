@@ -1,10 +1,12 @@
 .auth-page {
   display: grid;
-  width: min(100%, 1440px);
+  width: 100%;
   min-height: 100svh;
   grid-template-columns: minmax(0, 1.037fr) minmax(0, 1fr);
+  grid-template-rows: minmax(100svh, auto);
   margin-inline: auto;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   background: #171615;
   color: #fff;
   font-family: var(--body, "Archivo", Arial, sans-serif);
@@ -713,6 +715,12 @@
 
   .auth-showcase {
     display: none;
+  }
+}
+
+@media (max-height: 850px) {
+  .auth-panel {
+    justify-content: flex-start;
   }
 }
 
