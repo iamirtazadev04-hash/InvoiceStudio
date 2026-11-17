@@ -78,6 +78,10 @@ const mockPrisma = {
   $transaction: jest.fn(),
 };
 
+const mockNotifications = {
+  createInvoiceCreated: jest.fn(),
+};
+
 const mockUser = {
   userId: 'user-123',
   sessionId: 'session-123',
@@ -130,7 +134,7 @@ describe('InvoicesService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new InvoicesService(mockPrisma as any);
+    service = new InvoicesService(mockPrisma as any, mockNotifications as any);
     // Default transaction passthrough
     mockPrisma.$transaction.mockImplementation((cb: (tx: any) => any) => cb(mockPrisma));
   });
@@ -212,7 +216,25 @@ describe('InvoicesService', () => {
           data: expect.objectContaining({ action: 'INVOICE_CREATED' }),
         }),
       );
+      expect(mockNotifications.createInvoiceCreated).toHaveBeenCalledWith(
+        mockPrisma,
+        {
+          organizationId: mockUser.organizationId,
+          userId: mockUser.userId,
+          invoiceId: createdInvoice.id,
+          invoiceNumber: 'INV-2024-000001',
+        },
+      );
       expect(result).toBe(createdInvoice);
+    });
+
+    it('propagates notification failures so the invoice transaction fails', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
+      mockPrisma.invoice.create.mockResolvedValue(makeInvoice());
+      mockNotifications.createInvoiceCreated.mockRejectedValue(new Error('notification failed'));
+
+      await expect(service.create(mockUser, baseDto as any)).rejects.toThrow('notification failed');
     });
 
     it('throws NotFoundException when clientId not found in same org', async () => {
