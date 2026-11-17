@@ -6,6 +6,7 @@ import {
 import { DiscountType, InvoiceStatus, Prisma } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { calculateInvoice, InvoiceCalculationError } from './invoice-calculator';
@@ -34,7 +35,10 @@ const allowedTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
 
 @Injectable()
 export class InvoicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   list(user: AuthenticatedUser) {
     return this.prisma.invoice.findMany({
@@ -82,6 +86,12 @@ export class InvoicesService {
         actorId: user.userId,
         action: 'INVOICE_CREATED',
         details: { invoiceNumber },
+      });
+      await this.notifications.createInvoiceCreated(transaction, {
+        organizationId: user.organizationId,
+        userId: user.userId,
+        invoiceId: invoice.id,
+        invoiceNumber,
       });
       return invoice;
     });
