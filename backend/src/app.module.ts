@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ClientsModule } from './modules/clients/clients.module';
 import { HealthModule } from './modules/health/health.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { PrismaModule } from './database/prisma.module';
 
@@ -41,6 +42,7 @@ import { PrismaModule } from './database/prisma.module';
     AuthModule,
     ClientsModule,
     InvoicesModule,
+    NotificationsModule,
     OrganizationsModule,
     HealthModule,
   ],
