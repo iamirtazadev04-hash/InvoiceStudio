@@ -1,3 +1,19 @@
+jest.mock('@nestjs/common', () => {
+  class HttpException extends Error {
+    constructor(public response: any, public status: number) {
+      super(typeof response === 'string' ? response : response?.message || 'HttpException');
+    }
+  }
+  return {
+    Injectable: () => (target: any) => target,
+    NotFoundException: class NotFoundException extends HttpException {
+      constructor(message = 'Not Found') {
+        super(message, 404);
+      }
+    },
+  };
+});
+
 import { NotFoundException } from '@nestjs/common';
 import { NotificationStatus } from '@prisma/client';
 import { NotificationsService } from './notifications.service';
