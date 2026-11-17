@@ -10,14 +10,16 @@ import {
   saveStoredSettings,
   DEFAULT_SETTINGS,
 } from "../../lib/api/settings";
+import UserAvatar from "../auth/UserAvatar";
 
 export default function SettingsDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
-  const [userName, setUserName] = useState("John Jackson");
-  const [userRole, setUserRole] = useState("Workspace Admin");
+  const [workspaceName, setWorkspaceName] = useState("My workspace");
+  const [userName, setUserName] = useState("Account");
+  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userRole, setUserRole] = useState("Member");
 
   // Form State
   const [fullName, setFullName] = useState(DEFAULT_SETTINGS.fullName);
@@ -62,13 +64,17 @@ export default function SettingsDashboard() {
         if (active && profile) {
           if (profile.name) {
             setUserName(profile.name);
+            setUserPhotoURL(profile.photoURL);
+            setFullName((prev) =>
+              !prev || prev === "Jackson Studio" ? profile.name! : prev,
+            );
           }
-          if (profile.organizationName) {
-            setWorkspaceName(profile.organizationName);
-            setFullName((prev) => (prev === DEFAULT_SETTINGS.fullName ? profile.organizationName! : prev));
-          }
+          setUserRole(profile.organizationRole || "Member");
+          setWorkspaceName(profile.organizationName || "My workspace");
           if (profile.email) {
-            setBusinessEmail((prev) => (prev === DEFAULT_SETTINGS.businessEmail ? profile.email : prev));
+            setBusinessEmail((prev) =>
+              !prev || prev === "hello@jackson.studio" ? profile.email : prev,
+            );
           }
         }
       } catch {
@@ -234,11 +240,7 @@ export default function SettingsDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <img
-              src="/figma/dashboard/avatar.png"
-              alt={userName}
-              className={styles.profileAvatar}
-            />
+            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
               <strong>{userName}</strong>
               <small>{userRole}</small>
@@ -291,11 +293,7 @@ export default function SettingsDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <img
-                src="/figma/dashboard/avatar.png"
-                alt={userName}
-                className={styles.profileMenuAvatar}
-              />
+              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"
@@ -313,7 +311,7 @@ export default function SettingsDashboard() {
             <div className={styles.pageHeader}>
               <div className={styles.titleArea}>
                 <h1>Settings</h1>
-                <p>The details that make Jackson Studio yours.</p>
+                <p>Manage your profile, preferences, and invoice defaults.</p>
                 <div className={styles.accentBar} aria-hidden="true" />
               </div>
 
@@ -371,11 +369,7 @@ export default function SettingsDashboard() {
 
                 <div className={styles.profileRowInCard}>
                   <div className={styles.profileIdentity}>
-                    <img
-                      src="/figma/dashboard/avatar.png"
-                      alt={userName}
-                      className={styles.profilePhoto}
-                    />
+                    <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profilePhoto} />
                     <span className={styles.profileName}>{userName}</span>
                   </div>
 

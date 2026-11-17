@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import styles from "./ClientsDashboard.module.css";
 import { listClients, createClient, type BackendClient } from "../../lib/api/clients";
 import { getAccessToken } from "../../lib/auth/auth-api";
+import { fetchUserProfile } from "../../lib/api/settings";
+import UserAvatar from "../auth/UserAvatar";
 
 interface ClientRecord {
   id: string;
@@ -24,9 +26,10 @@ export default function ClientsDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const workspaceName = "Jackson Studio";
-  const userName = "John Jackson";
-  const userRole = "Workspace Admin";
+  const [workspaceName, setWorkspaceName] = useState("My workspace");
+  const [userName, setUserName] = useState("Account");
+  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userRole, setUserRole] = useState("Member");
 
   const [clients, setClients] = useState<ClientRecord[]>(INITIAL_CLIENTS);
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,6 +75,14 @@ export default function ClientsDashboard() {
     let active = true;
     async function load() {
       try {
+        const profile = await fetchUserProfile();
+        if (active && profile) {
+          setUserName(profile.name || profile.email.split("@")[0]);
+          setUserPhotoURL(profile.photoURL);
+          setWorkspaceName(profile.organizationName || "My workspace");
+          setUserRole(profile.organizationRole || "Member");
+        }
+
         const token = getAccessToken();
         if (!token) return;
         const fetched = await listClients();
@@ -316,11 +327,7 @@ export default function ClientsDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <img
-              src="/figma/dashboard/avatar.png"
-              alt={userName}
-              className={styles.profileAvatar}
-            />
+            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
               <strong>{userName}</strong>
               <small>{userRole}</small>
@@ -373,11 +380,7 @@ export default function ClientsDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <img
-                src="/figma/dashboard/avatar.png"
-                alt={userName}
-                className={styles.profileMenuAvatar}
-              />
+              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./HelpDashboard.module.css";
 import { fetchUserProfile } from "../../lib/api/settings";
+import UserAvatar from "../auth/UserAvatar";
 
 interface FaqItem {
   id: string;
@@ -43,9 +44,10 @@ export default function HelpDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
-  const [userName, setUserName] = useState("John Jackson");
-  const [userRole, setUserRole] = useState("Workspace Admin");
+  const [workspaceName, setWorkspaceName] = useState("My workspace");
+  const [userName, setUserName] = useState("Account");
+  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userRole, setUserRole] = useState("Member");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFaq, setExpandedFaq] = useState<string | null>("faq-1");
@@ -61,7 +63,9 @@ export default function HelpDashboard() {
         const profile = await fetchUserProfile();
         if (active && profile) {
           if (profile.name) setUserName(profile.name);
-          if (profile.organizationName) setWorkspaceName(profile.organizationName);
+          setUserPhotoURL(profile.photoURL);
+          setWorkspaceName(profile.organizationName || "My workspace");
+          setUserRole(profile.organizationRole || "Member");
         }
       } catch {
         // fallback
@@ -207,11 +211,7 @@ export default function HelpDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <img
-              src="/figma/dashboard/avatar.png"
-              alt={userName}
-              className={styles.profileAvatar}
-            />
+            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
               <strong>{userName}</strong>
               <small>{userRole}</small>
@@ -264,11 +264,7 @@ export default function HelpDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <img
-                src="/figma/dashboard/avatar.png"
-                alt={userName}
-                className={styles.profileMenuAvatar}
-              />
+              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"
@@ -312,7 +308,7 @@ export default function HelpDashboard() {
                 width="18"
                 height="18"
               />
-              <h2>How can we help you, John?</h2>
+                <h2>How can we help you, {userName.split(/\s+/)[0]}?</h2>
             </div>
 
             <div className={styles.searchBarRow}>

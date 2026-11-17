@@ -15,6 +15,7 @@ type LoginResponse = {
     id: string;
     email: string;
     fullName: string;
+    photoURL?: string;
   };
 };
 
@@ -197,6 +198,9 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
     id: payload.user.id,
     email: payload.user.email,
     fullName: payload.user.fullName,
+    ...(authenticatedUser?.id === payload.user.id && authenticatedUser.photoURL
+      ? { photoURL: authenticatedUser.photoURL }
+      : {}),
   };
   persistSession(payload.accessToken, user);
   return { accessToken: payload.accessToken, expiresIn: payload.expiresIn, user };
@@ -323,10 +327,27 @@ export async function socialLoginAuthUser(
     throw new Error("The account service returned an unexpected response.");
   }
 
+  let photoURL: string | undefined;
+  try {
+    const encodedPayload = idToken.split(".")[1];
+    const payloadText = atob(encodedPayload.replace(/-/g, "+").replace(/_/g, "/"));
+    const claims: unknown = JSON.parse(payloadText);
+    if (
+      isRecord(claims) &&
+      typeof claims.picture === "string" &&
+      claims.picture.startsWith("https://")
+    ) {
+      photoURL = claims.picture;
+    }
+  } catch {
+    // Profile initials are used when the identity provider has no photo.
+  }
+
   const userData = {
     id: user.id,
     email: user.email,
     fullName: user.fullName,
+    photoURL,
   };
   persistSession(payload.accessToken, userData);
 

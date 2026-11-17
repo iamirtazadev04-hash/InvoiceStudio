@@ -1,9 +1,10 @@
 .dashboard {
-  --dash-bg: #1d1b19;
-  --dash-shell: #171615;
+  --dash-bg: #141312;
+  --dash-shell: #141312;
+  --dash-panel: #1a1916;
   --dash-card: #211f1c;
   --dash-card-raised: #24211e;
-  --dash-line: #39332d;
+  --dash-line: #2e2924;
   --dash-ink: #f2ede4;
   --dash-muted: #b8aea1;
   --dash-dim: #81786e;
@@ -31,7 +32,7 @@
   max-height: 100vh;
   flex-direction: column;
   justify-content: space-between;
-  padding: 46px 24px;
+  padding: 36px 24px 28px;
   overflow-y: auto;
   background: var(--dash-shell);
   color: var(--dash-ink);
@@ -73,18 +74,13 @@
 }
 
 .workspaceAvatar {
-  display: flex;
   width: 42px;
   height: 42px;
   flex: none;
-  align-items: center;
-  justify-content: center;
   border-radius: 8px;
-  background: #3b3329;
-  color: var(--dash-gold);
-  font-size: 14px;
-  font-weight: 700;
+  object-fit: cover;
   border: 1px solid rgba(214, 197, 167, 0.25);
+  background: #3b3329;
 }
 
 .workspaceCopy {
@@ -274,6 +270,8 @@
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid var(--dash-muted);
+  flex: none;
+  background: var(--dash-shell);
 }
 
 .profileCopy {
@@ -311,6 +309,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  background: var(--dash-bg);
 }
 
 /* Topbar */
@@ -319,13 +318,13 @@
   top: 0;
   z-index: 30;
   display: flex;
-  height: 89px;
+  height: 76px;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 0 40px;
-  background: var(--dash-shell);
-  border-bottom: 1px solid var(--dash-line);
+  padding: 0 36px;
+  background: var(--dash-bg);
+  border-bottom: none;
 }
 
 .searchWrap {
@@ -335,9 +334,9 @@
   align-items: center;
   gap: 11px;
   padding: 0 12px 0 14px;
-  border: 1px solid #c1c1c1;
+  border: 1px solid #2e2924;
   border-radius: 12px;
-  background: rgba(61, 42, 0, 0.2);
+  background: #211f1c;
 }
 
 .searchIcon {
@@ -406,9 +405,11 @@
 .profileMenuAvatar {
   width: 36px;
   height: 36px;
+  flex: 0 0 36px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--dash-muted);
+  background: var(--dash-shell);
 }
 
 .chevronDownIcon {
@@ -418,10 +419,15 @@
 
 /* Page Content */
 .content {
-  padding: 40px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 32px 36px 48px;
   display: flex;
   flex-direction: column;
   gap: 24px;
+  flex: 1;
+  min-height: calc(100vh - 76px);
 }
 
 /* Header with Title and Cancel/Save Draft */
@@ -449,76 +455,97 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
+/* ── Cancel ── ghost, muted */
 .btnCancel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 38px;
-  padding: 0 18px;
-  border: 1px solid var(--dash-line);
+  padding: 0 16px;
+  border: 1px solid #38332c;
   border-radius: 8px;
   background: transparent;
   color: var(--dash-muted);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .btnCancel:hover {
   background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  color: var(--dash-ink);
 }
 
+/* ── Save Draft ── dark card, bordered, with floppy icon */
 .btnSaveDraft {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 38px;
-  padding: 0 18px;
-  border: 1px solid var(--dash-line);
+  padding: 0 16px;
+  border: 1px solid #38332c;
   border-radius: 8px;
-  background: var(--dash-card);
+  background: #211f1c;
   color: var(--dash-ink);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.btnSaveDraft svg {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .btnSaveDraft:hover {
-  border-color: var(--dash-gold);
+  border-color: rgba(214, 197, 167, 0.5);
+  background: #2a2621;
 }
 
 .btnSaveDraft:disabled {
   cursor: wait;
-  opacity: 0.7;
+  opacity: 0.6;
 }
 
+/* ── Review & send ── warm cream fill, capsule / pill shape CTA */
 .btnReviewInvoice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid #d6c5a7;
-  border-radius: 8px;
+  height: 38px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 9999px;
   background: #d6c5a7;
   color: #171615;
-  font: inherit;
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.btnReviewInvoice svg {
+  flex-shrink: 0;
 }
 
 .btnReviewInvoice:hover {
-  border-color: #e2d4bc;
-  background: #e2d4bc;
+  background: #dfd0b6;
+}
+
+.btnReviewInvoice:active {
+  background: #cbb99f;
 }
 
 .btnReviewInvoice:focus-visible {
@@ -530,61 +557,61 @@
 .stepperBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 18px;
-  border: 1px solid var(--dash-line);
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 12px 20px;
+  border: 1px solid #2e2924;
   border-radius: 10px;
-  background: var(--dash-card);
+  background: #211f1c;
 }
 
 .stepperSteps {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 32px;
 }
 
 .stepActive {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--dash-ink);
+  color: #ffffff;
   font-size: 13.5px;
   font-weight: 600;
 }
 
 .stepNumberActive {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #fff;
+  background: #ffffff;
   color: #171615;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .stepInactive {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: var(--dash-dim);
+  color: #746c63;
   font-size: 13.5px;
   font-weight: 400;
 }
 
 .stepNumberInactive {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #2b2824;
-  color: var(--dash-dim);
-  font-size: 11px;
+  background: #2c2722;
+  color: #746c63;
+  font-size: 12px;
 }
 
 .draftStatus {
@@ -633,6 +660,50 @@
 .currencyIndicator {
   color: var(--dash-dim);
   font-size: 12px;
+}
+
+/* Compact Currency Selector Badge */
+.currencyBadgeWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.currencyBadgeSelect {
+  height: 28px;
+  padding: 0 26px 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 7px;
+  background: #171513;
+  color: #9e9488;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  appearance: none;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.currencyBadgeSelect:hover {
+  background: #221f1c;
+  color: #e4dcce;
+}
+
+.currencyBadgeSelect:focus-visible {
+  border-color: rgba(214, 197, 167, 0.3);
+}
+
+.currencyBadgeChevron {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #8c8276;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .fieldGroup {
@@ -714,16 +785,17 @@
 
 .clientAvatar {
   display: flex;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  background: #393027;
-  color: #c5a879;
-  font-size: 11px;
-  font-weight: 700;
-  border: 1px solid rgba(214, 197, 167, 0.2);
+  border-radius: 50%;
+  background: #332d26;
+  color: #f2ede4;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #453e34;
+  flex-shrink: 0;
 }
 
 .clientInfo {
@@ -761,8 +833,53 @@
   font-size: 13.5px;
 }
 
-.dateInputWrap {
+.datePickerTrigger {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.datePickerTrigger:hover {
+  border-color: rgba(214, 197, 167, 0.4);
+}
+
+.dateDisplayText {
+  font-size: 13.5px;
+  color: var(--dash-ink);
+  font-weight: 400;
+}
+
+.dateDisplayTextPlaceholder {
+  font-size: 13.5px;
+  color: #787168;
+  font-weight: 400;
+}
+
+.calendarIconImg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.hiddenNativeDate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  pointer-events: none;
 }
 
 .dateInput {
@@ -774,9 +891,26 @@
   background: var(--dash-shell);
   color: var(--dash-ink);
   font-size: 13.5px;
-  cursor: pointer;
+  cursor: text;
   -webkit-appearance: none;
   -moz-appearance: textfield;
+}
+
+.dateInputWrap:focus-within {
+  border-color: var(--dash-gold);
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
+}
+
+.nativeDatePicker {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 24px;
+  height: 32px;
+  transform: translateY(-50%);
+  opacity: 0;
+  cursor: pointer;
+  z-index: 3;
 }
 
 .dateInput::-webkit-calendar-picker-indicator {
@@ -810,6 +944,7 @@
   justify-content: center;
   z-index: 2;
   transition: opacity 150ms ease;
+  pointer-events: auto;
 }
 
 .calendarIcon:hover {
@@ -820,34 +955,104 @@
 .itemsTable {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .itemsHeader {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 60px 100px 90px 32px;
+  grid-template-columns: minmax(0, 1.8fr) 52px 92px 92px 32px;
   gap: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--dash-line);
-  color: var(--dash-dim);
+  color: #746c63;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.itemBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .itemRow {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 60px 100px 90px 32px;
+  grid-template-columns: minmax(0, 1.8fr) 52px 92px 92px 32px;
   gap: 12px;
   align-items: center;
+}
+
+/* Rate input with currency symbol prefix */
+.rateInputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rateSymbol {
+  position: absolute;
+  left: 10px;
+  color: var(--dash-muted);
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rateInput {
+  width: 100%;
+  height: 42px;
+  padding: 0 8px 0 22px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  color: var(--dash-ink);
+  font-size: 13.5px;
+  -moz-appearance: textfield;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.rateInput::-webkit-outer-spin-button,
+.rateInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.rateInput:focus {
+  border-color: var(--dash-gold);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
 }
 
 .itemAmount {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--dash-ink);
+  color: #ffffff;
   text-align: right;
   padding-right: 4px;
+}
+
+.itemAmountPlaceholder {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #787168;
+  text-align: right;
+  padding-right: 4px;
+}
+
+.textInput::placeholder,
+.textareaInput::placeholder,
+.rateInput::placeholder {
+  color: #787168;
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+.textInput:focus::placeholder,
+.textareaInput:focus::placeholder,
+.rateInput:focus::placeholder {
+  opacity: 0;
 }
 
 .btnDeleteRow {
@@ -868,6 +1073,25 @@
   color: #ef4444;
 }
 
+.btnAddSubdesc {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: #746c63;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  padding: 2px 0 6px;
+  transition: color 0.15s ease;
+}
+
+.btnAddSubdesc:hover {
+  color: var(--dash-gold);
+}
+
 .btnAddItem {
   align-self: flex-start;
   display: inline-flex;
@@ -880,9 +1104,11 @@
   font-weight: 500;
   cursor: pointer;
   padding: 6px 0;
+  transition: color 0.15s ease;
 }
 
 .btnAddItem:hover {
+  color: #dfd0b6;
   text-decoration: underline;
 }
 
@@ -931,17 +1157,36 @@
 }
 
 /* Miniature A4 Paper (Warm Cream Default) */
+.btnExpandPreview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #81786e;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.btnExpandPreview:hover {
+  color: #f2ede4;
+  background: rgba(255, 255, 255, 0.05);
+}
+
 .paperContainer {
   position: relative;
   width: 100%;
-  min-height: 340px;
-  border: 1px solid var(--invoice-accent-line, transparent);
+  min-height: 380px;
+  border: 1px solid var(--invoice-accent-line, #e2d9ca);
   border-radius: 8px;
-  padding: 28px 24px 32px;
+  padding: 30px 26px 32px;
   background: var(--invoice-page-bg, #f7f2e9);
   color: var(--invoice-text-ink, #1c1917);
   font-family: var(--invoice-body, "Archivo", Arial, sans-serif);
-  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
   font-size: 11px;
   display: flex;
   flex-direction: column;
@@ -960,16 +1205,17 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--invoice-text-ink, #171615);
+  font-family: var(--invoice-display, "Aclonica", serif);
 }
 
 .paperBrand p {
   margin: 3px 0 0;
-  font-size: 10px;
+  font-size: 10.5px;
   color: #78716c;
 }
 
 .paperInvoiceTitle {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--invoice-text-ink, #171615);
@@ -977,8 +1223,8 @@
 
 .paperDivider {
   height: 1px;
-  background: var(--invoice-accent-line, rgba(0, 0, 0, 0.08));
-  margin: 2px 0 6px;
+  background: var(--invoice-accent-line, rgba(0, 0, 0, 0.1));
+  margin: 2px 0 4px;
 }
 
 .paperMetaRow {
@@ -991,32 +1237,34 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: var(--invoice-accent, #78716c);
+  color: #78716c;
   text-transform: uppercase;
 }
 
 .paperMetaVal {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--invoice-text-ink, #1c1917);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .paperMetaSub {
-  font-size: 9.5px;
+  font-size: 10px;
   color: #78716c;
+  margin-top: 2px;
 }
 
 .paperTable {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-top: 4px;
 }
 
 .paperTableHeader {
   display: flex;
   justify-content: space-between;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border-radius: 4px;
   background: var(--invoice-accent-soft, rgba(0, 0, 0, 0.04));
   font-size: 9px;
@@ -1028,8 +1276,8 @@
 .paperTableRow {
   display: flex;
   justify-content: space-between;
-  padding: 4px 8px;
-  font-size: 10px;
+  padding: 6px 10px;
+  font-size: 10.5px;
   color: #292524;
 }
 
@@ -1041,49 +1289,29 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding-top: 10px;
+  padding-top: 14px;
   border-top: 1px solid var(--invoice-accent-line, rgba(0, 0, 0, 0.1));
+  margin-top: 8px;
 }
 
 .paperTotalLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--invoice-text-ink, #44403c);
 }
 
 .paperTotalValue {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
   color: var(--invoice-text-ink, #0c0a09);
+  letter-spacing: -0.02em;
 }
 
 .paperFooterNote {
-  font-size: 9px;
+  font-size: 9.5px;
   color: #78716c;
-  flex: 1;
+  margin-top: 8px;
   line-height: 1.4;
-}
-
-.paperFooterRow {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.paperClientAvatar {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--invoice-accent, #7c3aed);
-  color: var(--invoice-accent-block-ink, #fff);
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Colors Section */
@@ -1103,23 +1331,18 @@
 }
 
 .swatchBtn:hover {
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 
 .swatchActive {
   box-shadow: 0 0 0 2px var(--dash-card), 0 0 0 4px var(--dash-gold);
 }
 
-.btnCustomColor {
-  display: inline-flex;
+.customColorRow {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  background: transparent;
-  border: none;
-  color: var(--dash-muted);
-  font-size: 12.5px;
-  cursor: pointer;
-  margin-left: 4px;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 .rainbowWheel {
@@ -1127,6 +1350,33 @@
   height: 22px;
   border-radius: 50%;
   background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.btnCustomColor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--dash-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btnCustomColor:hover {
+  color: #ffffff;
+}
+
+.hiddenColorInput {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
 
 /* Typography Section */
@@ -1135,6 +1385,66 @@
   font-size: 11.5px;
   color: var(--dash-dim);
   line-height: 1.4;
+}
+
+/* New Client Modal */
+.clientModalCard {
+  width: min(440px, 100%);
+  border-radius: 12px;
+  background: #1e1c1a;
+  border: 1px solid var(--dash-line);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.clientModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.clientModalHeader h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dash-ink);
+}
+
+.clientModalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.btnModalCancel {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--dash-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btnModalSave {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 6px;
+  background: #d6c5a7;
+  color: #171615;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btnModalSave:hover {
+  background: #dfd0b6;
 }
 
 /* Fullscreen Modal */
