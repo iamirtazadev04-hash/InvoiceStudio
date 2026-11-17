@@ -1,4 +1,4 @@
-import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { getAccessToken, restoreAuthSession } from "../auth/auth-api";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
@@ -8,6 +8,7 @@ export interface UserProfile {
   userId: string;
   email: string;
   name?: string;
+  photoURL?: string;
   organizationId?: string;
   organizationName?: string;
   organizationRole?: string;
@@ -44,8 +45,8 @@ export interface WorkspaceSettings {
 const SETTINGS_STORAGE_KEY = "invoicestudio_workspace_settings";
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
-  fullName: "Jackson Studio",
-  businessEmail: "hello@jackson.studio",
+  fullName: "",
+  businessEmail: "",
   country: "United States",
   phoneNumber: "854-3921068",
   timeZone: "Pacific Time (UTC-08:00)",
@@ -58,51 +59,40 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
 };
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {
-  const token = getAccessToken();
-  if (!token) return null;
-
   try {
-    const res = await fetch(`${API_BASE_URL}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      credentials: "include",
-    });
+    const session = await restoreAuthSession();
+    if (!session) return null;
+    const { user, accessToken } = session;
+    const name = user.fullName.trim() || user.email.split("@")[0];
 
-    if (res.status === 401) {
-      clearAuthSession();
-      return null;
-    }
-
-    if (!res.ok) return null;
-
-    const user: unknown = await res.json();
-    if (!isRecord(user) || typeof user.email !== "string") return null;
-
-    // Also fetch organizations
-    let orgName = "Jackson Studio";
+    let orgName: string | undefined;
+    let organizationId: string | undefined;
     let organizationRole: string | undefined;
     try {
       const orgRes = await fetch(`${API_BASE_URL}/organizations`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
         credentials: "include",
       });
       if (orgRes.ok) {
         const organizations: unknown = await orgRes.json();
         if (Array.isArray(organizations)) {
-          const currentMembership = organizations.find((entry: unknown) => {
-            if (!isRecord(entry) || !isRecord(entry.organization)) return false;
-            return (
-              typeof user.organizationId !== "string" ||
-              entry.organization.id === user.organizationId
-            );
-          });
+          const currentMembership = organizations.find(
+            (entry: unknown) => isRecord(entry) && isRecord(entry.organization),
+          );
           if (isRecord(currentMembership)) {
             const organization = currentMembership.organization;
             const role = currentMembership.role;
-            if (isRecord(organization) && typeof organization.name === "string") {
-              orgName = organization.name;
+            if (isRecord(organization)) {
+              if (typeof organization.id === "string") {
+                organizationId = organization.id;
+              }
+              if (typeof organization.name === "string") {
+                orgName = organization.name;
+              }
             }
-            if (isRecord(role) && typeof role.code === "string") {
-              organizationRole = role.code;
+            if (isRecord(role)) {
+              if (typeof role.name === "string") organizationRole = role.name;
+              else if (typeof role.code === "string") organizationRole = role.code;
             }
           }
         }
@@ -112,16 +102,11 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     }
 
     return {
-      userId:
-        typeof user.userId === "string"
-          ? user.userId
-          : typeof user.id === "string"
-            ? user.id
-            : "",
+      userId: user.id,
       email: user.email,
-      name: typeof user.name === "string" ? user.name : user.email.split("@")[0],
-      organizationId:
-        typeof user.organizationId === "string" ? user.organizationId : undefined,
+      name,
+      photoURL: user.photoURL,
+      organizationId,
       organizationName: orgName,
       organizationRole,
     };

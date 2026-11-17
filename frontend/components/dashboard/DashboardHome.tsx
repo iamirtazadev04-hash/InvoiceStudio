@@ -9,6 +9,8 @@ import {
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
+import { fetchUserProfile } from "../../lib/api/settings";
+import UserAvatar from "../auth/UserAvatar";
 
 const PAGE_SIZE = 5;
 
@@ -162,7 +164,10 @@ function pageNumbers(current: number, total: number): number[] {
 export default function DashboardHome() {
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [displayName, setDisplayName] = useState("John Jackson");
+  const [displayName, setDisplayName] = useState("Account");
+  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [workspaceName, setWorkspaceName] = useState("My workspace");
+  const [userRole, setUserRole] = useState("Member");
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -216,13 +221,22 @@ export default function DashboardHome() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
     restoreAuthSession()
       .then((session) => {
         if (!session) {
           router.replace("/login");
           return;
         }
-        setDisplayName(session.user.fullName?.trim() || "John Jackson");
+        setDisplayName(session.user.fullName?.trim() || "Account");
+        setUserPhotoURL(session.user.photoURL);
+        void fetchUserProfile().then((profile) => {
+          if (!active || !profile) return;
+          setDisplayName(profile.name || profile.email.split("@")[0]);
+          setUserPhotoURL(profile.photoURL);
+          setWorkspaceName(profile.organizationName || "My workspace");
+          setUserRole(profile.organizationRole || "Member");
+        });
         return listInvoices(controller.signal).then((backendInvoices) => {
           let localInvoices: InvoiceSummary[] = [];
           try {
@@ -265,7 +279,10 @@ export default function DashboardHome() {
       })
       .finally(() => setLoading(false));
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [router]);
 
   useEffect(() => {
@@ -288,7 +305,12 @@ export default function DashboardHome() {
     setPage(1);
   }, [query, statusFilter]);
 
-  const workspaceName = "Jackson Studio";
+  const workspaceInitials = workspaceName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   const metrics = useMemo(() => {
     const currency = invoices[0]?.currency ?? "USD";
@@ -386,7 +408,7 @@ export default function DashboardHome() {
 
         <div className="dash-sidebar-main">
           <div className="dash-workspace">
-            <span className="dash-workspace-avatar">JS</span>
+            <span className="dash-workspace-avatar">{workspaceInitials}</span>
             <div className="dash-workspace-copy">
               <small>WORKSPACE</small>
               <strong>{workspaceName}</strong>
@@ -460,14 +482,10 @@ export default function DashboardHome() {
           </Link>
 
           <div className="dash-sidebar-profile">
-            <img
-              className="dash-profile-avatar"
-              src="/figma/dashboard/avatar.png"
-              alt=""
-            />
+            <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
             <span className="dash-profile-copy">
               <strong>{displayName}</strong>
-              <small>Workspace Admin</small>
+              <small>{userRole}</small>
             </span>
             <button
               className="dash-profile-menu"
@@ -527,11 +545,7 @@ export default function DashboardHome() {
               title="Sign out"
               onClick={signOut}
             >
-              <img
-                className="dash-account-avatar"
-                src="/figma/dashboard/avatar.png"
-                alt=""
-              />
+              <UserAvatar className="dash-account-avatar" name={displayName} photoURL={userPhotoURL} />
               <span>{displayName}</span>
               <img
                 className="dash-account-chevron"

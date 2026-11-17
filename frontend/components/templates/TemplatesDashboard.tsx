@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
+import UserAvatar from "../auth/UserAvatar";
 import styles from "./TemplatesDashboard.module.css";
 
 interface TemplateItem {
@@ -58,9 +59,10 @@ export default function TemplatesDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("Jackson Studio");
-  const userName = "John Jackson";
-  const userRole = "Workspace Admin";
+  const [workspaceName, setWorkspaceName] = useState("My workspace");
+  const [userName, setUserName] = useState("Account");
+  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userRole, setUserRole] = useState("Member");
 
   const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
   const [showBrandingModal, setShowBrandingModal] = useState(false);
@@ -83,11 +85,14 @@ export default function TemplatesDashboard() {
         }
 
         const name = profile.organizationName || workspaceName;
+        setUserName(profile.name || profile.email.split("@")[0]);
+        setUserPhotoURL(profile.photoURL);
+        setUserRole(profile.organizationRole || "Member");
         setWorkspaceName(name);
         setBrandNameDraft(name);
         setOrganizationId(profile.organizationId);
-        const canEdit =
-          profile.organizationRole === "OWNER" || profile.organizationRole === "ADMIN";
+        const role = profile.organizationRole?.toLowerCase() ?? "";
+        const canEdit = role.includes("owner") || role.includes("admin");
         setCanEditBrandName(canEdit);
         if (!canEdit) {
           setBrandingError("Your account does not have permission to edit this workspace name.");
@@ -260,11 +265,7 @@ export default function TemplatesDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <img
-              src="/figma/dashboard/avatar.png"
-              alt={userName}
-              className={styles.profileAvatar}
-            />
+            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
               <strong>{userName}</strong>
               <small>{userRole}</small>
@@ -317,11 +318,7 @@ export default function TemplatesDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <img
-                src="/figma/dashboard/avatar.png"
-                alt={userName}
-                className={styles.profileMenuAvatar}
-              />
+              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"
@@ -436,7 +433,7 @@ export default function TemplatesDashboard() {
                           <strong>$860.00</strong>
                         </div>
                         <div className={styles.classicFooterNote}>
-                          Thank you for trusting Jackson Studio with your brand.
+                          Thank you for your business.
                         </div>
                       </div>
                     </div>
@@ -507,7 +504,7 @@ export default function TemplatesDashboard() {
                       <div>
                         <div className={styles.studioHeader}>
                           <div className={styles.studioBrand}>
-                            Jackson<br />Studio
+                            {workspaceName}
                           </div>
                           <div className={styles.studioTitle}>INVOICE</div>
                         </div>

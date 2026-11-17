@@ -42,6 +42,58 @@ const TESTIMONIALS = [
 
 const SLIDE_INTERVAL_MS = 5000;
 
+const ART_BARS = [
+  "auth-art-bar--1",
+  "auth-art-bar--2",
+  "auth-art-bar--3",
+  "auth-art-bar--4",
+  "auth-art-bar--5",
+  "auth-art-bar--6",
+  "auth-art-bar--7",
+  "auth-art-bar--8",
+  "auth-art-bar--9",
+  "auth-art-bar--10",
+  "auth-art-bar--11",
+  "auth-art-bar--12",
+];
+
+const GLASS_STRIPES = Array.from({ length: 7 }, (_, index) => index);
+
+function AuthArtPanel({ mirrored = false }: { mirrored?: boolean }) {
+  return (
+    <div
+      className={`auth-art-tile ${
+        mirrored ? "auth-art-tile--mirrored" : "auth-art-tile--rotated"
+      }`}
+      aria-hidden="true"
+    >
+      <span className="auth-art-ellipse auth-art-ellipse--top" />
+      <span className="auth-art-ellipse auth-art-ellipse--bottom" />
+      <span
+        className={`auth-art-vector ${
+          mirrored ? "auth-art-vector--alt" : ""
+        }`}
+      />
+
+      {ART_BARS.map((barClass) => (
+        <span className={`auth-art-bar ${barClass}`} key={barClass}>
+          <i />
+        </span>
+      ))}
+
+      <span className="auth-art-glass">
+        <span className="auth-art-glass-frame">
+          {GLASS_STRIPES.map((stripe) => (
+            <span className="auth-art-stripe" key={stripe}>
+              <span className="auth-art-stripe-fill" />
+            </span>
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 export default function AuthShell({
   variant,
   title,
@@ -108,9 +160,8 @@ export default function AuthShell({
 
       <aside className="auth-showcase" aria-label="InvoiceStudio">
         <div className="auth-showcase-art" aria-hidden="true">
-          <span className="auth-art-glow auth-art-glow--top" />
-          <span className="auth-art-glow auth-art-glow--bottom" />
-          <span className="auth-art-rings" />
+          <AuthArtPanel />
+          <AuthArtPanel mirrored />
         </div>
 
         <div
