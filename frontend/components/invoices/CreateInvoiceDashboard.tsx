@@ -9,6 +9,7 @@ import { createInvoice } from "../../lib/api/invoices";
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
 import {
@@ -625,13 +626,7 @@ export default function CreateInvoiceDashboard() {
           </div>
 
           <div className={styles.topbarActions}>
-            <button className={styles.bellBtn} type="button" aria-label="Notifications">
-              <img
-                src="/figma/dashboard/bell.svg"
-                alt=""
-                className={styles.bellIcon}
-              />
-            </button>
+            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button className={styles.profileMenu} type="button">
               <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>

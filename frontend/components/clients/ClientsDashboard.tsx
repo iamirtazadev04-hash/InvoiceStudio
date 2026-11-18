@@ -8,6 +8,7 @@ import { listClients, createClient, type BackendClient } from "../../lib/api/cli
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 
 interface ClientRecord {
   id: string;
@@ -364,17 +365,7 @@ export default function ClientsDashboard() {
           </div>
 
           <div className={styles.topbarActions}>
-            <button
-              type="button"
-              className={styles.bellBtn}
-              aria-label="Notifications"
-            >
-              <img
-                src="/figma/dashboard/bell.svg"
-                alt=""
-                className={styles.bellIcon}
-              />
-            </button>
+            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
               className={styles.profileMenu}

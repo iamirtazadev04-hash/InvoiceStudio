@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./HelpDashboard.module.css";
 import { fetchUserProfile } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 
 interface FaqItem {
   id: string;
@@ -248,17 +249,7 @@ export default function HelpDashboard() {
           </div>
 
           <div className={styles.topbarActions}>
-            <button
-              type="button"
-              className={styles.bellBtn}
-              aria-label="Notifications"
-            >
-              <img
-                src="/figma/dashboard/bell.svg"
-                alt=""
-                className={styles.bellIcon}
-              />
-            </button>
+            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
               className={styles.profileMenu}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 import styles from "./TemplatesDashboard.module.css";
 
 interface TemplateItem {
@@ -302,17 +303,7 @@ export default function TemplatesDashboard() {
           </div>
 
           <div className={styles.topbarActions}>
-            <button
-              type="button"
-              className={styles.bellBtn}
-              aria-label="Notifications"
-            >
-              <img
-                src="/figma/dashboard/bell.svg"
-                alt=""
-                className={styles.bellIcon}
-              />
-            </button>
+            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
               className={styles.profileMenu}

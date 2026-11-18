@@ -647,8 +647,28 @@ button:focus-visible {
   grid-template-columns: 1.25fr 1fr 1.25fr;
   align-items: center;
   justify-content: center;
-  border-top: 1px solid rgba(214, 197, 167, 0.17);
-  border-bottom: 1px solid rgba(214, 197, 167, 0.17);
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+}
+
+.stats-section::before,
+.stats-section::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 100vw;
+  height: 1px;
+  background: rgba(214, 197, 167, 0.17);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.stats-section::before {
+  top: 0;
+}
+
+.stats-section::after {
+  bottom: 0;
 }
 
 .stats-item {
@@ -1591,13 +1611,13 @@ button:focus-visible {
   display: grid;
   width: min(1200px, calc(100% - 48px));
   height: auto;
-  min-height: 346px;
+  min-height: 0;
   grid-template-columns: minmax(0, 374px) minmax(0, 1fr);
   gap: 48px;
   align-items: start;
   margin: 80px auto 0;
   padding-top: 50px;
-  padding-bottom: 48px;
+  padding-bottom: 20px;
 }
 
 .footer-divider {
@@ -1920,7 +1940,7 @@ button:focus-visible {
   .landing-frame {
     height: auto;
     min-height: 0;
-    padding-bottom: 64px;
+    padding-bottom: 0;
     overflow: visible;
   }
 
@@ -2790,7 +2810,7 @@ button:focus-visible {
     gap: 0;
     margin: 68px auto 0;
     padding-top: 48px;
-    padding-bottom: 48px;
+    padding-bottom: 20px;
   }
 
   .footer-brand {
@@ -3401,7 +3421,7 @@ button:focus-visible {
     padding-right: 48px;
     box-sizing: border-box;
     padding-top: 24px;
-    padding-bottom: 32px;
+    padding-bottom: 20px;
   }
 
   .footer-brand {
