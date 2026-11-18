@@ -11,6 +11,7 @@ import {
   DEFAULT_SETTINGS,
 } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 
 export default function SettingsDashboard() {
   const router = useRouter();
@@ -277,17 +278,7 @@ export default function SettingsDashboard() {
           </div>
 
           <div className={styles.topbarActions}>
-            <button
-              type="button"
-              className={styles.bellBtn}
-              aria-label="Notifications"
-            >
-              <img
-                src="/figma/dashboard/bell.svg"
-                alt=""
-                className={styles.bellIcon}
-              />
-            </button>
+            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
               className={styles.profileMenu}

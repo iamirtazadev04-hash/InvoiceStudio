@@ -11,6 +11,7 @@ import {
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
 import UserAvatar from "../auth/UserAvatar";
+import NotificationBell from "../notifications/NotificationBell";
 
 const PAGE_SIZE = 5;
 
@@ -531,13 +532,7 @@ export default function DashboardHome() {
               <span />
               <span />
             </button>
-            <button
-              className="dash-notification"
-              type="button"
-              aria-label="Notifications"
-            >
-              <img src="/figma/dashboard/bell.svg" alt="" />
-            </button>
+            <NotificationBell className="dash-notification" />
             <button
               className="dash-account"
               type="button"
