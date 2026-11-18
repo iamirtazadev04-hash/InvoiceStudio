@@ -7,6 +7,14 @@
   margin-inline: auto;
   overflow-x: clip;
   overflow-y: visible;
+  --auth-showcase-bg: #0F0E0C;
+  --auth-showcase-rgb: 15, 14, 12;
+  --auth-art-deep: #1D1C18;
+  --auth-art-deep-rgb: 29, 28, 24;
+  --auth-accent: #948975;
+  --auth-accent-rgb: 148, 137, 117;
+  --auth-text: #FFFFFF;
+  --auth-muted: #BDB199;
   background: #171615;
   color: #fff;
   font-family: var(--body, "Archivo", Arial, sans-serif);
@@ -21,6 +29,15 @@
   padding: 48px 44px;
   background: #171615;
 }
+
+/* testimonial glassy fade line */
+.auth-testimonial {
+  position: relative;
+  overflow: visible; /* allow pseudo‑elements to show */
+}
+
+/* horizontal fade line across the centre of the testimonial */
+/* removed highlighted line */
 
 .auth-content {
   width: min(100%, 645px);
@@ -46,6 +63,15 @@
   font-size: 16px;
   font-weight: 400;
   line-height: 24px;
+}
+
+.auth-oauth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.58);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 
 .auth-form {
@@ -365,8 +391,7 @@
 }
 
 .auth-legal-copy a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 .auth-form--signup {
@@ -606,7 +631,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #171615;
+  background: var(--auth-showcase-bg);
 }
 
 .auth-showcase-art {
@@ -617,7 +642,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #171615;
+  background: var(--auth-showcase-bg);
 }
 
 .auth-art-tile {
@@ -625,8 +650,8 @@
   width: 708px;
   height: 452px;
   flex: 0 0 auto;
-  overflow: hidden;
-  background: #171615;
+  overflow: visible; /* allow overlap to hide seam */
+  background: var(--auth-showcase-bg);
   pointer-events: none;
 }
 
@@ -701,7 +726,7 @@
 .auth-art-bar--10 > i,
 .auth-art-bar--11 > i,
 .auth-art-bar--12 > i {
-  background-color: #171615;
+  background-color: var(--auth-art-deep);
 }
 
 .auth-art-bar--1 {
@@ -865,12 +890,7 @@
 }
 
 .auth-art-glass {
-  position: absolute;
-  top: -396.37px;
-  right: 0;
-  width: 712px;
-  height: 991px;
-  transform: rotate(180deg);
+  display: none; /* hide glass overlay to keep uniform dark background */
 }
 
 .auth-art-glass-frame {
@@ -897,9 +917,9 @@
   flex: 0 0 223px;
   background: linear-gradient(
     to left,
-    rgba(57, 51, 45, 0) 0%,
-    rgba(182, 155, 115, 0.26) 69.713%,
-    rgba(20, 20, 20, 0.2) 100%
+    rgba(var(--auth-showcase-rgb), 0) 0%,
+    rgba(var(--auth-accent-rgb), 0.26) 69.713%,
+    rgba(var(--auth-art-deep-rgb), 0.2) 100%
   );
   mix-blend-mode: overlay;
 }
@@ -909,9 +929,11 @@
   z-index: 2;
   width: min(100% - 58px, 641px);
   margin-inline: 29px;
-  padding: 32px;
-  color: #fff;
-  overflow: hidden;
+  /* removed padding and background to eliminate the box */
+  padding: 0;
+  background: transparent;
+  color: var(--auth-text);
+  overflow: visible;
 }
 
 .auth-testimonial-slide {
@@ -946,7 +968,7 @@
 
 .auth-testimonial > p {
   margin: 4px 0 0;
-  color: #fff;
+  color: var(--auth-text);
   font-size: 16px;
   line-height: 24px;
 }
@@ -966,8 +988,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #b69b73;
-  color: #fff;
+  background: var(--auth-accent);
+  color: var(--auth-text);
   font-family: var(--display, "Aclonica", Georgia, serif);
   font-size: 14px;
   font-weight: 400;
@@ -980,14 +1002,14 @@
 }
 
 .auth-testimonial-author strong {
-  color: #fff;
+  color: var(--auth-text);
   font-size: 18px;
   font-weight: 600;
   line-height: 28px;
 }
 
 .auth-testimonial-author small {
-  color: #f5f3ff;
+  color: var(--auth-muted);
   font-size: 16px;
   line-height: 24px;
 }
