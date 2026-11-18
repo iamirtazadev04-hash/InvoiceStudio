@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
 
 type AuthShellProps = PropsWithChildren<{
@@ -106,6 +106,43 @@ export default function AuthShell({
   const [direction, setDirection] = useState<"in" | "out">("in");
   const hovered = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showcaseRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const el = showcaseRef.current;
+    if (!el) return;
+    let frameId: number | null = null;
+
+    const updateScale = () => {
+      if (!el) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) {
+        const scale = Math.max(w / 708, h / 906, 1);
+        const artEl = el.querySelector(".auth-showcase-art") as HTMLElement | null;
+        if (artEl) {
+          artEl.style.transform = `scale(${scale})`;
+          artEl.style.transformOrigin = "center center";
+        }
+      }
+    };
+
+    const schedule = () => {
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(updateScale);
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(el);
+    window.addEventListener("resize", schedule);
+
+    return () => {
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
 
   function advance() {
     if (animating) return;
@@ -158,7 +195,11 @@ export default function AuthShell({
         </div>
       </section>
 
-      <aside className="auth-showcase" aria-label="InvoiceStudio">
+      <aside
+        ref={showcaseRef}
+        className="auth-showcase"
+        aria-label="InvoiceStudio"
+      >
         <div className="auth-showcase-art" aria-hidden="true">
           <AuthArtPanel />
           <AuthArtPanel mirrored />
@@ -166,8 +207,12 @@ export default function AuthShell({
 
         <div
           className="auth-testimonial"
-          onMouseEnter={() => { hovered.current = true; }}
-          onMouseLeave={() => { hovered.current = false; }}
+          onMouseEnter={() => {
+            hovered.current = true;
+          }}
+          onMouseLeave={() => {
+            hovered.current = false;
+          }}
         >
           <div className={`auth-testimonial-slide ${slideClass}`}>
             <h2>{t.quote}</h2>

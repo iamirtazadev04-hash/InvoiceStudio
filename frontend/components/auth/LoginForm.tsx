@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
@@ -14,6 +14,35 @@ export default function LoginForm() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState(false);
+  const oauthPopupPendingRef = useRef(false);
+  const popupFocusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    function handleWindowFocus() {
+      if (!oauthPopupPendingRef.current) return;
+      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+      popupFocusTimerRef.current = window.setTimeout(() => {
+        popupFocusTimerRef.current = null;
+        if (oauthPopupPendingRef.current) {
+          oauthPopupPendingRef.current = false;
+          setSocialSubmitting(false);
+        }
+      }, 350);
+    }
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+    };
+  }, []);
+
+  function stopPopupCloseWatch() {
+    oauthPopupPendingRef.current = false;
+    if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+    popupFocusTimerRef.current = null;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,9 +68,11 @@ export default function LoginForm() {
 
   async function handleGoogleLogin() {
     setError("");
-    setSubmitting(true);
+    oauthPopupPendingRef.current = true;
+    setSocialSubmitting(true);
     try {
       const idToken = await signInWithGooglePopup();
+      stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
@@ -53,15 +84,18 @@ export default function LoginForm() {
         setError(msg);
       }
     } finally {
-      setSubmitting(false);
+      stopPopupCloseWatch();
+      setSocialSubmitting(false);
     }
   }
 
   async function handleGithubLogin() {
     setError("");
-    setSubmitting(true);
+    oauthPopupPendingRef.current = true;
+    setSocialSubmitting(true);
     try {
       const idToken = await signInWithGithubPopup();
+      stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
@@ -73,12 +107,14 @@ export default function LoginForm() {
         setError(msg);
       }
     } finally {
-      setSubmitting(false);
+      stopPopupCloseWatch();
+      setSocialSubmitting(false);
     }
   }
 
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
+      {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <label className="auth-field" htmlFor="login-email">
         <span>Email Address</span>
         <span className="auth-input-wrap">
@@ -157,7 +193,7 @@ export default function LoginForm() {
           type="button"
           aria-label="Continue with Google"
           onClick={handleGoogleLogin}
-          disabled={submitting}
+          disabled={submitting || socialSubmitting}
         >
           <img src="/figma/351aa.svg" alt="" />
         </button>
@@ -165,7 +201,7 @@ export default function LoginForm() {
           type="button"
           aria-label="Continue with GitHub"
           onClick={handleGithubLogin}
-          disabled={submitting}
+          disabled={submitting || socialSubmitting}
         >
           <img src="/figma/github.svg" alt="" />
         </button>

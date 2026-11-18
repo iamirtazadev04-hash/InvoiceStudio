@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { postAuthAction, loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
@@ -20,9 +20,38 @@ export default function SignupForm() {
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
+  const oauthPopupPendingRef = useRef(false);
+  const popupFocusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    function handleWindowFocus() {
+      if (!oauthPopupPendingRef.current) return;
+      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+      popupFocusTimerRef.current = window.setTimeout(() => {
+        popupFocusTimerRef.current = null;
+        if (oauthPopupPendingRef.current) {
+          oauthPopupPendingRef.current = false;
+          setSocialSubmitting(false);
+        }
+      }, 350);
+    }
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+    };
+  }, []);
+
+  function stopPopupCloseWatch() {
+    oauthPopupPendingRef.current = false;
+    if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
+    popupFocusTimerRef.current = null;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,9 +108,11 @@ export default function SignupForm() {
 
   async function handleGoogleSignup() {
     setError("");
-    setSubmitting(true);
+    oauthPopupPendingRef.current = true;
+    setSocialSubmitting(true);
     try {
       const idToken = await signInWithGooglePopup();
+      stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
@@ -93,15 +124,18 @@ export default function SignupForm() {
         setError(msg);
       }
     } finally {
-      setSubmitting(false);
+      stopPopupCloseWatch();
+      setSocialSubmitting(false);
     }
   }
 
   async function handleGithubSignup() {
     setError("");
-    setSubmitting(true);
+    oauthPopupPendingRef.current = true;
+    setSocialSubmitting(true);
     try {
       const idToken = await signInWithGithubPopup();
+      stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
@@ -113,7 +147,8 @@ export default function SignupForm() {
         setError(msg);
       }
     } finally {
-      setSubmitting(false);
+      stopPopupCloseWatch();
+      setSocialSubmitting(false);
     }
   }
 
@@ -158,6 +193,7 @@ export default function SignupForm() {
 
   return (
     <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
+      {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <div className="auth-form-row">
         <label className="auth-field" htmlFor="signup-name">
           <span>Full Name</span>
@@ -252,7 +288,7 @@ export default function SignupForm() {
           type="button"
           aria-label="Continue with Google"
           onClick={handleGoogleSignup}
-          disabled={submitting}
+          disabled={submitting || socialSubmitting}
         >
           <img src="/figma/351aa.svg" alt="" />
         </button>
@@ -260,7 +296,7 @@ export default function SignupForm() {
           type="button"
           aria-label="Continue with GitHub"
           onClick={handleGithubSignup}
-          disabled={submitting}
+          disabled={submitting || socialSubmitting}
         >
           <img src="/figma/github.svg" alt="" />
         </button>
