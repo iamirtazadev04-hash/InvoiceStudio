@@ -190,6 +190,12 @@ button:focus-visible {
   margin-inline: auto;
 }
 
+.hero-composition {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .hero-grid {
   position: absolute;
   top: 154px;
@@ -2042,35 +2048,6 @@ button:focus-visible {
     transform-origin: top right;
   }
 
-  @media (min-width: 1025px) {
-    .hero-copy {
-      top: 100px;
-      width: min(650px, 74%);
-    }
-
-    .hero-invoice-cream {
-      top: 90px;
-      right: 20px;
-      left: auto;
-    }
-
-    .hero-invoice-light {
-      top: 340px;
-      left: 20px;
-    }
-
-    .hero-delivery-email {
-      top: 130px;
-      left: 20px;
-    }
-
-    .hero-delivery-whatsapp {
-      top: 385px;
-      right: 20px;
-      left: auto;
-    }
-  }
-
   .stats-section {
     left: auto;
     width: 100%;
@@ -2902,15 +2879,6 @@ button:focus-visible {
    TIER 2A: Large Desktop / Compact Laptop (1201px – 1440px)
    ------------------------------------------------------------------ */
 @media (min-width: 1201px) and (max-width: 1440px) {
-  .hero-section {
-    height: clamp(560px, calc(100vh - 350px), 600px);
-  }
-
-  .hero-invoice,
-  .hero-delivery {
-    scale: 0.9;
-  }
-
   .pillars-section {
     width: min(1281px, calc(100% - 96px));
     height: auto;
@@ -2935,24 +2903,6 @@ button:focus-visible {
    TIER 2B: Standard Laptop (1025px – 1200px)
    ------------------------------------------------------------------ */
 @media (min-width: 1025px) and (max-width: 1200px) {
-  .hero-section {
-    height: 560px;
-  }
-
-  .hero-copy {
-    top: 86px;
-    width: min(540px, 70%);
-  }
-
-  .hero-copy h1 {
-    font-size: clamp(36px, 4.5vw, 50px);
-    line-height: 1.1;
-  }
-
-  .hero-copy > p {
-    font-size: 14px;
-  }
-
   .one-invoice-section {
     width: min(980px, calc(100% - 48px));
     grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.25fr);
@@ -3577,86 +3527,140 @@ button:focus-visible {
     margin-top: 32px;
   }
 }
-@media (min-width: 1201px) and (max-width: 1440px) {
+/* ------------------------------------------------------------------
+   DESKTOP HERO: True Vertical Centering as a Single Visual Unit
+   Available space between Header bottom (88px) and Stats section (80px)
+   ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
   .hero-section {
-    height: clamp(560px, calc(100vh - 350px), 600px);
+    position: relative;
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    margin-top: 88px;
+    min-height: max(540px, calc(100dvh - 168px));
+    height: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(16px, 2vh, 32px) 0;
+    box-sizing: border-box;
   }
 
-  .hero-grid {
-    top: 105px;
+  .hero-composition {
+    position: relative;
     width: 100%;
-    height: auto;
+    max-width: 1440px;
+    height: 500px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .hero-copy {
-    top: 100px;
-    left: 50%;
-    width: min(650px, 74%);
-    transform: translateX(-50%);
+    position: relative;
+    z-index: 2;
+    top: auto;
+    left: auto;
+    transform: none;
+    display: flex;
+    width: min(755px, 86%);
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    text-align: center;
+    margin: 0 auto;
   }
 
   .hero-copy h1 {
     width: 100%;
+    font-size: clamp(42px, 4.3vw, 62px);
+    line-height: 1.1;
   }
 
   .hero-copy > p {
     width: min(595px, 100%);
     height: auto;
-    font-size: 15px;
-    line-height: 1.55;
+    font-size: clamp(14px, 1.25vw, 18px);
+    line-height: 1.5;
+  }
+
+  .hero-parallax-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    transform-style: preserve-3d;
+    transform-origin: center 25%;
+  }
+
+  .hero-grid {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: 1441px;
+    max-width: none;
+    height: 485px;
+    pointer-events: none;
+  }
+
+  /* Floating Cards positioning within the unified 500px hero composition */
+  .hero-delivery-email {
+    top: 32px;
+    left: clamp(20px, 4.5vw, 90px);
+    right: auto;
+    bottom: auto;
+  }
+
+  .hero-invoice-light {
+    bottom: 24px;
+    top: auto;
+    left: clamp(24px, 5.5vw, 100px);
+    right: auto;
+  }
+
+  .hero-invoice-cream {
+    top: 24px;
+    right: clamp(24px, 5.5vw, 100px);
+    left: auto;
+    bottom: auto;
+  }
+
+  .hero-delivery-whatsapp {
+    bottom: 32px;
+    right: clamp(20px, 4.5vw, 90px);
+    left: auto;
+    top: auto;
+  }
+}
+
+/* Compact desktop / laptop card scaling to prevent text overlap */
+@media (min-width: 1025px) and (max-width: 1280px) {
+  .hero-copy {
+    width: min(600px, 68%);
   }
 
   .hero-invoice,
   .hero-delivery {
-    scale: 0.9;
+    scale: 0.84;
   }
 
   .hero-delivery-email {
-    top: 130px;
-    left: 20px;
+    left: 12px;
   }
 
   .hero-invoice-light {
-    top: 340px;
-    right: auto;
-    left: 20px;
+    left: 12px;
   }
 
   .hero-invoice-cream {
-    top: 90px;
-    right: 20px;
-    left: auto;
+    right: 12px;
   }
 
   .hero-delivery-whatsapp {
-    top: 385px;
-    right: 20px;
-    left: auto;
+    right: 12px;
   }
-}
-@media (min-width: 1536px) {
-  .hero-section {
-    height: calc(100vh - 100px);
-  }
-
-  .hero-copy {
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  .hero-delivery-email { top: max(112px, calc(50% - 240px)); }
-  .hero-invoice-light { top: calc(50% - 79px); }
-  .hero-invoice-cream { top: max(112px, calc(50% - 276px)); }
-  .hero-delivery-whatsapp { top: calc(50% + 50px); }
-}
-@media (width: 1536px) and (min-height: 700px) and (max-height: 899px) {
-  .hero-copy { top: calc(50% + 50vh - 290.5px); }
-  .hero-parallax-layer { top: calc(50vh - 290.5px); bottom: calc(290.5px - 50vh); }
-  .hero-delivery-email { top: calc(50% - 184.5px); }
-  .hero-invoice-light { top: calc(50% - 64.5px); }
-  .hero-invoice-cream { top: calc(50% - 184.5px); }
-  .hero-delivery-whatsapp { top: calc(50% + 61.5px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
