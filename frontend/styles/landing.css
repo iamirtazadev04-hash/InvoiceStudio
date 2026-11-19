@@ -3532,18 +3532,28 @@ button:focus-visible {
    Available space between Header bottom (88px) and Stats section (80px)
    ------------------------------------------------------------------ */
 @media (min-width: 1025px) {
+  .landing-header {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: min(1280px, calc(100% - 48px));
+    height: 68px;
+    margin: 20px auto 0;
+  }
+
   .hero-section {
     position: relative;
     width: 100%;
     max-width: 1440px;
     margin-inline: auto;
-    margin-top: 88px;
-    min-height: max(540px, calc(100dvh - 168px));
+    margin-top: 0;
+    min-height: max(500px, calc(100dvh - 168px));
     height: auto;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: clamp(16px, 2vh, 32px) 0;
+    padding: 0;
     box-sizing: border-box;
   }
 
