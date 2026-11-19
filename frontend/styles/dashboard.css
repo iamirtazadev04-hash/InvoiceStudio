@@ -12,9 +12,10 @@
   --dash-bronze: #b69b73;
   position: relative;
   display: grid;
-  grid-template-columns: 312px minmax(0, 1fr);
+  grid-template-columns: 312px 1fr;
   width: 100%;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--dash-bg);
   color: var(--dash-ink);
   font-family: var(--body, "Archivo", Arial, sans-serif);
@@ -354,7 +355,8 @@
 }
 
 .dash-main {
-  min-height: 100dvh;
+  height: 100%;
+  overflow-y: auto;
   display: flex;
   min-width: 0;
   flex-direction: column;
