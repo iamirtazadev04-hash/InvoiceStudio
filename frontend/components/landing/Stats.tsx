@@ -42,7 +42,7 @@ export default function Stats() {
       variants={revealVariants}
     >
       {stats.map((stat) => (
-        <div className="stats-item" key={stat.value}>
+        <div className="stats-item" key={stat.label}>
           <AnimatedStatValue
             value={stat.value}
             suffix={stat.suffix}
