@@ -69,13 +69,13 @@ function createPdfOptions(
       scale: 2,
       useCORS: true,
       windowWidth: 794,
-      windowHeight: 1123,
+      windowHeight: 0,
       scrollX: 0,
       scrollY: 0,
     },
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     pagebreak: {
-      mode: ["avoid-all", "css", "legacy"],
+      mode: ["avoid-all", "css"],
       avoid: [".itemsTable tbody tr", ".documentTotals > div", ".documentFooter"],
     },
   };

@@ -122,7 +122,7 @@ export default function ForgotPasswordForm() {
               setEmail(event.target.value);
               setError("");
             }}
-            placeholder="john@gmail.com"
+            placeholder="Email address"
             autoComplete="email"
             maxLength={320}
             required

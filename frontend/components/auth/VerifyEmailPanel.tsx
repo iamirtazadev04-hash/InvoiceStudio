@@ -115,7 +115,7 @@ export default function VerifyEmailPanel() {
               name="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="john@gmail.com"
+              placeholder="Email address"
               autoComplete="email"
               maxLength={320}
               required

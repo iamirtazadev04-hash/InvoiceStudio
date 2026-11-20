@@ -47,15 +47,15 @@ const SETTINGS_STORAGE_KEY = "invoicestudio_workspace_settings";
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   fullName: "",
   businessEmail: "",
-  country: "United States",
-  phoneNumber: "854-3921068",
-  timeZone: "Pacific Time (UTC-08:00)",
-  dateFormat: "MMM DD, YYYY",
-  currency: "USD — US Dollar",
-  paymentTerms: "Net 14 days",
-  invoicePrefix: "INV#",
-  defaultTemplate: "Classic - Champagne",
-  automaticReminders: true,
+  country: "",
+  phoneNumber: "",
+  timeZone: "",
+  dateFormat: "",
+  currency: "",
+  paymentTerms: "",
+  invoicePrefix: "",
+  defaultTemplate: "",
+  automaticReminders: false,
 };
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {
@@ -163,22 +163,5 @@ export async function updateOrganizationName(
   return payload.name;
 }
 
-export function getStoredSettings(): WorkspaceSettings {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
-  try {
-    const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!stored) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
+export { getSettings, updateSettings, type WorkspaceSettingsData } from "../../services/settings";
 
-export function saveStoredSettings(settings: WorkspaceSettings): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // ignore local storage errors
-  }
-}

@@ -1,0 +1,30 @@
+import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { PERMISSIONS } from '../../common/constants/permissions.constants';
+import { AuthenticatedUser } from '../../common/guards/auth.guard';
+import { SettingsService } from './settings.service';
+import { UpdateSettingsDto } from './dto/update-settings.dto';
+
+@ApiTags('Settings')
+@ApiBearerAuth()
+@Controller('settings')
+export class SettingsController {
+  constructor(private readonly settingsService: SettingsService) {}
+
+  @Get()
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_READ)
+  getSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.settingsService.getSettings(user);
+  }
+
+  @Patch()
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_WRITE)
+  updateSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateSettingsDto,
+  ) {
+    return this.settingsService.updateSettings(user, dto);
+  }
+}

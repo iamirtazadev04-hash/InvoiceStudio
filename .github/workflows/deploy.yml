@@ -1,0 +1,28 @@
+name: Deploy to EC2 Staging
+on:
+  push:
+    branches:
+      - staging
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploying to AWS EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/InvoiceStudio
+            git pull origin staging
+            # Update Backend
+            cd ~/InvoiceStudio/backend
+            npm install
+            pm2 restart invoice-backend --update-env
+            # Update Frontend & Rebuild
+            cd ~/InvoiceStudio/frontend
+            npm install
+            npm run build
+            pm2 restart invoice-frontend
+            pm2 save

@@ -165,10 +165,10 @@ function pageNumbers(current: number, total: number): number[] {
 export default function DashboardHome() {
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [displayName, setDisplayName] = useState("Account");
+  const [displayName, setDisplayName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userRole, setUserRole] = useState("Member");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userRole, setUserRole] = useState("");
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -229,14 +229,14 @@ export default function DashboardHome() {
           router.replace("/login");
           return;
         }
-        setDisplayName(session.user.fullName?.trim() || "Account");
+        setDisplayName(session.user.fullName?.trim() || session.user.email.split("@")[0]);
         setUserPhotoURL(session.user.photoURL);
         void fetchUserProfile().then((profile) => {
           if (!active || !profile) return;
           setDisplayName(profile.name || profile.email.split("@")[0]);
           setUserPhotoURL(profile.photoURL);
-          setWorkspaceName(profile.organizationName || "My workspace");
-          setUserRole(profile.organizationRole || "Member");
+          setWorkspaceName(profile.organizationName ?? "");
+          setUserRole(profile.organizationRole ?? "");
         });
         return listInvoices(controller.signal).then((backendInvoices) => {
           let localInvoices: InvoiceSummary[] = [];
@@ -311,7 +311,7 @@ export default function DashboardHome() {
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
-    .join("");
+    .join("") || "—";
 
   const metrics = useMemo(() => {
     const currency = invoices[0]?.currency ?? "USD";
@@ -412,7 +412,7 @@ export default function DashboardHome() {
             <span className="dash-workspace-avatar">{workspaceInitials}</span>
             <div className="dash-workspace-copy">
               <small>WORKSPACE</small>
-              <strong>{workspaceName}</strong>
+              <strong>{workspaceName || "—"}</strong>
             </div>
             <span className="dash-workspace-chevron" aria-hidden="true">
               ⬍
@@ -485,8 +485,8 @@ export default function DashboardHome() {
           <div className="dash-sidebar-profile">
             <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
             <span className="dash-profile-copy">
-              <strong>{displayName}</strong>
-              <small>{userRole}</small>
+              <strong>{displayName || "—"}</strong>
+              <small>{userRole || "—"}</small>
             </span>
             <button
               className="dash-profile-menu"
@@ -541,7 +541,7 @@ export default function DashboardHome() {
               onClick={signOut}
             >
               <UserAvatar className="dash-account-avatar" name={displayName} photoURL={userPhotoURL} />
-              <span>{displayName}</span>
+              <span>{displayName || "—"}</span>
               <img
                 className="dash-account-chevron"
                 src="/figma/dashboard/chevron-down-small.svg"
@@ -554,7 +554,7 @@ export default function DashboardHome() {
         <main className="dash-content">
           <section className="dash-welcome">
             <div className="dash-welcome-copy">
-              <h1>Welcome {displayName}!</h1>
+              <h1>Welcome{displayName ? ` ${displayName}` : ""}!</h1>
               <p>
                 Create professional invoices in seconds, manage your clients,
                 track payments, and keep every part of your invoicing process
@@ -682,17 +682,17 @@ export default function DashboardHome() {
                     />
                     <strong>
                       {invoices.length === 0
-                        ? "No invoices yet"
+                        ? "Abhi koi invoice nahi, pehla banao"
                         : "No invoices match your filters"}
                     </strong>
                     <span>
                       {invoices.length === 0
-                        ? "Your first invoice will appear here once it’s created."
+                        ? "Invoice banate hi yahan dikhne lagenge."
                         : "Try a different search term or status filter."}
                     </span>
                     {invoices.length === 0 && (
                       <Link className="dash-empty-link" href="/create">
-                        Create your first invoice
+                        Create Invoice
                       </Link>
                     )}
                   </div>

@@ -101,6 +101,7 @@ model Organization {
   invoices           Invoice[]
   sequences          InvoiceSequence[]
   emailSettings      EmailSettings?
+  settings           WorkspaceSettings?
   invitations        Invitation[]
   notifications      Notification[]
   activityLogs       InvoiceActivityLog[]
@@ -186,7 +187,7 @@ model Invoice {
   id                  String               @id @default(uuid()) @db.Uuid
   organizationId      String               @db.Uuid
   clientId            String?              @db.Uuid
-  invoiceNumber       String               @db.VarChar(64)
+  invoiceNumber       String               @unique @db.VarChar(64)
   status              InvoiceStatus        @default(DRAFT)
   currency            String               @db.VarChar(3)
   templateKey         String               @default("classic") @db.VarChar(32)
@@ -338,3 +339,22 @@ model Notification {
   @@index([userId, status, createdAt])
   @@index([organizationId, createdAt])
 }
+
+model WorkspaceSettings {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @unique @db.Uuid
+  businessName    String?      @db.VarChar(255)
+  email           String?      @db.VarChar(320)
+  phone           String?      @db.VarChar(50)
+  address         String?      @db.Text
+  taxId           String?      @db.VarChar(100)
+  logoUrl         String?      @db.Text
+  defaultCurrency String?      @db.VarChar(10)
+  defaultTaxRate  Decimal?     @db.Decimal(9, 6)
+  invoicePrefix   String?      @db.VarChar(32)
+  defaultNotes    String?      @db.Text
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+

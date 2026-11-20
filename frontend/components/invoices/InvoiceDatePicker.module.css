@@ -1,0 +1,136 @@
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  width: 268px;
+  padding: 12px;
+  border: 1px solid var(--dash-line);
+  border-radius: 14px;
+  background: #211f1c;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
+  color: var(--dash-ink);
+  cursor: default;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.navButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-muted);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.navButton:hover {
+  border-color: var(--dash-gold);
+  color: var(--dash-gold);
+}
+
+.monthLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.weekdays,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.weekdays {
+  margin-bottom: 4px;
+}
+
+.weekdays span {
+  padding: 4px 0;
+  color: var(--dash-dim);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.day {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.day:hover:not(:disabled) {
+  background: rgba(214, 197, 167, 0.12);
+}
+
+.day:disabled {
+  color: #5c554e;
+  cursor: not-allowed;
+}
+
+.dayOutside {
+  color: var(--dash-dim);
+}
+
+.dayToday {
+  box-shadow: inset 0 0 0 1px rgba(214, 197, 167, 0.4);
+}
+
+.daySelected,
+.daySelected:hover:not(:disabled) {
+  background: var(--dash-gold);
+  box-shadow: none;
+  color: var(--dash-shell);
+  font-weight: 600;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dash-line);
+}
+
+.textButton {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dash-gold);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.textButton:hover:not(:disabled) {
+  background: rgba(214, 197, 167, 0.12);
+}
+
+.textButton:disabled {
+  color: #5c554e;
+  cursor: not-allowed;
+}

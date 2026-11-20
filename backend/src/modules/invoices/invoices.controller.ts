@@ -38,6 +38,12 @@ export class InvoicesController {
     return this.invoices.create(user, dto);
   }
 
+  @Get('next-number')
+  @RequirePermissions(PERMISSIONS.INVOICES_READ)
+  getNextInvoiceNumber(@CurrentUser() user: AuthenticatedUser) {
+    return this.invoices.getNextInvoiceNumber(user);
+  }
+
   @Get(':id')
   @RequirePermissions(PERMISSIONS.INVOICES_READ)
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {

@@ -41,7 +41,7 @@ export function createInitialInvoiceBuilderState(): InvoiceBuilderState {
   return {
     invoice: {
       id: "local-draft",
-      invoiceNumber: "INV-0001",
+      invoiceNumber: "",
       currency: "USD" satisfies CurrencyCode,
       issuedAt: "",
       dueAt: "",

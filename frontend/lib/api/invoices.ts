@@ -31,13 +31,16 @@ export type InvoiceItemInput = {
 
 export type CreateInvoiceInput = InvoiceBrandingFields & {
   clientId?: string;
+  invoiceNumber?: string;
   clientName?: string;
   clientCompany?: string;
   clientEmail?: string;
   clientAddress?: string;
   currency: string;
+  issueDate?: string;
   issuedAt?: string;
-  dueAt: string;
+  dueDate?: string;
+  dueAt?: string;
   notes?: string;
   paymentTerms?: string;
   taxRate?: number;
@@ -170,4 +173,38 @@ export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSum
   }
 
   return payload as InvoiceSummary;
+}
+
+export async function getNextInvoiceNumber(): Promise<string> {
+  const token = getAccessToken();
+  if (token) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/invoices/next-number`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data && typeof data.nextInvoiceNumber === "string") {
+          return data.nextInvoiceNumber;
+        }
+      }
+    } catch {}
+  }
+
+  try {
+    const raw = typeof window !== "undefined" ? localStorage.getItem("invoicestudio_local_invoices") : null;
+    const list = raw ? JSON.parse(raw) : [];
+    let maxNum = 0;
+    for (const item of list) {
+      const m = String(item.invoiceNumber || "").match(/^INV-(\d+)$/i);
+      if (m && m[1]) {
+        const num = parseInt(m[1], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    }
+    return `INV-${String(maxNum + 1).padStart(4, "0")}`;
+  } catch {
+    return "";
+  }
 }

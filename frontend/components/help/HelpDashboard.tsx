@@ -45,10 +45,10 @@ export default function HelpDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userName, setUserName] = useState("Account");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [userRole, setUserRole] = useState("Member");
+  const [userRole, setUserRole] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFaq, setExpandedFaq] = useState<string | null>("faq-1");
@@ -65,8 +65,8 @@ export default function HelpDashboard() {
         if (active && profile) {
           if (profile.name) setUserName(profile.name);
           setUserPhotoURL(profile.photoURL);
-          setWorkspaceName(profile.organizationName || "My workspace");
-          setUserRole(profile.organizationRole || "Member");
+          setWorkspaceName(profile.organizationName ?? "");
+          setUserRole(profile.organizationRole ?? "");
         }
       } catch {
         // fallback
@@ -104,10 +104,18 @@ export default function HelpDashboard() {
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>JS</span>
+            <span className={styles.workspaceAvatar}>
+              {workspaceName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase() || "—"}
+            </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
-              <strong>{workspaceName}</strong>
+              <strong>{workspaceName || "—"}</strong>
             </div>
             <span className={styles.chevronUpDown} aria-hidden="true">
               ▾
@@ -134,7 +142,6 @@ export default function HelpDashboard() {
                     className={styles.navIcon}
                   />
                   <span>Invoices</span>
-                  <span className={styles.navBadge}>12</span>
                 </Link>
                 <Link href="/create" className={styles.navLink}>
                   <img
@@ -212,10 +219,10 @@ export default function HelpDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
+            <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
-              <strong>{userName}</strong>
-              <small>{userRole}</small>
+              <strong>{userName || "—"}</strong>
+              <small>{userRole || "—"}</small>
             </div>
             <button
               type="button"
@@ -255,8 +262,8 @@ export default function HelpDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName}</span>
+              <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
+              <span>{userName || "—"}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"
                 alt=""
@@ -376,7 +383,7 @@ export default function HelpDashboard() {
                 <span className={styles.topicDesc}>
                   Create, send, and track invoices.
                 </span>
-                <span className={styles.topicArticles}>12 articles →</span>
+                <span className={styles.topicArticles}>Browse articles →</span>
               </div>
             </div>
 
@@ -398,7 +405,7 @@ export default function HelpDashboard() {
                 <span className={styles.topicDesc}>
                   Keep your relationships organized.
                 </span>
-                <span className={styles.topicArticles}>8 articles →</span>
+                <span className={styles.topicArticles}>Browse articles →</span>
               </div>
             </div>
 
@@ -420,7 +427,7 @@ export default function HelpDashboard() {
                 <span className={styles.topicDesc}>
                   Give every invoice your signature.
                 </span>
-                <span className={styles.topicArticles}>6 articles →</span>
+                <span className={styles.topicArticles}>Browse articles →</span>
               </div>
             </div>
 
@@ -442,7 +449,7 @@ export default function HelpDashboard() {
                 <span className={styles.topicDesc}>
                   Manage your workspace and plan.
                 </span>
-                <span className={styles.topicArticles}>10 articles →</span>
+                <span className={styles.topicArticles}>Browse articles →</span>
               </div>
             </div>
           </div>
@@ -477,7 +484,7 @@ export default function HelpDashboard() {
                     width="14"
                     height="14"
                   />
-                  <span>support@jackson.studio</span>
+                  <span>Support</span>
                 </div>
                 <div className={styles.supportHours}>
                   Monday–Friday · 9:00 AM–6:00 PM PT

@@ -4,12 +4,12 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./SettingsDashboard.module.css";
+import { fetchUserProfile } from "../../lib/api/settings";
 import {
-  fetchUserProfile,
-  getStoredSettings,
-  saveStoredSettings,
-  DEFAULT_SETTINGS,
-} from "../../lib/api/settings";
+  getSettings,
+  updateSettings,
+  type WorkspaceSettingsData,
+} from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 
@@ -17,69 +17,71 @@ export default function SettingsDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userName, setUserName] = useState("Account");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [userRole, setUserRole] = useState("Member");
+  const [userRole, setUserRole] = useState("");
 
   // Form State
-  const [fullName, setFullName] = useState(DEFAULT_SETTINGS.fullName);
-  const [businessEmail, setBusinessEmail] = useState(DEFAULT_SETTINGS.businessEmail);
-  const [country, setCountry] = useState(DEFAULT_SETTINGS.country);
-  const [phone, setPhone] = useState(DEFAULT_SETTINGS.phoneNumber);
+  const [fullName, setFullName] = useState("");
+  const [businessEmail, setBusinessEmail] = useState("");
+  const [country, setCountry] = useState("United States");
+  const [phone, setPhone] = useState("");
 
-  const [timeZone, setTimeZone] = useState(DEFAULT_SETTINGS.timeZone);
-  const [dateFormat, setDateFormat] = useState(DEFAULT_SETTINGS.dateFormat);
+  const [timeZone, setTimeZone] = useState("Pacific Time (UTC-08:00)");
+  const [dateFormat, setDateFormat] = useState("MMM DD, YYYY");
 
-  const [currency, setCurrency] = useState(DEFAULT_SETTINGS.currency);
-  const [paymentTerms, setPaymentTerms] = useState(DEFAULT_SETTINGS.paymentTerms);
-  const [invoicePrefix, setInvoicePrefix] = useState(DEFAULT_SETTINGS.invoicePrefix);
-  const [defaultTemplate, setDefaultTemplate] = useState(DEFAULT_SETTINGS.defaultTemplate);
-  const [autoReminders, setAutoReminders] = useState(DEFAULT_SETTINGS.automaticReminders);
+  const [currency, setCurrency] = useState("USD — US Dollar");
+  const [paymentTerms, setPaymentTerms] = useState("Net 14 days");
+  const [invoicePrefix, setInvoicePrefix] = useState("");
+  const [defaultTemplate, setDefaultTemplate] = useState("Classic - Champagne");
+  const [autoReminders, setAutoReminders] = useState(true);
 
+  const [pageLoading, setPageLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Load backend profile and persistent settings on mount
+  // Load backend profile and database settings on mount
   useEffect(() => {
     let active = true;
     async function load() {
-      // Load saved preferences
-      const stored = getStoredSettings();
-      if (active) {
-        setFullName(stored.fullName);
-        setBusinessEmail(stored.businessEmail);
-        setCountry(stored.country);
-        setPhone(stored.phoneNumber);
-        setTimeZone(stored.timeZone);
-        setDateFormat(stored.dateFormat);
-        setCurrency(stored.currency);
-        setPaymentTerms(stored.paymentTerms);
-        setInvoicePrefix(stored.invoicePrefix);
-        setDefaultTemplate(stored.defaultTemplate);
-        setAutoReminders(stored.automaticReminders);
-      }
-
-      // Fetch user profile from backend
       try {
-        const profile = await fetchUserProfile();
-        if (active && profile) {
+        const [settingsRes, profileRes] = await Promise.allSettled([
+          getSettings(),
+          fetchUserProfile(),
+        ]);
+
+        if (!active) return;
+
+        if (settingsRes.status === "fulfilled" && settingsRes.value) {
+          const s = settingsRes.value;
+          if (s.businessName) setFullName(s.businessName);
+          if (s.email) setBusinessEmail(s.email);
+          if (s.phone) setPhone(s.phone);
+          if (s.defaultCurrency) setCurrency(s.defaultCurrency);
+          if (s.invoicePrefix) setInvoicePrefix(s.invoicePrefix);
+        }
+
+        if (profileRes.status === "fulfilled" && profileRes.value) {
+          const profile = profileRes.value;
           if (profile.name) {
             setUserName(profile.name);
             setUserPhotoURL(profile.photoURL);
-            setFullName((prev) =>
-              !prev || prev === "Jackson Studio" ? profile.name! : prev,
-            );
+            setFullName((prev) => (!prev ? profile.name! : prev));
           }
-          setUserRole(profile.organizationRole || "Member");
-          setWorkspaceName(profile.organizationName || "My workspace");
+          setUserRole(profile.organizationRole ?? "");
+          setWorkspaceName(profile.organizationName ?? "");
           if (profile.email) {
-            setBusinessEmail((prev) =>
-              !prev || prev === "hello@jackson.studio" ? profile.email : prev,
-            );
+            setBusinessEmail((prev) => (!prev ? profile.email : prev));
           }
         }
-      } catch {
-        // fallback to defaults
+      } catch (err) {
+        if (active) {
+          setErrorMessage(err instanceof Error ? err.message : "Failed to load settings");
+        }
+      } finally {
+        if (active) setPageLoading(false);
       }
     }
     load();
@@ -88,38 +90,35 @@ export default function SettingsDashboard() {
     };
   }, []);
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    saveStoredSettings({
-      fullName,
-      businessEmail,
-      country,
-      phoneNumber: phone,
-      timeZone,
-      dateFormat,
-      currency,
-      paymentTerms,
-      invoicePrefix,
-      defaultTemplate,
-      automaticReminders: autoReminders,
-    });
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    setIsSaving(true);
+    setSavedNotice(false);
+    setErrorMessage(null);
+
+    try {
+      await updateSettings({
+        businessName: fullName.trim() || null,
+        email: businessEmail.trim() || null,
+        phone: phone.trim() || null,
+        defaultCurrency: currency || null,
+        invoicePrefix: invoicePrefix.trim() || null,
+      });
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Failed to save settings");
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function handleDiscard() {
-    setFullName(DEFAULT_SETTINGS.fullName);
-    setBusinessEmail(DEFAULT_SETTINGS.businessEmail);
-    setCountry(DEFAULT_SETTINGS.country);
-    setPhone(DEFAULT_SETTINGS.phoneNumber);
-    setTimeZone(DEFAULT_SETTINGS.timeZone);
-    setDateFormat(DEFAULT_SETTINGS.dateFormat);
-    setCurrency(DEFAULT_SETTINGS.currency);
-    setPaymentTerms(DEFAULT_SETTINGS.paymentTerms);
-    setInvoicePrefix(DEFAULT_SETTINGS.invoicePrefix);
-    setDefaultTemplate(DEFAULT_SETTINGS.defaultTemplate);
-    setAutoReminders(DEFAULT_SETTINGS.automaticReminders);
-    saveStoredSettings(DEFAULT_SETTINGS);
+    setFullName("");
+    setBusinessEmail("");
+    setPhone("");
+    setInvoicePrefix("");
+    setErrorMessage(null);
   }
 
   return (
@@ -133,10 +132,18 @@ export default function SettingsDashboard() {
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>JS</span>
+            <span className={styles.workspaceAvatar}>
+              {workspaceName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase() || "—"}
+            </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
-              <strong>{workspaceName}</strong>
+              <strong>{workspaceName || "—"}</strong>
             </div>
             <span className={styles.chevronUpDown} aria-hidden="true">
               ▾
@@ -163,7 +170,6 @@ export default function SettingsDashboard() {
                     className={styles.navIcon}
                   />
                   <span>Invoices</span>
-                  <span className={styles.navBadge}>12</span>
                 </Link>
                 <Link href="/create" className={styles.navLink}>
                   <img
@@ -241,10 +247,10 @@ export default function SettingsDashboard() {
 
           {/* Profile Row */}
           <div className={styles.profileRow}>
-            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
+            <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
-              <strong>{userName}</strong>
-              <small>{userRole}</small>
+              <strong>{userName || "—"}</strong>
+              <small>{userRole || "—"}</small>
             </div>
             <button
               type="button"
@@ -284,8 +290,8 @@ export default function SettingsDashboard() {
               className={styles.profileMenu}
               onClick={() => router.push("/login")}
             >
-              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName}</span>
+              <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
+              <span>{userName || "—"}</span>
               <img
                 src="/figma/dashboard/chevron-down.svg"
                 alt=""
@@ -311,20 +317,27 @@ export default function SettingsDashboard() {
                   type="button"
                   className={styles.btnDiscard}
                   onClick={handleDiscard}
+                  disabled={isSaving}
                 >
                   Discard
                 </button>
-                <button type="submit" className={styles.btnSave}>
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <path
-                      d="M13.3334 4L6.00008 11.3333L2.66675 8"
-                      stroke="#171615"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span>Save Changes</span>
+                <button type="submit" className={styles.btnSave} disabled={isSaving || pageLoading}>
+                  {isSaving ? (
+                    <span>Saving...</span>
+                  ) : (
+                    <>
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path
+                          d="M13.3334 4L6.00008 11.3333L2.66675 8"
+                          stroke="#171615"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                      <span>Save Changes</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -349,6 +362,26 @@ export default function SettingsDashboard() {
               </div>
             )}
 
+            {/* Error Toast Notice */}
+            {errorMessage && (
+              <div
+                style={{
+                  marginTop: "16px",
+                  padding: "10px 16px",
+                  borderRadius: "8px",
+                  background: "rgba(239, 68, 68, 0.15)",
+                  border: "1px solid rgba(239, 68, 68, 0.35)",
+                  color: "#f87171",
+                  fontSize: "13px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <span>⚠ {errorMessage}</span>
+              </div>
+            )}
+
             {/* Cards Stack */}
             <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
               {/* Card 1: Your profile */}
@@ -360,8 +393,8 @@ export default function SettingsDashboard() {
 
                 <div className={styles.profileRowInCard}>
                   <div className={styles.profileIdentity}>
-                    <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profilePhoto} />
-                    <span className={styles.profileName}>{userName}</span>
+                    <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profilePhoto} />
+                    <span className={styles.profileName}>{userName || "—"}</span>
                   </div>
 
                   <button

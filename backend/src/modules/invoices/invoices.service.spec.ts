@@ -26,7 +26,7 @@ jest.mock('@nestjs/common', () => {
   };
 });
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DiscountType, InvoiceStatus } from '@prisma/client';
 import { InvoicesService } from './invoices.service';
 
@@ -253,6 +253,27 @@ describe('InvoicesService', () => {
         dueAt: '2024-01-01T00:00:00.000Z',
       };
       await expect(service.create(mockUser, dto as any)).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws ConflictException when invoiceNumber already exists', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.invoice.findFirst.mockResolvedValue(makeInvoice({ invoiceNumber: 'INV-0001' }));
+
+      const dto = {
+        ...baseDto,
+        invoiceNumber: 'INV-0001',
+      };
+      await expect(service.create(mockUser, dto as any)).rejects.toThrow(ConflictException);
+    });
+
+    it('returns next invoice number formatted as INV-0001 or incremented', async () => {
+      mockPrisma.invoice.findMany.mockResolvedValue([
+        { invoiceNumber: 'INV-0001' },
+        { invoiceNumber: 'INV-0002' },
+      ]);
+
+      const res = await service.getNextInvoiceNumber(mockUser);
+      expect(res).toEqual({ nextInvoiceNumber: 'INV-0003' });
     });
 
     it('throws BadRequestException when deposit exceeds total', async () => {

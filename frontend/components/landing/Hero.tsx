@@ -21,7 +21,7 @@ function InvoiceCard({
   taxAmount,
   delay,
   reduceMotion,
-  billedTo = "Acme Corp.",
+  billedTo = "Client",
 }: {
   variant: "light" | "cream";
   date: string;
@@ -47,8 +47,8 @@ function InvoiceCard({
     >
       <div className="hero-invoice-head">
         <strong>InvoiceStudio</strong>
-        {variant === "cream" && <span>#INV-0082</span>}
-        <small>THE NEVON</small>
+        {variant === "cream" && <span>INV #</span>}
+        <small>YOUR BUSINESS</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
       <div className="hero-invoice-meta" suppressHydrationWarning>
@@ -65,7 +65,7 @@ function InvoiceCard({
         <span>AMOUNT</span>
       </div>
       <div className="hero-invoice-line">
-        <span>{variant === "cream" ? "UI Redesign" : "Product"}</span>
+        <span>Item</span>
         <strong>{formatAmount(amount)}</strong>
       </div>
       <div className="hero-invoice-line">
@@ -154,68 +154,70 @@ export default function Hero() {
         alt=""
         style={{ y: parallaxY }}
       />
-      <motion.div
-        className="hero-parallax-layer"
-        style={{
-          y: parallaxY,
-          rotateX: parallaxRotateX,
-          transformPerspective: 1100,
-        }}
-        aria-hidden="true"
-      >
-        <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />
-        <InvoiceCard
-          variant="cream"
-          date="02 Nov 2026"
-          amount={3500}
-          taxAmount={350}
-          delay={0.4}
-          reduceMotion={reduceMotion}
-        />
-        <InvoiceCard
-          variant="light"
-          date="09 Nov 2026"
-          amount={2300}
-          taxAmount={230}
-          delay={0.32}
-          reduceMotion={reduceMotion}
-        />
-        <DeliveryCard type="whatsapp" delay={0.5} reduceMotion={reduceMotion} />
-      </motion.div>
-
-      <motion.div
-        className="hero-copy"
-        initial={reduceMotion ? false : "hidden"}
-        animate="visible"
-        variants={heroStaggerVariants}
-      >
-        <motion.h1 id="hero-title" variants={revealItemVariants}>
-          <span className="gold">Free</span> Online Invoice
-          <br />
-          Maker. Create &amp; Send
-          <br />
-          in <span className="gold">Seconds.</span>
-        </motion.h1>
-        <motion.p variants={revealItemVariants}>
-          Create flawless invoices in 60 seconds. Review every detail, then
-          forward instantly through WhatsApp or email. Precision in the process.
-          Polish in every document.
-        </motion.p>
-        <motion.div className="hero-buttons" variants={revealItemVariants}>
-          <a className="button-gold hero-primary" href="/create?template=executive">
-            <span>Create Your First Invoice Free</span>
-            <img
-              src="/figma/arrow-button.svg"
-              width="24"
-              height="24"
-              alt=""
-            />
-          </a>
-          <a className="hero-secondary" href="#templates">
-            View Templates
-          </a>
+      <div className="hero-composition">
+        <motion.div
+          className="hero-parallax-layer"
+          style={{
+            y: parallaxY,
+            rotateX: parallaxRotateX,
+            transformPerspective: 1100,
+          }}
+          aria-hidden="true"
+        >
+          <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />
+          <InvoiceCard
+            variant="cream"
+            date="—"
+            amount={0}
+            taxAmount={0}
+            delay={0.4}
+            reduceMotion={reduceMotion}
+          />
+          <InvoiceCard
+            variant="light"
+            date="—"
+            amount={0}
+            taxAmount={0}
+            delay={0.32}
+            reduceMotion={reduceMotion}
+          />
+          <DeliveryCard type="whatsapp" delay={0.5} reduceMotion={reduceMotion} />
         </motion.div>
-      </motion.div>
+
+        <motion.div
+          className="hero-copy"
+          initial={reduceMotion ? false : "hidden"}
+          animate="visible"
+          variants={heroStaggerVariants}
+        >
+          <motion.h1 id="hero-title" variants={revealItemVariants}>
+            <span className="gold">Free</span> Online Invoice
+            <br />
+            Maker. Create &amp; Send
+            <br />
+            in <span className="gold">Seconds.</span>
+          </motion.h1>
+          <motion.p variants={revealItemVariants}>
+            Create flawless invoices in 60 seconds. Review every detail, then
+            forward instantly through WhatsApp or email. Precision in the process.
+            Polish in every document.
+          </motion.p>
+          <motion.div className="hero-buttons" variants={revealItemVariants}>
+            <a className="button-gold hero-primary" href="/create?template=executive">
+              <span>Create Your First Invoice Free</span>
+              <img
+                src="/figma/arrow-button.svg"
+                width="24"
+                height="24"
+                alt=""
+              />
+            </a>
+            <a className="hero-secondary" href="#templates">
+              View Templates
+            </a>
+          </motion.div>
+        </motion.div>
+      </div>
     </section>
   );
 }

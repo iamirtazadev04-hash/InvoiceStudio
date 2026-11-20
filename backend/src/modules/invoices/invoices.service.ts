@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -58,23 +59,77 @@ export class InvoicesService {
     return invoice;
   }
 
+  async getNextInvoiceNumber(user: AuthenticatedUser): Promise<{ nextInvoiceNumber: string }> {
+    const invoices = await this.prisma.invoice.findMany({
+      where: { organizationId: user.organizationId },
+      select: { invoiceNumber: true },
+    });
+
+    let maxNum = 0;
+    const regex = /^INV-(\d+)$/i;
+
+    for (const inv of invoices) {
+      const match = inv.invoiceNumber.match(regex);
+      if (match && match[1]) {
+        const num = parseInt(match[1], 10);
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+        }
+      }
+    }
+
+    const nextVal = maxNum + 1;
+    const nextInvoiceNumber = `INV-${String(nextVal).padStart(4, '0')}`;
+    return { nextInvoiceNumber };
+  }
+
   async create(user: AuthenticatedUser, dto: CreateInvoiceDto) {
+    const rawIssue = dto.issueDate || dto.issuedAt;
+    const rawDue = dto.dueDate || dto.dueAt;
+    const issuedAt = rawIssue ? new Date(rawIssue) : new Date();
+    const dueAt = rawDue ? new Date(rawDue) : new Date();
+
+    if (dueAt < issuedAt) {
+      throw new BadRequestException('Due date must be after issue date');
+    }
+
     const prepared = await this.prepare(user, dto);
-    return this.prisma.$transaction(async (transaction) => {
-      const year = prepared.issuedAt.getUTCFullYear();
-      const sequence = await transaction.invoiceSequence.upsert({
+
+    const invoiceNumber = (dto.invoiceNumber || '').trim();
+    if (invoiceNumber) {
+      const existing = await this.prisma.invoice.findFirst({
         where: {
-          organizationId_year: { organizationId: user.organizationId, year },
+          OR: [
+            { invoiceNumber },
+            { organizationId: user.organizationId, invoiceNumber },
+          ],
         },
-        create: { organizationId: user.organizationId, year, nextValue: 1 },
-        update: { nextValue: { increment: 1 } },
       });
-      const invoiceNumber = `INV-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
+
+      if (existing) {
+        throw new ConflictException('Invoice number already exists');
+      }
+    }
+
+    return this.prisma.$transaction(async (transaction) => {
+      let finalInvoiceNumber = invoiceNumber;
+      if (!finalInvoiceNumber) {
+        const year = prepared.issuedAt.getUTCFullYear();
+        const sequence = await transaction.invoiceSequence.upsert({
+          where: {
+            organizationId_year: { organizationId: user.organizationId, year },
+          },
+          create: { organizationId: user.organizationId, year, nextValue: 1 },
+          update: { nextValue: { increment: 1 } },
+        });
+        finalInvoiceNumber = `INV-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
+      }
+
       const invoice = await transaction.invoice.create({
         data: {
           ...prepared.invoiceData,
           organizationId: user.organizationId,
-          invoiceNumber,
+          invoiceNumber: finalInvoiceNumber,
           createdById: user.userId,
           items: { create: prepared.items },
         },
@@ -85,7 +140,13 @@ export class InvoicesService {
         invoiceId: invoice.id,
         actorId: user.userId,
         action: 'INVOICE_CREATED',
-        details: { invoiceNumber },
+        details: { invoiceNumber: finalInvoiceNumber },
+      });
+      await this.notifications.createInvoiceCreated(transaction, {
+        organizationId: user.organizationId,
+        userId: user.userId,
+        invoiceId: invoice.id,
+        invoiceNumber: finalInvoiceNumber,
       });
       await this.notifications.createInvoiceCreated(transaction, {
         organizationId: user.organizationId,
@@ -201,14 +262,16 @@ export class InvoicesService {
       throw new BadRequestException('clientName is required when clientId is not provided');
     }
 
-    const issuedAt = dto.issuedAt ? new Date(dto.issuedAt) : new Date();
-    const dueAt = new Date(dto.dueAt);
+    const rawIssue = dto.issueDate || dto.issuedAt;
+    const rawDue = dto.dueDate || dto.dueAt;
+    const issuedAt = rawIssue ? new Date(rawIssue) : new Date();
+    const dueAt = rawDue ? new Date(rawDue) : new Date();
     if (dueAt < issuedAt) {
-      throw new BadRequestException('dueAt must be on or after issuedAt');
+      throw new BadRequestException('Due date must be after issue date');
     }
     let totals;
     try {
-      totals = calculateInvoice(dto.items, {
+      totals = calculateInvoice(dto.items || [], {
         taxRate: dto.taxRate,
         globalDiscountType: dto.globalDiscountType,
         globalDiscountValue: dto.globalDiscountValue,
@@ -227,7 +290,7 @@ export class InvoicesService {
       'organizationId' | 'invoiceNumber' | 'createdById'
     > = {
       clientId: client?.id ?? null,
-      currency: dto.currency,
+      currency: dto.currency || 'USD',
       issuedAt,
       dueAt,
       subtotal: totals.subtotal,
@@ -272,7 +335,10 @@ export class InvoicesService {
     dto: UpdateInvoiceDto,
   ): CreateInvoiceDto {
     return {
-      clientId: dto.clientId ?? current.clientId ?? undefined,
+      clientId: dto.clientId ?? current.clientId ?? '',
+      invoiceNumber: current.invoiceNumber,
+      issueDate: dto.issuedAt ?? current.issuedAt.toISOString(),
+      dueDate: dto.dueAt ?? current.dueAt.toISOString(),
       clientName: dto.clientName ?? current.clientName,
       clientCompany: dto.clientCompany ?? current.clientCompany ?? undefined,
       clientEmail: dto.clientEmail ?? current.clientEmail ?? undefined,

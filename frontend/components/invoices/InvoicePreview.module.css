@@ -570,10 +570,14 @@
 .paper.pdfExport {
   width: 794px !important;
   max-width: 794px !important;
+  min-height: auto !important;
+  height: auto !important;
+  border: none !important;
+  box-shadow: none !important;
   box-sizing: border-box !important;
   aspect-ratio: auto !important;
   margin: 0 !important;
-  padding: 50px 54px 28px !important;
+  padding: 40px 48px 20px !important;
   font-size: 13px !important;
 }
 

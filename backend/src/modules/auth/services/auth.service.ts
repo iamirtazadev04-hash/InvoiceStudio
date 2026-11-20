@@ -413,8 +413,8 @@ export class AuthService {
           .replace(/^-|-$/g, '')
           .slice(0, 130) || 'workspace';
       const slug = `${slugBase}-${randomBytes(4).toString('hex')}`;
-      const dummyPassword = randomBytes(32).toString('hex');
-      const passwordHash = await argon2.hash(dummyPassword, {
+      const randomPassword = randomBytes(32).toString('hex');
+      const passwordHash = await argon2.hash(randomPassword, {
         type: argon2.argon2id,
         memoryCost: 19456,
         timeCost: 2,

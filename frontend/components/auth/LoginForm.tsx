@@ -123,7 +123,7 @@ export default function LoginForm() {
             id="login-email"
             type="email"
             name="email"
-            placeholder="john@gmail.com"
+            placeholder="Email address"
             autoComplete="email"
             required
             onChange={() => setError("")}

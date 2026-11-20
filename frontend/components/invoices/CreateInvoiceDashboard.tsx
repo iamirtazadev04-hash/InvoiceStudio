@@ -5,9 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
 import { createClient, listClients, type BackendClient } from "../../lib/api/clients";
-import { createInvoice } from "../../lib/api/invoices";
+import { createInvoice, getNextInvoiceNumber } from "../../lib/api/invoices";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/invoice";
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
+import { getSettings } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import { calculateInvoice } from "../../lib/invoice/calculations";
@@ -21,7 +25,7 @@ import {
 } from "../../lib/invoice/theme";
 import type { Invoice } from "../../lib/invoice/types";
 import InvoicePreview from "./InvoicePreview";
-import SegmentedDateInput from "./SegmentedDateInput";
+import InvoiceDatePicker from "./InvoiceDatePicker";
 import segmentStyles from "./SegmentedDateInput.module.css";
 
 interface ClientOption {
@@ -40,15 +44,60 @@ interface ItemRow {
   rate: number;
 }
 
-const DEFAULT_FALLBACK_CLIENT: ClientOption = {
-  id: "client-olivia",
-  name: "Olivia Rhye",
-  email: "olivia@rhye.design",
-  address: "18 Market Street, San Francisco, CA 94103",
-  initials: "OR",
+const EMPTY_CLIENT: ClientOption = {
+  id: "",
+  name: "",
+  email: "",
+  address: "",
+  initials: "",
 };
 
-const CLIENT_OPTIONS: ClientOption[] = [DEFAULT_FALLBACK_CLIENT];
+const CURRENCY_OPTIONS = [
+  { code: "USD", label: "USD ($)", symbol: "$" },
+  { code: "PKR", label: "PKR (₨)", symbol: "₨" },
+  { code: "EUR", label: "EUR (€)", symbol: "€" },
+  { code: "GBP", label: "GBP (£)", symbol: "£" },
+  { code: "INR", label: "INR (₹)", symbol: "₹" },
+  { code: "CAD", label: "CAD ($)", symbol: "CA$" },
+  { code: "AUD", label: "AUD ($)", symbol: "AU$" },
+  { code: "AED", label: "AED (AED)", symbol: "AED " },
+  { code: "SAR", label: "SAR (SAR)", symbol: "SAR " },
+  { code: "JPY", label: "JPY (¥)", symbol: "¥" },
+  { code: "CNY", label: "CNY (¥)", symbol: "¥" },
+  { code: "CHF", label: "CHF (CHF)", symbol: "CHF " },
+  { code: "SGD", label: "SGD ($)", symbol: "SG$" },
+  { code: "NZD", label: "NZD ($)", symbol: "NZ$" },
+  { code: "BRL", label: "BRL (R$)", symbol: "R$" },
+  { code: "ZAR", label: "ZAR (R)", symbol: "R " },
+];
+
+function getCurrencySymbol(currCode: string): string {
+  const found = CURRENCY_OPTIONS.find((c) => c.code === currCode);
+  return found ? found.symbol : currCode + " ";
+}
+
+const COUNTRIES = [
+  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria",
+  "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan",
+  "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia",
+  "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", "Congo", "Costa Rica",
+  "Croatia", "Cuba", "Cyprus", "Czech Republic", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt",
+  "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Fiji", "Finland", "France", "Gabon",
+  "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada", "Guatemala", "Guinea", "Guyana", "Haiti",
+  "Honduras", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy",
+  "Jamaica", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon",
+  "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives",
+  "Mali", "Malta", "Mauritania", "Mauritius", "Mexico", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco",
+  "Mozambique", "Myanmar", "Namibia", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea",
+  "North Macedonia", "Norway", "Oman", "Pakistan", "Palestine", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines",
+  "Poland", "Portugal", "Qatar", "Romania", "Russia", "Rwanda", "Saudi Arabia", "Senegal", "Serbia", "Seychelles",
+  "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Somalia", "South Africa", "South Korea", "Spain", "Sri Lanka", "Sudan",
+  "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Trinidad and Tobago", "Tunisia",
+  "Turkey", "Turkmenistan", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan", "Vatican City",
+  "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
+];
+
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const ACCENT_COLORS = [
   { label: "White", value: "#FFFFFF", bg: "#FFFFFF", border: "#D4D4D8" },
@@ -63,19 +112,44 @@ export default function CreateInvoiceDashboard() {
   const searchInputId = useId();
 
   // Workspace & User
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userName, setUserName] = useState("Account");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [userRole, setUserRole] = useState("Member");
+  const [userRole, setUserRole] = useState("");
 
-  // Form State
-  const [clientOptions, setClientOptions] = useState<ClientOption[]>(CLIENT_OPTIONS);
-  const [selectedClientId, setSelectedClientId] = useState<string>("client-olivia");
+  const todayIso = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const initialDueIso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toISOString().split("T")[0];
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    trigger,
+    formState: { errors, isValid },
+  } = useForm<InvoiceFormValues>({
+    resolver: zodResolver(invoiceSchema),
+    mode: "onBlur",
+    defaultValues: {
+      clientId: "",
+      invoiceNumber: "",
+      issueDate: todayIso,
+      dueDate: initialDueIso,
+    },
+  });
+
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
-  const [issueDate, setIssueDate] = useState<string>("");
-  const [dueDate, setDueDate] = useState<string>("");
-  const issueDateInputRef = useRef<HTMLInputElement>(null);
-  const dueDateInputRef = useRef<HTMLInputElement>(null);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const [issueDate, setIssueDate] = useState<string>(todayIso);
+  const [dueDate, setDueDate] = useState<string>(initialDueIso);
   const colorInputRef = useRef<HTMLInputElement>(null);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [taxPercent, setTaxPercent] = useState<number>(0);
@@ -84,12 +158,38 @@ export default function CreateInvoiceDashboard() {
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
   const [noteToClient, setNoteToClient] = useState<string>("");
 
+  const handleQuickDueDate = (days: number) => {
+    const base = issueDate ? new Date(issueDate) : new Date();
+    base.setDate(base.getDate() + days);
+    const newDueDate = base.toISOString().split("T")[0];
+    setDueDate(newDueDate);
+    setValue("dueDate", newDueDate, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+    trigger("dueDate");
+  };
+
+  const isQuickDueActive = (days: number): boolean => {
+    if (!issueDate || !dueDate) return false;
+    const base = new Date(issueDate);
+    base.setDate(base.getDate() + days);
+    return base.toISOString().split("T")[0] === dueDate;
+  };
+
   // New Client Modal State
   const [isNewClientOpen, setIsNewClientOpen] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [newClientEmail, setNewClientEmail] = useState("");
   const [newClientAddress, setNewClientAddress] = useState("");
+  const [newClientCountry, setNewClientCountry] = useState("");
+  const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
+  const countryContainerRef = useRef<HTMLDivElement>(null);
+  const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string }>({});
   const [isCreatingClient, setIsCreatingClient] = useState(false);
+
+  const filteredCountries = useMemo(() => {
+    const q = newClientCountry.trim().toLowerCase();
+    if (!q) return COUNTRIES;
+    return COUNTRIES.filter((c) => c.toLowerCase().includes(q));
+  }, [newClientCountry]);
 
   // Sub-description visibility per item
   const [showSubdesc, setShowSubdesc] = useState<Record<string, boolean>>({});
@@ -137,15 +237,39 @@ export default function CreateInvoiceDashboard() {
       }
 
       try {
-        const profile = await fetchUserProfile();
-        if (active && profile) {
-          if (profile.name && profile.name !== "Account") setUserName(profile.name);
-          setUserPhotoURL(profile.photoURL);
-          if (profile.organizationName && profile.organizationName !== "My workspace") {
-            setWorkspaceName(profile.organizationName);
+        const [profile, settings] = await Promise.allSettled([
+          fetchUserProfile(),
+          getSettings(),
+        ]);
+        if (active && profile.status === "fulfilled" && profile.value) {
+          setUserName(profile.value.name ?? "");
+          setUserPhotoURL(profile.value.photoURL);
+          setWorkspaceName(profile.value.organizationName ?? "");
+          setUserRole(profile.value.organizationRole ?? "");
+        }
+        if (active && settings.status === "fulfilled" && settings.value) {
+          const s = settings.value;
+          if (s.businessName) {
+            setWorkspaceName(s.businessName);
           }
-          if (profile.organizationRole && profile.organizationRole !== "Member") {
-            setUserRole(profile.organizationRole);
+          if (s.defaultCurrency) {
+            const code = s.defaultCurrency.split(" ")[0].trim();
+            if (code) {
+              setCurrency(code);
+            }
+          }
+          if (s.invoicePrefix && !invoiceNumber) {
+            const initialInv = `${s.invoicePrefix.trim()}0001`;
+            setInvoiceNumber(initialInv);
+            setValue("invoiceNumber", initialInv, { shouldValidate: true });
+          }
+          if (s.defaultTaxRate !== null && s.defaultTaxRate !== undefined) {
+            const rateVal = Number(s.defaultTaxRate);
+            const percent = rateVal <= 1 && rateVal > 0 ? rateVal * 100 : rateVal;
+            setTaxPercent(percent);
+          }
+          if (s.defaultNotes) {
+            setNoteToClient(s.defaultNotes);
           }
         }
       } catch {
@@ -157,27 +281,36 @@ export default function CreateInvoiceDashboard() {
         const token = getAccessToken();
         if (!token) return;
         const fetched = await listClients();
-        if (active && fetched.length > 0) {
+        if (active) {
           const mapped: ClientOption[] = fetched.map((bc) => ({
             id: bc.id,
             name: bc.name,
-            email: bc.email ?? `${bc.name.toLowerCase().replace(/\s+/g, "")}@example.com`,
-            address: bc.address ?? "Standard Billing Address",
+            email: bc.email ?? "",
+            address: bc.address ?? "",
             initials:
               bc.name
                 .split(" ")
                 .map((n) => n[0])
                 .slice(0, 2)
                 .join("")
-                .toUpperCase() || "CL",
+                .toUpperCase() || "",
           }));
           setClientOptions(mapped);
-          if (mapped[0]) {
-            setSelectedClientId(mapped[0].id);
-          }
         }
       } catch {
-        // fallback to default client options
+        // clients could not be loaded
+      }
+
+      try {
+        const nextNum = await getNextInvoiceNumber();
+        if (active && nextNum) {
+          setInvoiceNumber(nextNum);
+          setValue("invoiceNumber", nextNum, { shouldValidate: true });
+        }
+      } catch {}
+
+      if (active) {
+        trigger();
       }
     }
     loadData();
@@ -186,44 +319,148 @@ export default function CreateInvoiceDashboard() {
     };
   }, []);
 
-  // Line items (empty by default; grey hints show when fields are blank)
+  // Handle Global Search & Country dropdown click outside and keyboard shortcuts
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setIsSearchFocused(false);
+      }
+      if (countryContainerRef.current && !countryContainerRef.current.contains(event.target as Node)) {
+        setIsCountryDropdownOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const searchInput = document.getElementById(searchInputId) as HTMLInputElement | null;
+        searchInput?.focus();
+        setIsSearchFocused(true);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [searchInputId]);
+
+  const globalSearchResults = useMemo(() => {
+    const q = globalSearchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const results: Array<{ id: string; title: string; subtitle: string; type: string; onSelect: () => void }> = [];
+
+    // Match clients
+    clientOptions.forEach((client) => {
+      if (client.name.toLowerCase().includes(q) || client.email.toLowerCase().includes(q)) {
+        results.push({
+          id: `client-${client.id}`,
+          title: client.name,
+          subtitle: client.email || "Client",
+          type: "Client",
+          onSelect: () => {
+            setSelectedClientId(client.id);
+            setGlobalSearchQuery("");
+            setIsSearchFocused(false);
+          },
+        });
+      }
+    });
+
+    // Match templates
+    const templates = [
+      { name: "Aclonica (Studio)", value: "studio" },
+      { name: "Inter (Minimal)", value: "minimal" },
+      { name: "Archivo Black (Bold)", value: "bold" },
+      { name: "IBM Plex Sans (Essential)", value: "essential" },
+      { name: "Playfair Display (Editorial)", value: "editorial" },
+      { name: "Space Grotesk (Technical)", value: "technical" },
+      { name: "Cormorant Garamond (Classic)", value: "classic" },
+      { name: "Fraunces (Friendly)", value: "friendly" },
+    ];
+    templates.forEach((t) => {
+      if (t.name.toLowerCase().includes(q)) {
+        results.push({
+          id: `template-${t.value}`,
+          title: t.name,
+          subtitle: "Typography preset",
+          type: "Template",
+          onSelect: () => {
+            setFontPreset(t.value);
+            setAccentColor(getInvoiceFontPreset(t.value).accent);
+            setGlobalSearchQuery("");
+            setIsSearchFocused(false);
+          },
+        });
+      }
+    });
+
+    // Match invoice number
+    if (invoiceNumber.toLowerCase().includes(q) || "invoice".includes(q)) {
+      results.push({
+        id: "curr-inv",
+        title: invoiceNumber || "Current Invoice",
+        subtitle: "Active invoice draft",
+        type: "Invoice",
+        onSelect: () => {
+          setGlobalSearchQuery("");
+          setIsSearchFocused(false);
+        },
+      });
+    }
+
+    return results;
+  }, [globalSearchQuery, clientOptions, invoiceNumber]);
+
   const [items, setItems] = useState<ItemRow[]>([
     {
       id: "item-1",
       description: "",
-      quantity: 0,
-      rate: 0,
-    },
-    {
-      id: "item-2",
-      description: "",
-      quantity: 0,
+      quantity: 1,
       rate: 0,
     },
   ]);
 
   async function handleCreateClient(e: React.FormEvent) {
     e.preventDefault();
-    if (!newClientName.trim()) return;
+    const errors: { name?: string; email?: string } = {};
+
+    const trimmedName = newClientName.trim();
+    if (!trimmedName) {
+      errors.name = "Client / Company Name is required.";
+    }
+
+    const trimmedEmail = newClientEmail.trim().toLowerCase();
+    if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setClientErrors(errors);
+      return;
+    }
+
+    setClientErrors({});
     setIsCreatingClient(true);
     try {
-      const trimmed = newClientName.trim();
       const initials =
-        trimmed
+        trimmedName
           .split(" ")
           .map((n) => n[0])
           .slice(0, 2)
           .join("")
-          .toUpperCase() || "CL";
+          .toUpperCase() || "";
+
+      const formattedAddress = newClientCountry.trim();
 
       let createdId = "client-" + Date.now();
       const token = getAccessToken();
       if (token) {
         try {
           const bc = await createClient({
-            name: trimmed,
-            email: newClientEmail.trim() || undefined,
-            address: newClientAddress.trim() || undefined,
+            name: trimmedName,
+            email: trimmedEmail || undefined,
+            address: formattedAddress,
           });
           createdId = bc.id;
         } catch (err) {
@@ -233,20 +470,21 @@ export default function CreateInvoiceDashboard() {
 
       const newC: ClientOption = {
         id: createdId,
-        name: trimmed,
-        email:
-          newClientEmail.trim() ||
-          `${trimmed.toLowerCase().replace(/\s+/g, "")}@example.com`,
-        address: newClientAddress.trim() || "Standard Billing Address",
+        name: trimmedName,
+        email: trimmedEmail,
+        address: formattedAddress,
         initials,
       };
 
       setClientOptions((prev) => [newC, ...prev]);
       setSelectedClientId(newC.id);
+      setValue("clientId", newC.id, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
       setIsNewClientOpen(false);
       setNewClientName("");
       setNewClientEmail("");
       setNewClientAddress("");
+      setNewClientCountry("");
+      setClientErrors({});
     } finally {
       setIsCreatingClient(false);
     }
@@ -257,7 +495,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   const selectedClient = useMemo(
-    () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? DEFAULT_FALLBACK_CLIENT,
+    () => clientOptions.find((c) => c.id === selectedClientId) ?? EMPTY_CLIENT,
     [clientOptions, selectedClientId]
   );
 
@@ -270,11 +508,20 @@ export default function CreateInvoiceDashboard() {
     [invoiceThemeSelection],
   );
 
+  const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
+
+  const validItems = useMemo(() => {
+    const filled = items.filter(
+      (it) => it.description.trim() !== "" || it.rate > 0
+    );
+    return filled.length > 0 ? filled : items.slice(0, 1);
+  }, [items]);
+
   const previewInvoice = useMemo<Invoice>(
     () => ({
       id: "draft",
       invoiceNumber: invoiceNumber.trim() || "Draft",
-      currency: "USD",
+      currency: currency,
       issuedAt: issueDate,
       dueAt: dueDate,
       sender: { name: workspaceName },
@@ -283,15 +530,9 @@ export default function CreateInvoiceDashboard() {
         email: selectedClient.email,
         address: selectedClient.address,
       },
-      items: (items.some((it) => it.description.trim() || it.rate > 0)
-        ? items
-        : [
-            { id: "preview-1", description: "Brand strategy workshop", quantity: 1, rate: 500 },
-            { id: "preview-2", description: "Visual identity refinements", quantity: 3, rate: 120 },
-          ]
-      ).map((item) => ({
+      items: validItems.map((item) => ({
         id: item.id,
-        description: item.description,
+        description: item.description.trim() || "Item",
         quantity: item.quantity > 0 ? item.quantity : 1,
         unitPrice: item.rate,
       })),
@@ -306,10 +547,11 @@ export default function CreateInvoiceDashboard() {
       workspaceName,
       invoiceThemeSelection,
       invoiceNumber,
+      currency,
       issueDate,
       dueDate,
       selectedClient,
-      items,
+      validItems,
       discountPercent,
       taxPercent,
       noteToClient,
@@ -343,9 +585,6 @@ export default function CreateInvoiceDashboard() {
     return taxableAmount + taxAmount;
   }, [taxableAmount, taxAmount]);
 
-  const hasUserItems = useMemo(() => {
-    return items.some((it) => it.description.trim() !== "" || it.rate > 0);
-  }, [items]);
 
   function handleAddItem() {
     setItems((prev) => [
@@ -359,8 +598,14 @@ export default function CreateInvoiceDashboard() {
     ]);
   }
 
+  const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
+
   function handleRemoveItem(id: string) {
-    if (items.length <= 1) return;
+    if (items.length <= 1) {
+      setDeleteWarning("At least one item is required");
+      setTimeout(() => setDeleteWarning(null), 2000);
+      return;
+    }
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
@@ -371,6 +616,14 @@ export default function CreateInvoiceDashboard() {
   }
 
   async function handleSaveDraft() {
+    if (!selectedClientId) {
+      setFormError("Select a client first.");
+      return;
+    }
+    if (!invoiceNumber.trim()) {
+      setFormError("Invoice number is required.");
+      return;
+    }
     if (issueDate && !isValidIsoDate(issueDate)) {
       setFormError("Enter a valid issue date.");
       return;
@@ -391,14 +644,16 @@ export default function CreateInvoiceDashboard() {
       const finalDue = dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0];
       const isoIssue = new Date(finalIssue).toISOString();
       const isoDue = new Date(finalDue).toISOString();
-      const newInvoiceNumber = invoiceNumber.trim() || `INV#${Math.floor(Math.random() * 90 + 10)}`;
-      const finalTotal = hasUserItems ? totalDue : 860;
+      const newInvoiceNumber = invoiceNumber.trim();
+      const finalTotal = totalDue;
+
+      const finalItems = items.filter((it) => it.description.trim() || it.rate > 0);
 
       const newInvoiceRecord = {
         id: "inv-" + Date.now(),
         invoiceNumber: newInvoiceNumber,
         status: "DRAFT" as const,
-        currency: "USD",
+        currency: currency,
         clientName: selectedClient.name,
         clientEmail: selectedClient.email || null,
         totalAmount: finalTotal,
@@ -423,29 +678,31 @@ export default function CreateInvoiceDashboard() {
       if (token) {
         try {
           await createInvoice({
+            clientId: selectedClientId,
+            invoiceNumber: newInvoiceNumber,
             clientName: selectedClient.name,
             clientEmail: selectedClient.email || undefined,
             clientAddress: selectedClient.address || undefined,
-            currency: "USD",
-            issuedAt: isoIssue || undefined,
+            currency: currency,
+            issuedAt: isoIssue,
+            issueDate: isoIssue,
             dueAt: isoDue,
+            dueDate: isoDue,
             paymentTerms: paymentTerms || undefined,
             notes: noteToClient || undefined,
             taxRate: taxPercent > 0 ? taxPercent / 100 : undefined,
-            items: (hasUserItems
-              ? items.filter((it) => it.description.trim() || it.rate > 0)
-              : [
-                  { id: "1", description: "Brand strategy workshop", quantity: 1, rate: 500 },
-                  { id: "2", description: "Visual identity refinements", quantity: 3, rate: 120 },
-                ]
-            ).map((it) => ({
-              description: it.description || "Service item",
+            items: finalItems.map((it) => ({
+              description: it.description.trim(),
               quantity: it.quantity > 0 ? it.quantity : 1,
               unitPrice: it.rate >= 0 ? it.rate : 0,
             })),
           });
-        } catch (apiError) {
-          console.warn("Backend sync failed, saved locally", apiError);
+        } catch (apiError: any) {
+          console.warn("Backend sync failed:", apiError);
+          const errorMsg = apiError?.message || "Failed to save invoice to backend";
+          setFormError(errorMsg);
+          setIsSaving(false);
+          return;
         }
       }
 
@@ -520,7 +777,6 @@ export default function CreateInvoiceDashboard() {
                     className={styles.navIcon}
                   />
                   <span>Invoices</span>
-                  <span className={styles.navBadge}>12</span>
                 </Link>
                 <Link
                   href="/create"
@@ -610,7 +866,7 @@ export default function CreateInvoiceDashboard() {
       <main className={styles.main}>
         {/* Topbar */}
         <header className={styles.topbar}>
-          <div className={styles.searchWrap}>
+          <div className={styles.searchWrap} ref={searchContainerRef}>
             <img
               src="/figma/dashboard/search.svg"
               alt=""
@@ -621,8 +877,50 @@ export default function CreateInvoiceDashboard() {
               type="text"
               placeholder="Search anything..."
               className={styles.searchInput}
+              value={globalSearchQuery}
+              onChange={(e) => {
+                setGlobalSearchQuery(e.target.value);
+                setIsSearchFocused(true);
+              }}
+              onFocus={() => setIsSearchFocused(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  if (globalSearchResults.length > 0) {
+                    globalSearchResults[0].onSelect();
+                  } else if (globalSearchQuery.trim()) {
+                    router.push(`/dashboard?q=${encodeURIComponent(globalSearchQuery.trim())}`);
+                  }
+                } else if (e.key === "Escape") {
+                  setIsSearchFocused(false);
+                }
+              }}
             />
             <kbd className={styles.searchKbd}>⌘K</kbd>
+
+            {isSearchFocused && globalSearchQuery.trim().length > 0 && (
+              <div className={styles.searchDropdown} role="listbox">
+                {globalSearchResults.length > 0 ? (
+                  globalSearchResults.map((res) => (
+                    <button
+                      key={res.id}
+                      type="button"
+                      className={styles.searchResultItem}
+                      onClick={res.onSelect}
+                    >
+                      <div className={styles.searchResultText}>
+                        <span className={styles.searchResultTitle}>{res.title}</span>
+                        <span className={styles.searchResultSubtitle}>{res.subtitle}</span>
+                      </div>
+                      <span className={styles.searchResultType}>{res.type}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className={styles.searchNoResults}>
+                    No results found for &ldquo;{globalSearchQuery}&rdquo;
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className={styles.topbarActions}>
@@ -658,8 +956,8 @@ export default function CreateInvoiceDashboard() {
               <button
                 type="button"
                 className={styles.btnSaveDraft}
-                onClick={handleSaveDraft}
-                disabled={isSaving}
+                onClick={handleSubmit(handleSaveDraft)}
+                disabled={isSaving || !isValid}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -717,9 +1015,14 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="client-select"
-                        className={styles.selectInput}
+                        className={`${styles.selectInput} ${errors.clientId ? styles.inputError : ""}`}
                         value={selectedClientId}
-                        onChange={(e) => setSelectedClientId(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedClientId(val);
+                          setValue("clientId", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        }}
+                        onBlur={() => trigger("clientId")}
                       >
                         {clientOptions.length === 0 && (
                           <option value="">No clients yet (click &ldquo;+ New client&rdquo;)</option>
@@ -744,6 +1047,9 @@ export default function CreateInvoiceDashboard() {
                       <span>New client</span>
                     </button>
                   </div>
+                  {errors.clientId && (
+                    <span className={styles.fieldError}>{errors.clientId.message}</span>
+                  )}
                 </div>
 
                 {/* Client Detail Sub-box */}
@@ -762,75 +1068,94 @@ export default function CreateInvoiceDashboard() {
                     <input
                       id="inv-num"
                       type="text"
-                      placeholder="INV#16"
-                      className={styles.textInput}
+                      placeholder="Invoice number"
+                      autoComplete="off"
+                      maxLength={20}
+                      className={`${styles.textInput} ${errors.invoiceNumber ? styles.inputError : ""}`}
                       value={invoiceNumber}
-                      onChange={(e) => setInvoiceNumber(e.target.value)}
+                      onChange={(e) => {
+                        const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
+                        setInvoiceNumber(sanitized);
+                        setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                      }}
+                      onBlur={() => {
+                        const trimmed = invoiceNumber.trim();
+                        setInvoiceNumber(trimmed);
+                        setValue("invoiceNumber", trimmed, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger("invoiceNumber");
+                      }}
                     />
+                    {errors.invoiceNumber && (
+                      <span className={styles.fieldError}>{errors.invoiceNumber.message}</span>
+                    )}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="issue-date" className={styles.fieldLabel}>Issue date</label>
-                    <div
-                      className={styles.datePickerTrigger}
-                      onClick={() => {
-                        try {
-                          issueDateInputRef.current?.showPicker?.();
-                        } catch {}
+                    <InvoiceDatePicker
+                      id="issue-date"
+                      label="Issue date"
+                      value={issueDate}
+                      displayValue={issueDate ? formatDate(issueDate) : "Today"}
+                      onChange={(val) => {
+                        setIssueDate(val);
+                        setValue("issueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger(["issueDate", "dueDate"]);
                       }}
-                    >
-                      <span className={issueDate ? styles.dateDisplayText : styles.dateDisplayTextPlaceholder}>
-                        {issueDate ? formatDate(issueDate) : "Nov 01, 2026"}
-                      </span>
-                      <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={styles.calendarIconImg} />
-                      <input
-                        ref={issueDateInputRef}
-                        id="issue-date"
-                        type="date"
-                        className={styles.hiddenNativeDate}
-                        value={issueDate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setIssueDate(val);
-                          if (val && dueDate && dueDate < val) {
-                            setDueDate(val);
-                          }
-                        }}
-                      />
-                    </div>
+                      triggerClassName={styles.datePickerTrigger}
+                      labelClassName={styles.fieldLabel}
+                      displayClassName={styles.dateDisplayText}
+                      placeholderClassName={styles.dateDisplayTextPlaceholder}
+                      iconClassName={styles.calendarIconImg}
+                    />
+                    {errors.issueDate && (
+                      <span className={styles.fieldError}>{errors.issueDate.message}</span>
+                    )}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="due-date" className={styles.fieldLabel}>Due date</label>
-                    <div
-                      className={styles.datePickerTrigger}
-                      onClick={() => {
-                        try {
-                          dueDateInputRef.current?.showPicker?.();
-                        } catch {}
+                    <InvoiceDatePicker
+                      id="due-date"
+                      label="Due date"
+                      value={dueDate}
+                      displayValue={dueDate ? formatDate(dueDate) : "Select date"}
+                      minIso={issueDate || undefined}
+                      onChange={(val) => {
+                        setDueDate(val);
+                        setValue("dueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger("dueDate");
                       }}
-                    >
-                      <span className={dueDate ? styles.dateDisplayText : styles.dateDisplayTextPlaceholder}>
-                        {dueDate ? formatDate(dueDate) : "Nov 14, 2026"}
-                      </span>
-                      <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={styles.calendarIconImg} />
-                      <input
-                        ref={dueDateInputRef}
-                        id="due-date"
-                        type="date"
-                        min={issueDate || undefined}
-                        className={styles.hiddenNativeDate}
-                        value={dueDate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (issueDate && val && val < issueDate) {
-                            setDueDate(issueDate);
-                          } else {
-                            setDueDate(val);
-                          }
-                        }}
-                      />
+                      triggerClassName={styles.datePickerTrigger}
+                      labelClassName={styles.fieldLabel}
+                      displayClassName={styles.dateDisplayText}
+                      placeholderClassName={styles.dateDisplayTextPlaceholder}
+                      iconClassName={styles.calendarIconImg}
+                    />
+                    <div className={styles.quickDueDates}>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(7) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(7)}
+                      >
+                        Net 7
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(15) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(15)}
+                      >
+                        Net 15
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(30) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(30)}
+                      >
+                        Net 30
+                      </button>
                     </div>
+                    {errors.dueDate && (
+                      <span className={styles.fieldError}>{errors.dueDate.message}</span>
+                    )}
                   </div>
                 </div>
               </section>
@@ -846,10 +1171,11 @@ export default function CreateInvoiceDashboard() {
                       onChange={(e) => setCurrency(e.target.value)}
                       aria-label="Currency"
                     >
-                      <option value="USD">USD ($)</option>
-                      <option value="PKR">PKR (₨)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
+                      {CURRENCY_OPTIONS.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
                     </select>
                     <span className={styles.currencyBadgeChevron}>
                       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -868,17 +1194,13 @@ export default function CreateInvoiceDashboard() {
                     <span></span>
                   </div>
 
-                  {items.map((item, index) => {
+                  {items.map((item) => {
                     const q = item.quantity > 0 ? item.quantity : 1;
                     const rowTotal = item.rate > 0 ? q * item.rate : 0;
-                    const defaultDescPlaceholder =
-                      index === 0 ? "Brand strategy workshop" : index === 1 ? "Visual identity refinements" : "Item Name";
-                    const defaultQtyPlaceholder =
-                      index === 0 ? "1" : index === 1 ? "3" : "1";
-                    const defaultRatePlaceholder =
-                      index === 0 ? "500.00" : index === 1 ? "120.00" : "0.00";
-                    const defaultAmountDisplay =
-                      index === 0 ? "$500.00" : index === 1 ? "$360.00" : "$0.00";
+                    const defaultDescPlaceholder = "Item Name";
+                    const defaultQtyPlaceholder = "1";
+                    const defaultRatePlaceholder = "0.00";
+                    const defaultAmountDisplay = `${currencySymbol}0.00`;
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
 
                     return (
@@ -888,10 +1210,11 @@ export default function CreateInvoiceDashboard() {
                             type="text"
                             aria-label="Item name"
                             placeholder={defaultDescPlaceholder}
+                            maxLength={100}
                             className={styles.textInput}
                             value={item.description}
                             onChange={(e) =>
-                              handleUpdateItem(item.id, "description", e.target.value)
+                              handleUpdateItem(item.id, "description", e.target.value.slice(0, 100))
                             }
                           />
                           <input
@@ -911,7 +1234,7 @@ export default function CreateInvoiceDashboard() {
                             }
                           />
                           <div className={styles.rateInputWrap}>
-                            <span className={styles.rateSymbol}>$</span>
+                            <span className={styles.rateSymbol}>{currencySymbol}</span>
                             <input
                               type="number"
                               aria-label="Rate"
@@ -930,14 +1253,15 @@ export default function CreateInvoiceDashboard() {
                             />
                           </div>
                           <span className={isRowEmpty ? styles.itemAmountPlaceholder : styles.itemAmount}>
-                            {isRowEmpty ? defaultAmountDisplay : `$${rowTotal.toFixed(2)}`}
+                            {isRowEmpty ? defaultAmountDisplay : `${currencySymbol}${rowTotal.toFixed(2)}`}
                           </span>
                           <button
                             type="button"
-                            className={styles.btnDeleteRow}
+                            className={`${styles.btnDeleteRow} ${items.length <= 1 ? styles.btnDeleteRowDisabled : ""}`}
                             onClick={() => handleRemoveItem(item.id)}
                             aria-label="Delete item"
                             disabled={items.length <= 1}
+                            title={items.length <= 1 ? "At least one item is required" : "Delete item"}
                           >
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <polyline points="3 6 5 6 21 6"/>
@@ -949,10 +1273,11 @@ export default function CreateInvoiceDashboard() {
                           <input
                             type="text"
                             placeholder="Additional description or item details..."
+                            maxLength={150}
                             className={styles.textInput}
                             style={{ marginTop: 4, fontSize: "12.5px" }}
                             value={item.subDescription || ""}
-                            onChange={(e) => handleUpdateItem(item.id, "subDescription", e.target.value)}
+                            onChange={(e) => handleUpdateItem(item.id, "subDescription", e.target.value.slice(0, 150))}
                           />
                         ) : (
                           <button
@@ -974,6 +1299,12 @@ export default function CreateInvoiceDashboard() {
                   >
                     <span>+ Add another item</span>
                   </button>
+
+                  {deleteWarning && (
+                    <div className={styles.deleteWarningToast} role="alert">
+                      {deleteWarning}
+                    </div>
+                  )}
                 </div>
 
                 {/* Discount & Tax Dropdowns */}
@@ -1067,7 +1398,7 @@ export default function CreateInvoiceDashboard() {
                   <textarea
                     id="notes-textarea"
                     rows={2}
-                    placeholder="Thank you for trusting Jackson Studio with your brand."
+                    placeholder="Add a note for your client"
                     className={styles.textareaInput}
                     value={noteToClient}
                     onChange={(e) => setNoteToClient(e.target.value)}
@@ -1105,7 +1436,6 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.paperHeader}>
                     <div className={styles.paperBrand}>
                       <h4>{workspaceName}</h4>
-                      <p>Design with purpose.</p>
                     </div>
                     <div className={styles.paperInvoiceTitle}>INVOICE</div>
                   </div>
@@ -1120,13 +1450,13 @@ export default function CreateInvoiceDashboard() {
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div className={styles.paperMetaVal}>
-                        {invoiceNumber || "INV#16"}
+                        {invoiceNumber || "—"}
                       </div>
                       <div className={styles.paperMetaSub}>
-                        Issued {formatDate(issueDate) || "Nov 01, 2026"}
+                        Issued {formatDate(issueDate) || "—"}
                       </div>
                       <div className={styles.paperMetaSub}>
-                        Due {formatDate(dueDate) || "Nov 14, 2026"}
+                        Due {formatDate(dueDate) || "—"}
                       </div>
                     </div>
                   </div>
@@ -1137,40 +1467,53 @@ export default function CreateInvoiceDashboard() {
                       <span>DESCRIPTION</span>
                       <span>AMOUNT</span>
                     </div>
-                    {hasUserItems ? (
-                      items
-                        .filter((it) => it.description.trim() || it.rate > 0)
-                        .map((it) => (
-                          <div key={it.id} className={styles.paperTableRow}>
-                            <span>{it.description || "Untitled item"}</span>
-                            <strong>${(((it.quantity > 0 ? it.quantity : 1) * it.rate) || 0).toFixed(2)}</strong>
-                          </div>
-                        ))
-                    ) : (
-                      <>
-                        <div className={styles.paperTableRow}>
-                          <span>Brand strategy workshop</span>
-                          <strong>$500.00</strong>
+                    {items.map((it) => {
+                      const q = it.quantity > 0 ? it.quantity : 1;
+                      const rowTotal = it.rate > 0 ? q * it.rate : 0;
+                      return (
+                        <div key={it.id} className={styles.paperTableRow}>
+                          <span className={!it.description.trim() ? styles.paperItemEmpty : undefined}>
+                            {it.description.trim() || "⚠ Item name required"}
+                          </span>
+                          <strong>{currencySymbol}{rowTotal.toFixed(2)}</strong>
                         </div>
-                        <div className={styles.paperTableRow}>
-                          <span>Visual identity refinements</span>
-                          <strong>$360.00</strong>
-                        </div>
-                      </>
-                    )}
+                      );
+                    })}
                   </div>
+
+                  {/* Subtotal / Discount / Tax breakdown */}
+                  {(discountPercent > 0 || taxPercent > 0) && (
+                    <div className={styles.paperBreakdown}>
+                      <div className={styles.paperBreakdownRow}>
+                        <span>Subtotal</span>
+                        <span>{currencySymbol}{subtotal.toFixed(2)}</span>
+                      </div>
+                      {discountPercent > 0 && (
+                        <div className={styles.paperBreakdownRow}>
+                          <span>Discount ({discountPercent}%)</span>
+                          <span>−{currencySymbol}{discountAmount.toFixed(2)}</span>
+                        </div>
+                      )}
+                      {taxPercent > 0 && (
+                        <div className={styles.paperBreakdownRow}>
+                          <span>Tax ({taxPercent}%)</span>
+                          <span>+{currencySymbol}{taxAmount.toFixed(2)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Total row */}
                   <div className={styles.paperTotalRow}>
                     <span className={styles.paperTotalLabel}>Total due</span>
                     <span className={styles.paperTotalValue}>
-                      ${hasUserItems ? totalDue.toFixed(2) : "860.00"}
+                      {currencySymbol}{totalDue.toFixed(2)}
                     </span>
                   </div>
 
                   {/* Footer note */}
                   <div className={styles.paperFooterNote}>
-                    {noteToClient || "Thank you for trusting Jackson Studio with your brand."}
+                    {noteToClient}
                   </div>
                 </div>
               </section>
@@ -1278,53 +1621,137 @@ export default function CreateInvoiceDashboard() {
               <button
                 type="button"
                 className={styles.btnDeleteRow}
-                onClick={() => setIsNewClientOpen(false)}
+                onClick={() => {
+                  setIsNewClientOpen(false);
+                  setClientErrors({});
+                }}
                 aria-label="Close"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleCreateClient} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <form onSubmit={handleCreateClient} noValidate style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>Client / Company Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Acme Corp"
-                  className={styles.textInput}
+                  maxLength={60}
+                  placeholder="Client name"
+                  className={`${styles.textInput} ${clientErrors.name ? styles.inputError : ""}`}
                   value={newClientName}
-                  onChange={(e) => setNewClientName(e.target.value)}
+                  onChange={(e) => {
+                    setNewClientName(e.target.value.slice(0, 60));
+                    if (clientErrors.name) setClientErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
                 />
+                {clientErrors.name && (
+                  <span className={styles.fieldErrorMessage}>{clientErrors.name}</span>
+                )}
               </div>
 
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>Email Address</label>
                 <input
                   type="email"
-                  placeholder="e.g. billing@acme.com"
-                  className={styles.textInput}
+                  maxLength={80}
+                  placeholder="Email address"
+                  className={`${styles.textInput} ${clientErrors.email ? styles.inputError : ""}`}
                   value={newClientEmail}
-                  onChange={(e) => setNewClientEmail(e.target.value)}
+                  onChange={(e) => {
+                    setNewClientEmail(e.target.value.slice(0, 80));
+                    if (clientErrors.email) setClientErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                  onBlur={() => {
+                    const trimmed = newClientEmail.trim();
+                    if (trimmed && !EMAIL_REGEX.test(trimmed)) {
+                      setClientErrors((prev) => ({
+                        ...prev,
+                        email: "Please enter a valid email address",
+                      }));
+                    }
+                  }}
                 />
+                {clientErrors.email && (
+                  <span className={styles.fieldErrorMessage}>{clientErrors.email}</span>
+                )}
               </div>
 
               <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Billing Address</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 100 Market St, San Francisco, CA"
-                  className={styles.textInput}
-                  value={newClientAddress}
-                  onChange={(e) => setNewClientAddress(e.target.value)}
-                />
+                <label className={styles.fieldLabel}>Country</label>
+                <div className={styles.countrySelectWrap} ref={countryContainerRef}>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    placeholder="Select or type country"
+                    className={styles.countryInput}
+                    value={newClientCountry}
+                    onChange={(e) => {
+                      setNewClientCountry(e.target.value.slice(0, 60));
+                      setIsCountryDropdownOpen(true);
+                    }}
+                    onFocus={() => setIsCountryDropdownOpen(true)}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className={styles.countryChevronBtn}
+                    onClick={() => setIsCountryDropdownOpen((prev) => !prev)}
+                    tabIndex={-1}
+                    aria-label="Toggle country list"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      style={{
+                        transform: isCountryDropdownOpen ? "rotate(180deg)" : "rotate(0deg)",
+                        transition: "transform 0.2s ease",
+                      }}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+
+                  {isCountryDropdownOpen && (
+                    <div className={styles.countryDropdownMenu} role="listbox">
+                      {filteredCountries.length > 0 ? (
+                        filteredCountries.map((country) => (
+                          <button
+                            key={country}
+                            type="button"
+                            className={`${styles.countryOption} ${newClientCountry.toLowerCase() === country.toLowerCase() ? styles.countryOptionActive : ""}`}
+                            onClick={() => {
+                              setNewClientCountry(country);
+                              setIsCountryDropdownOpen(false);
+                            }}
+                          >
+                            <span>{country}</span>
+                            {newClientCountry.toLowerCase() === country.toLowerCase() && (
+                              <span className={styles.countryCheckmark}>✓</span>
+                            )}
+                          </button>
+                        ))
+                      ) : (
+                        <div className={styles.countryNoMatch}>No country found</div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className={styles.clientModalActions}>
                 <button
                   type="button"
                   className={styles.btnModalCancel}
-                  onClick={() => setIsNewClientOpen(false)}
+                  onClick={() => {
+                    setIsNewClientOpen(false);
+                    setClientErrors({});
+                  }}
                 >
                   Cancel
                 </button>
