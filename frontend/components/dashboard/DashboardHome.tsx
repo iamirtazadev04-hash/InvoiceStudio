@@ -10,8 +10,10 @@ import {
 } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
+import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
+import BrandLogo from "../ui/BrandLogo";
 
 const PAGE_SIZE = 5;
 
@@ -176,8 +178,25 @@ export default function DashboardHome() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+    } catch {}
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }
 
   useEffect(() => {
     function handlePointerDownOutside(e: MouseEvent) {
@@ -306,12 +325,9 @@ export default function DashboardHome() {
     setPage(1);
   }, [query, statusFilter]);
 
-  const workspaceInitials = workspaceName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "—";
+  const workspaceInfo = useMemo(() => {
+    return formatWorkspaceDisplay(workspaceName, displayName);
+  }, [workspaceName, displayName]);
 
   const metrics = useMemo(() => {
     const currency = invoices[0]?.currency ?? "USD";
@@ -390,7 +406,7 @@ export default function DashboardHome() {
   }
 
   return (
-    <div className="dashboard-page">
+    <div className={`dashboard-page${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
       <button
         className={`dash-scrim${mobileNavigationOpen ? " is-visible" : ""}`}
         type="button"
@@ -403,19 +419,33 @@ export default function DashboardHome() {
         className={`dash-sidebar${mobileNavigationOpen ? " is-open" : ""}`}
         aria-label="Workspace navigation"
       >
-        <Link className="dash-brand" href="/" aria-label="InvoiceStudio home">
-          Logo
-        </Link>
+        <div className="dash-sidebar-header">
+          <BrandLogo href="/dashboard" />
+          <button
+            className="dash-sidebar-toggle"
+            type="button"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={toggleSidebarCollapsed}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+            </svg>
+          </button>
+        </div>
 
         <div className="dash-sidebar-main">
           <div className="dash-workspace">
-            <span className="dash-workspace-avatar">{workspaceInitials}</span>
+            <span className="dash-workspace-avatar">{workspaceInfo.initials}</span>
             <div className="dash-workspace-copy">
               <small>WORKSPACE</small>
-              <strong>{workspaceName || "—"}</strong>
+              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
             <span className="dash-workspace-chevron" aria-hidden="true">
-              ⬍
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
             </span>
           </div>
 
@@ -428,6 +458,7 @@ export default function DashboardHome() {
                     className={`dash-nav-link${item.active ? " is-active" : ""}`}
                     href={item.href}
                     key={item.label}
+                    title={item.label}
                     onClick={() => setMobileNavigationOpen(false)}
                   >
                     <img src={item.icon} alt="" />
@@ -448,6 +479,7 @@ export default function DashboardHome() {
                     className="dash-nav-link"
                     href={item.href}
                     key={item.label}
+                    title={item.label}
                     onClick={() => setMobileNavigationOpen(false)}
                   >
                     <img src={item.icon} alt="" />

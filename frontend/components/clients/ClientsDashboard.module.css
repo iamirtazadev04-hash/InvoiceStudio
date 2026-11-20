@@ -49,72 +49,100 @@
 }
 
 .brandLogo {
-  font-size: 18px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
+  font-size: 19px;
+  font-weight: 400;
   color: #fff;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.brandLogo:hover {
+  opacity: 0.9;
 }
 
 .workspaceCard {
   display: flex;
   width: 100%;
-  height: 71px;
+  height: 68px;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--dash-line);
-  border-radius: 11px;
-  background: var(--dash-card-raised);
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1d1b18 0%, #161513 100%);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.workspaceCard:hover {
+  border-color: rgba(214, 197, 167, 0.25);
 }
 
 .workspaceAvatar {
   display: flex;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: #3b3329;
-  color: var(--dash-gold);
-  font-size: 14px;
-  font-weight: 700;
-  border: 1px solid rgba(214, 197, 167, 0.25);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #2c251d 0%, #1c1a17 100%);
+  color: #cbb592;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(214, 197, 167, 0.28);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
 }
 
 .workspaceCopy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
 }
 
 .workspaceCopy small {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 1.3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--dash-dim);
+  color: #a39582;
 }
 
 .workspaceCopy strong {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--dash-ink);
+  letter-spacing: -0.01em;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .chevronUpDown {
-  color: var(--dash-dim);
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c8273;
+  margin-left: auto;
+  opacity: 0.7;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.workspaceCard:hover .chevronUpDown {
+  opacity: 1;
+  color: #cbb592;
 }
 
 .navGroups {
@@ -167,6 +195,34 @@
   color: var(--dash-gold);
   border: 1px solid rgba(182, 155, 115, 0.4);
   font-weight: 500;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sidebarToggle {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebarToggle:hover {
+  color: var(--dash-gold);
+  border-color: rgba(182, 155, 115, 0.4);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .navIcon {
@@ -882,11 +938,84 @@
   font-weight: 700;
 }
 
+.dashboardCollapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.dashboardCollapsed .sidebar {
+  width: 72px;
+  padding: 18px 10px;
+  align-items: center;
+}
+
+.dashboardCollapsed .sidebarMain,
+.dashboardCollapsed .navGroups,
+.dashboardCollapsed .navGroup,
+.dashboardCollapsed .navList,
+.dashboardCollapsed .sidebarBottom {
+  width: 100%;
+  align-items: center;
+}
+
+.dashboardCollapsed .sidebarHeader {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboardCollapsed .brandLogo {
+  font-size: 0;
+  line-height: 0;
+}
+
+.dashboardCollapsed .brandLogo::before {
+  content: "IS";
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.dashboardCollapsed .workspaceCard {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.dashboardCollapsed .workspaceCopy,
+.dashboardCollapsed .chevronUpDown,
+.dashboardCollapsed .navHeading,
+.dashboardCollapsed .navLink span,
+.dashboardCollapsed .quickGuideCard,
+.dashboardCollapsed .profileCopy {
+  display: none;
+}
+
+.dashboardCollapsed .navLink {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.dashboardCollapsed .profileRow {
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.dashboardCollapsed .profileDotsBtn {
+  display: none;
+}
+
 @media (max-width: 1080px) {
-  .dashboard {
+  .dashboard,
+  .dashboardCollapsed {
     grid-template-columns: 1fr;
   }
-  .sidebar {
+  .sidebar,
+  .dashboardCollapsed .sidebar {
     display: none;
   }
   .metricsGrid {

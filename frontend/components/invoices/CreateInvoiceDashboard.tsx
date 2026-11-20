@@ -12,8 +12,10 @@ import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/inv
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
+import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
+import BrandLogo from "../ui/BrandLogo";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
 import {
@@ -202,6 +204,27 @@ export default function CreateInvoiceDashboard() {
   const [formError, setFormError] = useState<string>("");
   const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
   const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   // Load clients and query params on mount
   useEffect(() => {
@@ -739,29 +762,44 @@ export default function CreateInvoiceDashboard() {
       ? "Due date must be on or after the issue date."
       : "";
 
+  const workspaceInfo = useMemo(() => {
+    return formatWorkspaceDisplay(workspaceName, userName);
+  }, [workspaceName, userName]);
+
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
       {/* Sidebar Navigation */}
       <aside className={styles.sidebar}>
         <div className={styles.sidebarMain}>
-          {/* Logo */}
-          <Link href="/" className={styles.brandLogo} aria-label="InvoiceStudio Home">
-            Logo
-          </Link>
+          <div className={styles.sidebarHeader}>
+            <BrandLogo href="/dashboard" />
+            <button
+              type="button"
+              className={styles.sidebarToggle}
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+              </svg>
+            </button>
+          </div>
 
           {/* Workspace Switcher */}
           <button className={styles.workspaceCard} type="button">
-            <img
-              src="/figma/dashboard/avatar.png"
-              alt={workspaceName}
-              className={styles.workspaceAvatar}
-            />
+            <span className={styles.workspaceAvatar}>
+              {workspaceInfo.initials}
+            </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
-              <strong>{workspaceName}</strong>
+              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
             <span className={styles.chevronUpDown} aria-hidden="true">
-              ⬍
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
             </span>
           </button>
 
@@ -770,7 +808,7 @@ export default function CreateInvoiceDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>DASHBOARD</p>
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink}>
+                <Link href="/dashboard" className={styles.navLink} title="Invoices">
                   <img
                     src="/figma/dashboard/nav-invoices.svg"
                     alt=""
@@ -781,6 +819,7 @@ export default function CreateInvoiceDashboard() {
                 <Link
                   href="/create"
                   className={`${styles.navLink} ${styles.navLinkActive}`}
+                  title="Create Invoice"
                 >
                   <img
                     src="/figma/dashboard/nav-create.svg"
@@ -789,7 +828,7 @@ export default function CreateInvoiceDashboard() {
                   />
                   <span>Create Invoice</span>
                 </Link>
-                <Link href="/clients" className={styles.navLink}>
+                <Link href="/clients" className={styles.navLink} title="Clients">
                   <img
                     src="/figma/dashboard/nav-clients.svg"
                     alt=""
@@ -797,7 +836,7 @@ export default function CreateInvoiceDashboard() {
                   />
                   <span>Clients</span>
                 </Link>
-                <Link href="/templates" className={styles.navLink}>
+                <Link href="/templates" className={styles.navLink} title="Templates">
                   <img
                     src="/figma/dashboard/nav-templates.svg"
                     alt=""
@@ -811,7 +850,7 @@ export default function CreateInvoiceDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/settings" className={styles.navLink}>
+                <Link href="/settings" className={styles.navLink} title="Settings">
                   <img
                     src="/figma/dashboard/nav-settings.svg"
                     alt=""
@@ -819,7 +858,7 @@ export default function CreateInvoiceDashboard() {
                   />
                   <span>Settings</span>
                 </Link>
-                <Link href="/help" className={styles.navLink}>
+                <Link href="/help" className={styles.navLink} title="Help &amp; Support">
                   <img
                     src="/figma/dashboard/nav-help.svg"
                     alt=""
