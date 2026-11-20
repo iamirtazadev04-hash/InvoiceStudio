@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
+import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
+import BrandLogo from "../ui/BrandLogo";
 import styles from "./TemplatesDashboard.module.css";
 
 interface TemplateItem {
@@ -147,32 +149,31 @@ export default function TemplatesDashboard() {
   const displayedTemplates =
     activeTab === "all" ? TEMPLATES : TEMPLATES.slice(0, 3);
 
+  const workspaceInfo = useMemo(() => {
+    return formatWorkspaceDisplay(workspaceName, userName);
+  }, [workspaceName, userName]);
+
   return (
     <div className={styles.dashboard}>
       {/* Sidebar */}
       <aside className={styles.sidebar}>
         <div className={styles.sidebarMain}>
-          <Link href="/dashboard" className={styles.brandLogo}>
-            Logo
-          </Link>
+          <BrandLogo href="/dashboard" />
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>
-              {workspaceName
-                .split(/\s+/)
-                .filter(Boolean)
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join("")
-                .toUpperCase() || "—"}
+              {workspaceInfo.initials}
             </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
-              <strong>{workspaceName || "—"}</strong>
+              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
             <span className={styles.chevronUpDown} aria-hidden="true">
-              ▾
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
             </span>
           </button>
 

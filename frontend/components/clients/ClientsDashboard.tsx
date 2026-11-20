@@ -7,8 +7,10 @@ import styles from "./ClientsDashboard.module.css";
 import { listClients, createClient, type BackendClient } from "../../lib/api/clients";
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
+import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
+import BrandLogo from "../ui/BrandLogo";
 
 interface ClientRecord {
   id: string;
@@ -37,6 +39,27 @@ export default function ClientsDashboard() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Active" | "Overdue">("ALL");
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   // New Client Form State
   const [newClientName, setNewClientName] = useState("");
@@ -195,32 +218,44 @@ export default function ClientsDashboard() {
     document.body.removeChild(link);
   }
 
+  const workspaceInfo = useMemo(() => {
+    return formatWorkspaceDisplay(workspaceName, userName);
+  }, [workspaceName, userName]);
+
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
       {/* Sidebar */}
       <aside className={styles.sidebar}>
         <div className={styles.sidebarMain}>
-          <Link href="/dashboard" className={styles.brandLogo}>
-            Logo
-          </Link>
+          <div className={styles.sidebarHeader}>
+            <BrandLogo href="/dashboard" />
+            <button
+              type="button"
+              className={styles.sidebarToggle}
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+              </svg>
+            </button>
+          </div>
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>
-              {workspaceName
-                .split(/\s+/)
-                .filter(Boolean)
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join("")
-                .toUpperCase() || "—"}
+              {workspaceInfo.initials}
             </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
-              <strong>{workspaceName}</strong>
+              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
             <span className={styles.chevronUpDown} aria-hidden="true">
-              ▾
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m7 15 5 5 5-5" />
+                <path d="m7 9 5-5 5 5" />
+              </svg>
             </span>
           </button>
 
@@ -229,47 +264,24 @@ export default function ClientsDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>DASHBOARD</p>
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/dashboard" className={styles.navLink} title="Overview">
+                  <img src="/figma/dashboard/nav-invoices.svg" alt="" className={styles.navIcon} />
                   <span>Overview</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/dashboard" className={styles.navLink} title="Invoices">
+                  <img src="/figma/dashboard/nav-invoices.svg" alt="" className={styles.navIcon} />
                   <span>Invoices</span>
                 </Link>
-                <Link href="/create" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-create.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/create" className={styles.navLink} title="Create Invoice">
+                  <img src="/figma/dashboard/nav-create.svg" alt="" className={styles.navIcon} />
                   <span>Create Invoice</span>
                 </Link>
-                <Link
-                  href="/clients"
-                  className={`${styles.navLink} ${styles.navLinkActive}`}
-                >
-                  <img
-                    src="/figma/dashboard/nav-clients.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/clients" className={`${styles.navLink} ${styles.navLinkActive}`} title="Clients">
+                  <img src="/figma/dashboard/nav-clients.svg" alt="" className={styles.navIcon} />
                   <span>Clients</span>
                 </Link>
-                <Link href="/templates" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-templates.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/templates" className={styles.navLink} title="Templates">
+                  <img src="/figma/dashboard/nav-templates.svg" alt="" className={styles.navIcon} />
                   <span>Templates</span>
                 </Link>
               </div>
@@ -278,20 +290,12 @@ export default function ClientsDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/settings" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-settings.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/settings" className={styles.navLink} title="Settings">
+                  <img src="/figma/dashboard/nav-settings.svg" alt="" className={styles.navIcon} />
                   <span>Settings</span>
                 </Link>
-                <Link href="/help" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-help.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link href="/help" className={styles.navLink} title="Help & Support">
+                  <img src="/figma/dashboard/nav-help.svg" alt="" className={styles.navIcon} />
                   <span>Help &amp; Support</span>
                 </Link>
               </div>
