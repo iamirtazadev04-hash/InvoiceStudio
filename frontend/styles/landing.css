@@ -1802,7 +1802,7 @@ button:focus-visible {
   place-items: center;
   width: 24px;
   height: 24px;
-  color: var(--muted);
+  color: #ffffff;
   transition:
     color 180ms ease,
     transform 180ms ease;
