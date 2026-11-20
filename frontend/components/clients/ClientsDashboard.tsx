@@ -17,25 +17,24 @@ interface ClientRecord {
   initials: string;
   issueDate: string;
   dueDate: string;
-  amount: number;
-  status: "Active" | "Overdue";
+  amount: number | null;
+  status: string;
 }
 
-const INITIAL_CLIENTS: ClientRecord[] = [];
+const EMPTY_CLIENTS: ClientRecord[] = [];
 
 export default function ClientsDashboard() {
   const router = useRouter();
   const searchInputId = useId();
 
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userName, setUserName] = useState("Account");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [userRole, setUserRole] = useState("Member");
+  const [userRole, setUserRole] = useState("");
 
-  const [clients, setClients] = useState<ClientRecord[]>(INITIAL_CLIENTS);
+  const [clients, setClients] = useState<ClientRecord[]>(EMPTY_CLIENTS);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "Active" | "Overdue">("ALL");
-  const [currentPage, setCurrentPage] = useState(1);
   const [showAddModal, setShowAddModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -51,27 +50,46 @@ export default function ClientsDashboard() {
         .map((n) => n[0])
         .slice(0, 2)
         .join("")
-        .toUpperCase() || "CL";
+        .toUpperCase() || "";
     const dateStr = bc.createdAt
       ? new Date(bc.createdAt).toLocaleDateString("en-US", {
           month: "short",
           day: "2-digit",
           year: "numeric",
         })
-      : "Nov 07, 2026";
+      : "";
     return {
       id: bc.id,
       name: bc.name,
-      email: bc.email ?? `${bc.name.toLowerCase().replace(/\s+/g, "")}@example.com`,
+      email: bc.email ?? "",
       initials,
       issueDate: dateStr,
-      dueDate: "Nov 21, 2026",
-      amount: 1200.0,
-      status: "Active",
+      dueDate: "",
+      amount: null,
+      status: "",
     };
   }
 
-  // Fetch real clients from backend on mount
+  function localClientRecord(name: string, email: string, amount: number | null): ClientRecord {
+    const initials =
+      name
+        .split(" ")
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase() || "";
+    return {
+      id: `cl-${Date.now()}`,
+      name,
+      email,
+      initials,
+      issueDate: "",
+      dueDate: "",
+      amount,
+      status: "",
+    };
+  }
+
   useEffect(() => {
     let active = true;
     async function load() {
@@ -80,19 +98,18 @@ export default function ClientsDashboard() {
         if (active && profile) {
           setUserName(profile.name || profile.email.split("@")[0]);
           setUserPhotoURL(profile.photoURL);
-          setWorkspaceName(profile.organizationName || "My workspace");
-          setUserRole(profile.organizationRole || "Member");
+          setWorkspaceName(profile.organizationName ?? "");
+          setUserRole(profile.organizationRole ?? "");
         }
 
         const token = getAccessToken();
         if (!token) return;
         const fetched = await listClients();
-        if (active && fetched.length > 0) {
-          const records = fetched.map(backendToRecord);
-          setClients(records);
+        if (active) {
+          setClients(fetched.map(backendToRecord));
         }
       } catch {
-        // preserve existing mock data on offline
+        // clients could not be loaded
       }
     }
     load();
@@ -112,45 +129,32 @@ export default function ClientsDashboard() {
     });
   }, [clients, searchQuery, statusFilter]);
 
+  const totalBilled = clients.reduce((sum, client) => sum + (client.amount ?? 0), 0);
+
   async function handleAddClient(e: React.FormEvent) {
     e.preventDefault();
     if (!newClientName.trim()) return;
 
     setIsSaving(true);
-    const amountVal = parseFloat(newClientAmount) || 500.0;
+    const parsedAmount = Number.parseFloat(newClientAmount);
+    const amountVal = Number.isFinite(parsedAmount) ? parsedAmount : null;
+    const clientEmail = newClientEmail.trim();
 
     try {
       const token = getAccessToken();
       if (token) {
         const saved = await createClient({
           name: newClientName.trim(),
-          email: newClientEmail.trim() || undefined,
+          email: clientEmail || undefined,
         });
         const record = backendToRecord(saved);
         record.amount = amountVal;
         setClients((prev) => [record, ...prev]);
       } else {
-        const initials = newClientName
-          .trim()
-          .split(" ")
-          .map((n) => n[0])
-          .slice(0, 2)
-          .join("")
-          .toUpperCase() || "CL";
-
-        const newRecord: ClientRecord = {
-          id: `cl-${Date.now()}`,
-          name: newClientName.trim(),
-          email:
-            newClientEmail.trim() ||
-            `${newClientName.toLowerCase().replace(/\s+/g, "")}@example.com`,
-          initials,
-          issueDate: "Nov 07, 2026",
-          dueDate: "Nov 21, 2026",
-          amount: amountVal,
-          status: "Active",
-        };
-        setClients((prev) => [newRecord, ...prev]);
+        setClients((prev) => [
+          localClientRecord(newClientName.trim(), clientEmail, amountVal),
+          ...prev,
+        ]);
       }
 
       setNewClientName("");
@@ -158,28 +162,10 @@ export default function ClientsDashboard() {
       setNewClientAmount("");
       setShowAddModal(false);
     } catch {
-      // Fallback: save to local state if backend call fails
-      const initials = newClientName
-        .trim()
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase() || "CL";
-
-      const newRecord: ClientRecord = {
-        id: `cl-${Date.now()}`,
-        name: newClientName.trim(),
-        email:
-          newClientEmail.trim() ||
-          `${newClientName.toLowerCase().replace(/\s+/g, "")}@example.com`,
-        initials,
-        issueDate: "Nov 07, 2026",
-        dueDate: "Nov 21, 2026",
-        amount: amountVal,
-        status: "Active",
-      };
-      setClients((prev) => [newRecord, ...prev]);
+      setClients((prev) => [
+        localClientRecord(newClientName.trim(), clientEmail, amountVal),
+        ...prev,
+      ]);
       setNewClientName("");
       setNewClientEmail("");
       setNewClientAmount("");
@@ -196,7 +182,7 @@ export default function ClientsDashboard() {
         .concat(
           clients.map(
             (c) =>
-              `"${c.name}","${c.email}","${c.issueDate}","${c.dueDate}","$${c.amount.toFixed(2)}","${c.status}"`
+              `"${c.name}","${c.email}","${c.issueDate}","${c.dueDate}","$${(c.amount ?? 0).toFixed(2)}","${c.status}"`
           )
         )
         .join("\n");
@@ -220,7 +206,15 @@ export default function ClientsDashboard() {
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>JS</span>
+            <span className={styles.workspaceAvatar}>
+              {workspaceName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase() || "—"}
+            </span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong>{workspaceName}</strong>
@@ -250,7 +244,6 @@ export default function ClientsDashboard() {
                     className={styles.navIcon}
                   />
                   <span>Invoices</span>
-                  <span className={styles.navBadge}>12</span>
                 </Link>
                 <Link href="/create" className={styles.navLink}>
                   <img
@@ -433,8 +426,8 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>8</div>
-                <div className={styles.metricSubtext}>6 active · 2 archived</div>
+                <div className={styles.metricValue}>{clients.length}</div>
+                <div className={styles.metricSubtext}>In your workspace</div>
               </div>
             </div>
 
@@ -454,7 +447,7 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>$24,860.00</div>
+                <div className={styles.metricValue}>${totalBilled.toFixed(2)}</div>
                 <div className={styles.metricSubtext}>Across your client portfolio</div>
               </div>
             </div>
@@ -475,7 +468,7 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>$6,440.00</div>
+                <div className={styles.metricValue}>$0.00</div>
                 <div className={styles.metricSubtext}>Pending and overdue balances</div>
               </div>
             </div>
@@ -575,7 +568,7 @@ export default function ClientsDashboard() {
                       </td>
                       <td>
                         <span className={styles.amountText}>
-                          ${client.amount.toFixed(2)}
+                          {client.amount === null ? "—" : `$${client.amount.toFixed(2)}`}
                         </span>
                       </td>
                       <td>
@@ -583,10 +576,12 @@ export default function ClientsDashboard() {
                           className={`${styles.statusBadge} ${
                             client.status === "Active"
                               ? styles.statusActive
-                              : styles.statusOverdue
+                              : client.status === "Overdue"
+                                ? styles.statusOverdue
+                                : styles.statusNeutral
                           }`}
                         >
-                          {client.status}
+                          {client.status || "—"}
                         </span>
                       </td>
                       <td style={{ textAlign: "center" }}>
@@ -607,15 +602,21 @@ export default function ClientsDashboard() {
                   ))}
                   {filteredClients.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={6}
-                        style={{
-                          textAlign: "center",
-                          padding: "36px 0",
-                          color: "var(--dash-dim)",
-                        }}
-                      >
-                        No clients found matching &ldquo;{searchQuery}&rdquo;
+                      <td colSpan={6} className={styles.emptyStateCell}>
+                        {clients.length === 0 ? (
+                          <div className={styles.emptyState}>
+                            <strong>Abhi koi client nahi, pehla add karo</strong>
+                            <button
+                              type="button"
+                              className={styles.btnAddClient}
+                              onClick={() => setShowAddModal(true)}
+                            >
+                              Add Client
+                            </button>
+                          </div>
+                        ) : (
+                          <span>No clients found matching your filters.</span>
+                        )}
                       </td>
                     </tr>
                   )}
@@ -623,7 +624,6 @@ export default function ClientsDashboard() {
               </table>
             </div>
 
-            {/* Table Footer */}
             <div className={styles.tableFooter}>
               <button
                 type="button"
@@ -632,43 +632,6 @@ export default function ClientsDashboard() {
               >
                 Export client directory
               </button>
-
-              <div className={styles.pagination}>
-                <button
-                  type="button"
-                  className={styles.pageBtn}
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(1)}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.pageBtn} ${styles.pageBtnNumber} ${
-                    currentPage === 1 ? styles.pageBtnActive : ""
-                  }`}
-                  onClick={() => setCurrentPage(1)}
-                >
-                  1
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.pageBtn} ${styles.pageBtnNumber} ${
-                    currentPage === 2 ? styles.pageBtnActive : ""
-                  }`}
-                  onClick={() => setCurrentPage(2)}
-                >
-                  2
-                </button>
-                <button
-                  type="button"
-                  className={styles.pageBtn}
-                  disabled={currentPage === 2}
-                  onClick={() => setCurrentPage(2)}
-                >
-                  Next
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -712,7 +675,7 @@ export default function ClientsDashboard() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Acme Studio"
+                  placeholder="Client name"
                   value={newClientName}
                   onChange={(e) => setNewClientName(e.target.value)}
                   style={{
@@ -732,7 +695,7 @@ export default function ClientsDashboard() {
                 </label>
                 <input
                   type="email"
-                  placeholder="e.g. contact@acme.com"
+                  placeholder="Email address"
                   value={newClientEmail}
                   onChange={(e) => setNewClientEmail(e.target.value)}
                   style={{
@@ -753,7 +716,7 @@ export default function ClientsDashboard() {
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="e.g. 1500.00"
+                  placeholder="0.00"
                   value={newClientAmount}
                   onChange={(e) => setNewClientAmount(e.target.value)}
                   style={{

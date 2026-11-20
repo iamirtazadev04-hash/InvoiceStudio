@@ -21,7 +21,7 @@ function InvoiceCard({
   taxAmount,
   delay,
   reduceMotion,
-  billedTo = "Acme Corp.",
+  billedTo = "Client",
 }: {
   variant: "light" | "cream";
   date: string;
@@ -47,8 +47,8 @@ function InvoiceCard({
     >
       <div className="hero-invoice-head">
         <strong>InvoiceStudio</strong>
-        {variant === "cream" && <span>#INV-0082</span>}
-        <small>THE NEVON</small>
+        {variant === "cream" && <span>INV #</span>}
+        <small>YOUR BUSINESS</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
       <div className="hero-invoice-meta" suppressHydrationWarning>
@@ -65,7 +65,7 @@ function InvoiceCard({
         <span>AMOUNT</span>
       </div>
       <div className="hero-invoice-line">
-        <span>{variant === "cream" ? "UI Redesign" : "Product"}</span>
+        <span>Item</span>
         <strong>{formatAmount(amount)}</strong>
       </div>
       <div className="hero-invoice-line">
@@ -167,17 +167,17 @@ export default function Hero() {
           <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />
           <InvoiceCard
             variant="cream"
-            date="02 Nov 2026"
-            amount={3500}
-            taxAmount={350}
+            date="—"
+            amount={0}
+            taxAmount={0}
             delay={0.4}
             reduceMotion={reduceMotion}
           />
           <InvoiceCard
             variant="light"
-            date="09 Nov 2026"
-            amount={2300}
-            taxAmount={230}
+            date="—"
+            amount={0}
+            taxAmount={0}
             delay={0.32}
             reduceMotion={reduceMotion}
           />

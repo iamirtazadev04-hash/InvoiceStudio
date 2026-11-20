@@ -13,6 +13,7 @@ import { HealthModule } from './modules/health/health.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { PrismaModule } from './database/prisma.module';
 
 @Module({
@@ -44,6 +45,7 @@ import { PrismaModule } from './database/prisma.module';
     InvoicesModule,
     NotificationsModule,
     OrganizationsModule,
+    SettingsModule,
     HealthModule,
   ],
   providers: [

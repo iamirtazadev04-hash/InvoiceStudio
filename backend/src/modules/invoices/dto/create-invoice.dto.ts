@@ -5,24 +5,50 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
-  IsUUID,
   Matches,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { InvoiceItemDto } from './invoice-item.dto';
 
 export class CreateInvoiceDto {
+  @IsNotEmpty({ message: 'Please select a client' })
+  @IsString({ message: 'Please select a client' })
+  clientId!: string;
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsNotEmpty({ message: 'Invoice number is required' })
+  @IsString({ message: 'Invoice number must be a string' })
+  @Matches(/^[a-zA-Z0-9-]+$/, {
+    message: "Only letters, numbers and '-' are allowed",
+  })
+  invoiceNumber!: string;
+
+  @Transform(({ value, obj }) => value || obj?.issuedAt)
+  @IsNotEmpty({ message: 'Issue date is required' })
+  @IsDateString({}, { message: 'Issue date must be a valid date' })
+  issueDate!: string;
+
   @IsOptional()
-  @IsUUID()
-  clientId?: string;
+  @IsDateString()
+  issuedAt?: string;
+
+  @Transform(({ value, obj }) => value || obj?.dueAt)
+  @IsNotEmpty({ message: 'Due date is required' })
+  @IsDateString({}, { message: 'Due date must be a valid date' })
+  dueDate!: string;
+
+  @IsOptional()
+  @IsDateString()
+  dueAt?: string;
 
   @IsOptional()
   @IsString()
@@ -49,16 +75,10 @@ export class CreateInvoiceDto {
   @MaxLength(4000)
   clientAddress?: string;
 
+  @IsOptional()
   @IsString()
   @Matches(/^[A-Z]{3}$/)
-  currency!: string;
-
-  @IsOptional()
-  @IsDateString()
-  issuedAt?: string;
-
-  @IsDateString()
-  dueAt!: string;
+  currency?: string = 'USD';
 
   @IsOptional()
   @IsEnum(DiscountType)
@@ -99,9 +119,9 @@ export class CreateInvoiceDto {
   @IsObject()
   bankDetails?: Record<string, string>;
 
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => InvoiceItemDto)
-  items!: InvoiceItemDto[];
+  items?: InvoiceItemDto[] = [];
 }

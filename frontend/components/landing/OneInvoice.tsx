@@ -47,12 +47,12 @@ function InvoiceEmailPreview({
             </div>
             <div className="email-to">
               <span>To</span>
-              <strong>account@acmecorp.com</strong>
+              <strong>Client email</strong>
             </div>
             <div className="attachment-card">
               <span className="pdf-icon">PDF</span>
               <span>
-                <strong>INV-2026-0084.pdf</strong>
+                <strong>invoice.pdf</strong>
                 <small>A4 document · Ready to attach</small>
               </span>
             </div>

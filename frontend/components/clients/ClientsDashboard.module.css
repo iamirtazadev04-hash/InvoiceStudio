@@ -770,6 +770,31 @@
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
+.statusNeutral {
+  background: rgba(148, 148, 148, 0.12);
+  color: var(--dash-dim);
+  border: 1px solid rgba(148, 148, 148, 0.3);
+}
+
+.emptyStateCell {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--dash-dim);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.emptyState strong {
+  color: var(--dash-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .actionBtn {
   display: inline-flex;
   align-items: center;

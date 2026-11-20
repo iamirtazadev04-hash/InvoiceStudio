@@ -6,9 +6,9 @@ import { useReducedMotionPreference } from "../../animations/hooks/useReducedMot
 import { revealVariants } from "../../animations/variants/landing";
 
 const stats = [
-  { value: 10, suffix: "M+", label: "Invoices\ngenerated" },
-  { value: 99.8, suffix: "%", decimals: 1, label: "Deliverability" },
-  { value: 0, suffix: "s", label: "Account lock\nto get started" },
+  { value: 0, suffix: "", decimals: 0, label: "Invoices\ngenerated" },
+  { value: 0, suffix: "%", decimals: 0, label: "Deliverability" },
+  { value: 0, suffix: "s", decimals: 0, label: "Account lock\nto get started" },
 ];
 
 function AnimatedStatValue({

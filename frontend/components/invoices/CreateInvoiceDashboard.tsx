@@ -5,9 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
 import { createClient, listClients, type BackendClient } from "../../lib/api/clients";
-import { createInvoice } from "../../lib/api/invoices";
+import { createInvoice, getNextInvoiceNumber } from "../../lib/api/invoices";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/invoice";
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
+import { getSettings } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import { calculateInvoice } from "../../lib/invoice/calculations";
@@ -40,15 +44,13 @@ interface ItemRow {
   rate: number;
 }
 
-const DEFAULT_FALLBACK_CLIENT: ClientOption = {
-  id: "client-olivia",
-  name: "Olivia Rhye",
-  email: "olivia@rhye.design",
-  address: "18 Market Street, San Francisco, CA 94103",
-  initials: "OR",
+const EMPTY_CLIENT: ClientOption = {
+  id: "",
+  name: "",
+  email: "",
+  address: "",
+  initials: "",
 };
-
-const CLIENT_OPTIONS: ClientOption[] = [DEFAULT_FALLBACK_CLIENT];
 
 const CURRENCY_OPTIONS = [
   { code: "USD", label: "USD ($)", symbol: "$" },
@@ -110,20 +112,44 @@ export default function CreateInvoiceDashboard() {
   const searchInputId = useId();
 
   // Workspace & User
-  const [workspaceName, setWorkspaceName] = useState("My workspace");
-  const [userName, setUserName] = useState("Account");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
-  const [userRole, setUserRole] = useState("Member");
+  const [userRole, setUserRole] = useState("");
 
-  // Form State
-  const [clientOptions, setClientOptions] = useState<ClientOption[]>(CLIENT_OPTIONS);
-  const [selectedClientId, setSelectedClientId] = useState<string>("client-olivia");
-  const [invoiceNumber, setInvoiceNumber] = useState<string>("INV#16");
+  const todayIso = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const initialDueIso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toISOString().split("T")[0];
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    trigger,
+    formState: { errors, isValid },
+  } = useForm<InvoiceFormValues>({
+    resolver: zodResolver(invoiceSchema),
+    mode: "onBlur",
+    defaultValues: {
+      clientId: "",
+      invoiceNumber: "",
+      issueDate: todayIso,
+      dueDate: initialDueIso,
+    },
+  });
+
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [invoiceNumber, setInvoiceNumber] = useState<string>("");
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const [issueDate, setIssueDate] = useState<string>("");
-  const [dueDate, setDueDate] = useState<string>("");
+  const [issueDate, setIssueDate] = useState<string>(todayIso);
+  const [dueDate, setDueDate] = useState<string>(initialDueIso);
   const colorInputRef = useRef<HTMLInputElement>(null);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [taxPercent, setTaxPercent] = useState<number>(0);
@@ -131,6 +157,22 @@ export default function CreateInvoiceDashboard() {
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
   const [noteToClient, setNoteToClient] = useState<string>("");
+
+  const handleQuickDueDate = (days: number) => {
+    const base = issueDate ? new Date(issueDate) : new Date();
+    base.setDate(base.getDate() + days);
+    const newDueDate = base.toISOString().split("T")[0];
+    setDueDate(newDueDate);
+    setValue("dueDate", newDueDate, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+    trigger("dueDate");
+  };
+
+  const isQuickDueActive = (days: number): boolean => {
+    if (!issueDate || !dueDate) return false;
+    const base = new Date(issueDate);
+    base.setDate(base.getDate() + days);
+    return base.toISOString().split("T")[0] === dueDate;
+  };
 
   // New Client Modal State
   const [isNewClientOpen, setIsNewClientOpen] = useState(false);
@@ -195,15 +237,39 @@ export default function CreateInvoiceDashboard() {
       }
 
       try {
-        const profile = await fetchUserProfile();
-        if (active && profile) {
-          if (profile.name && profile.name !== "Account") setUserName(profile.name);
-          setUserPhotoURL(profile.photoURL);
-          if (profile.organizationName && profile.organizationName !== "My workspace") {
-            setWorkspaceName(profile.organizationName);
+        const [profile, settings] = await Promise.allSettled([
+          fetchUserProfile(),
+          getSettings(),
+        ]);
+        if (active && profile.status === "fulfilled" && profile.value) {
+          setUserName(profile.value.name ?? "");
+          setUserPhotoURL(profile.value.photoURL);
+          setWorkspaceName(profile.value.organizationName ?? "");
+          setUserRole(profile.value.organizationRole ?? "");
+        }
+        if (active && settings.status === "fulfilled" && settings.value) {
+          const s = settings.value;
+          if (s.businessName) {
+            setWorkspaceName(s.businessName);
           }
-          if (profile.organizationRole && profile.organizationRole !== "Member") {
-            setUserRole(profile.organizationRole);
+          if (s.defaultCurrency) {
+            const code = s.defaultCurrency.split(" ")[0].trim();
+            if (code) {
+              setCurrency(code);
+            }
+          }
+          if (s.invoicePrefix && !invoiceNumber) {
+            const initialInv = `${s.invoicePrefix.trim()}0001`;
+            setInvoiceNumber(initialInv);
+            setValue("invoiceNumber", initialInv, { shouldValidate: true });
+          }
+          if (s.defaultTaxRate !== null && s.defaultTaxRate !== undefined) {
+            const rateVal = Number(s.defaultTaxRate);
+            const percent = rateVal <= 1 && rateVal > 0 ? rateVal * 100 : rateVal;
+            setTaxPercent(percent);
+          }
+          if (s.defaultNotes) {
+            setNoteToClient(s.defaultNotes);
           }
         }
       } catch {
@@ -215,27 +281,36 @@ export default function CreateInvoiceDashboard() {
         const token = getAccessToken();
         if (!token) return;
         const fetched = await listClients();
-        if (active && fetched.length > 0) {
+        if (active) {
           const mapped: ClientOption[] = fetched.map((bc) => ({
             id: bc.id,
             name: bc.name,
-            email: bc.email ?? `${bc.name.toLowerCase().replace(/\s+/g, "")}@example.com`,
-            address: bc.address ?? "Standard Billing Address",
+            email: bc.email ?? "",
+            address: bc.address ?? "",
             initials:
               bc.name
                 .split(" ")
                 .map((n) => n[0])
                 .slice(0, 2)
                 .join("")
-                .toUpperCase() || "CL",
+                .toUpperCase() || "",
           }));
           setClientOptions(mapped);
-          if (mapped[0]) {
-            setSelectedClientId(mapped[0].id);
-          }
         }
       } catch {
-        // fallback to default client options
+        // clients could not be loaded
+      }
+
+      try {
+        const nextNum = await getNextInvoiceNumber();
+        if (active && nextNum) {
+          setInvoiceNumber(nextNum);
+          setValue("invoiceNumber", nextNum, { shouldValidate: true });
+        }
+      } catch {}
+
+      if (active) {
+        trigger();
       }
     }
     loadData();
@@ -337,19 +412,12 @@ export default function CreateInvoiceDashboard() {
     return results;
   }, [globalSearchQuery, clientOptions, invoiceNumber]);
 
-  // Line items
   const [items, setItems] = useState<ItemRow[]>([
     {
       id: "item-1",
-      description: "Brand strategy workshop",
+      description: "",
       quantity: 1,
-      rate: 500,
-    },
-    {
-      id: "item-2",
-      description: "Visual identity refinements",
-      quantity: 3,
-      rate: 120,
+      rate: 0,
     },
   ]);
 
@@ -362,9 +430,9 @@ export default function CreateInvoiceDashboard() {
       errors.name = "Client / Company Name is required.";
     }
 
-    const trimmedEmail = newClientEmail.trim();
+    const trimmedEmail = newClientEmail.trim().toLowerCase();
     if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
-      errors.email = "Please enter a valid email address (e.g. name@domain.com)";
+      errors.email = "Please enter a valid email address";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -381,11 +449,9 @@ export default function CreateInvoiceDashboard() {
           .map((n) => n[0])
           .slice(0, 2)
           .join("")
-          .toUpperCase() || "CL";
+          .toUpperCase() || "";
 
-      const formattedAddress = [newClientAddress.trim(), newClientCountry.trim()]
-        .filter(Boolean)
-        .join(", ") || "Standard Billing Address";
+      const formattedAddress = newClientCountry.trim();
 
       let createdId = "client-" + Date.now();
       const token = getAccessToken();
@@ -405,15 +471,14 @@ export default function CreateInvoiceDashboard() {
       const newC: ClientOption = {
         id: createdId,
         name: trimmedName,
-        email:
-          trimmedEmail ||
-          `${trimmedName.toLowerCase().replace(/\s+/g, "")}@example.com`,
+        email: trimmedEmail,
         address: formattedAddress,
         initials,
       };
 
       setClientOptions((prev) => [newC, ...prev]);
       setSelectedClientId(newC.id);
+      setValue("clientId", newC.id, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
       setIsNewClientOpen(false);
       setNewClientName("");
       setNewClientEmail("");
@@ -430,7 +495,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   const selectedClient = useMemo(
-    () => clientOptions.find((c) => c.id === selectedClientId) ?? clientOptions[0] ?? DEFAULT_FALLBACK_CLIENT,
+    () => clientOptions.find((c) => c.id === selectedClientId) ?? EMPTY_CLIENT,
     [clientOptions, selectedClientId]
   );
 
@@ -551,6 +616,14 @@ export default function CreateInvoiceDashboard() {
   }
 
   async function handleSaveDraft() {
+    if (!selectedClientId) {
+      setFormError("Select a client first.");
+      return;
+    }
+    if (!invoiceNumber.trim()) {
+      setFormError("Invoice number is required.");
+      return;
+    }
     if (issueDate && !isValidIsoDate(issueDate)) {
       setFormError("Enter a valid issue date.");
       return;
@@ -571,11 +644,10 @@ export default function CreateInvoiceDashboard() {
       const finalDue = dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0];
       const isoIssue = new Date(finalIssue).toISOString();
       const isoDue = new Date(finalDue).toISOString();
-      const newInvoiceNumber = invoiceNumber.trim() || `INV#${Math.floor(Math.random() * 90 + 10)}`;
+      const newInvoiceNumber = invoiceNumber.trim();
       const finalTotal = totalDue;
 
-      const itemsToSave = items.filter((it) => it.description.trim() || it.rate > 0);
-      const finalItems = itemsToSave.length > 0 ? itemsToSave : items.slice(0, 1);
+      const finalItems = items.filter((it) => it.description.trim() || it.rate > 0);
 
       const newInvoiceRecord = {
         id: "inv-" + Date.now(),
@@ -606,23 +678,31 @@ export default function CreateInvoiceDashboard() {
       if (token) {
         try {
           await createInvoice({
+            clientId: selectedClientId,
+            invoiceNumber: newInvoiceNumber,
             clientName: selectedClient.name,
             clientEmail: selectedClient.email || undefined,
             clientAddress: selectedClient.address || undefined,
             currency: currency,
-            issuedAt: isoIssue || undefined,
+            issuedAt: isoIssue,
+            issueDate: isoIssue,
             dueAt: isoDue,
+            dueDate: isoDue,
             paymentTerms: paymentTerms || undefined,
             notes: noteToClient || undefined,
             taxRate: taxPercent > 0 ? taxPercent / 100 : undefined,
             items: finalItems.map((it) => ({
-              description: it.description.trim() || "Service item",
+              description: it.description.trim(),
               quantity: it.quantity > 0 ? it.quantity : 1,
               unitPrice: it.rate >= 0 ? it.rate : 0,
             })),
           });
-        } catch (apiError) {
-          console.warn("Backend sync failed, saved locally", apiError);
+        } catch (apiError: any) {
+          console.warn("Backend sync failed:", apiError);
+          const errorMsg = apiError?.message || "Failed to save invoice to backend";
+          setFormError(errorMsg);
+          setIsSaving(false);
+          return;
         }
       }
 
@@ -697,7 +777,6 @@ export default function CreateInvoiceDashboard() {
                     className={styles.navIcon}
                   />
                   <span>Invoices</span>
-                  <span className={styles.navBadge}>12</span>
                 </Link>
                 <Link
                   href="/create"
@@ -877,8 +956,8 @@ export default function CreateInvoiceDashboard() {
               <button
                 type="button"
                 className={styles.btnSaveDraft}
-                onClick={handleSaveDraft}
-                disabled={isSaving}
+                onClick={handleSubmit(handleSaveDraft)}
+                disabled={isSaving || !isValid}
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -936,9 +1015,14 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="client-select"
-                        className={styles.selectInput}
+                        className={`${styles.selectInput} ${errors.clientId ? styles.inputError : ""}`}
                         value={selectedClientId}
-                        onChange={(e) => setSelectedClientId(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedClientId(val);
+                          setValue("clientId", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        }}
+                        onBlur={() => trigger("clientId")}
                       >
                         {clientOptions.length === 0 && (
                           <option value="">No clients yet (click &ldquo;+ New client&rdquo;)</option>
@@ -963,6 +1047,9 @@ export default function CreateInvoiceDashboard() {
                       <span>New client</span>
                     </button>
                   </div>
+                  {errors.clientId && (
+                    <span className={styles.fieldError}>{errors.clientId.message}</span>
+                  )}
                 </div>
 
                 {/* Client Detail Sub-box */}
@@ -981,52 +1068,95 @@ export default function CreateInvoiceDashboard() {
                     <input
                       id="inv-num"
                       type="text"
-                      placeholder="INV#16"
+                      placeholder="Invoice number"
                       autoComplete="off"
                       maxLength={20}
-                      className={styles.textInput}
+                      className={`${styles.textInput} ${errors.invoiceNumber ? styles.inputError : ""}`}
                       value={invoiceNumber}
-                      onChange={(e) => setInvoiceNumber(e.target.value.slice(0, 20))}
+                      onChange={(e) => {
+                        const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
+                        setInvoiceNumber(sanitized);
+                        setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                      }}
+                      onBlur={() => {
+                        const trimmed = invoiceNumber.trim();
+                        setInvoiceNumber(trimmed);
+                        setValue("invoiceNumber", trimmed, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger("invoiceNumber");
+                      }}
                     />
+                    {errors.invoiceNumber && (
+                      <span className={styles.fieldError}>{errors.invoiceNumber.message}</span>
+                    )}
                   </div>
 
-                  <InvoiceDatePicker
-                    id="issue-date"
-                    label="Issue date"
-                    value={issueDate}
-                    displayValue={issueDate ? formatDate(issueDate) : "Nov 01, 2026"}
-                    onChange={(val) => {
-                      setIssueDate(val);
-                      if (val && dueDate && dueDate < val) {
-                        setDueDate(val);
-                      }
-                    }}
-                    triggerClassName={styles.datePickerTrigger}
-                    labelClassName={styles.fieldLabel}
-                    displayClassName={styles.dateDisplayText}
-                    placeholderClassName={styles.dateDisplayTextPlaceholder}
-                    iconClassName={styles.calendarIconImg}
-                  />
+                  <div className={styles.fieldGroup}>
+                    <InvoiceDatePicker
+                      id="issue-date"
+                      label="Issue date"
+                      value={issueDate}
+                      displayValue={issueDate ? formatDate(issueDate) : "Today"}
+                      onChange={(val) => {
+                        setIssueDate(val);
+                        setValue("issueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger(["issueDate", "dueDate"]);
+                      }}
+                      triggerClassName={styles.datePickerTrigger}
+                      labelClassName={styles.fieldLabel}
+                      displayClassName={styles.dateDisplayText}
+                      placeholderClassName={styles.dateDisplayTextPlaceholder}
+                      iconClassName={styles.calendarIconImg}
+                    />
+                    {errors.issueDate && (
+                      <span className={styles.fieldError}>{errors.issueDate.message}</span>
+                    )}
+                  </div>
 
-                  <InvoiceDatePicker
-                    id="due-date"
-                    label="Due date"
-                    value={dueDate}
-                    displayValue={dueDate ? formatDate(dueDate) : "Nov 14, 2026"}
-                    minIso={issueDate || undefined}
-                    onChange={(val) => {
-                      if (issueDate && val && val < issueDate) {
-                        setDueDate(issueDate);
-                      } else {
+                  <div className={styles.fieldGroup}>
+                    <InvoiceDatePicker
+                      id="due-date"
+                      label="Due date"
+                      value={dueDate}
+                      displayValue={dueDate ? formatDate(dueDate) : "Select date"}
+                      minIso={issueDate || undefined}
+                      onChange={(val) => {
                         setDueDate(val);
-                      }
-                    }}
-                    triggerClassName={styles.datePickerTrigger}
-                    labelClassName={styles.fieldLabel}
-                    displayClassName={styles.dateDisplayText}
-                    placeholderClassName={styles.dateDisplayTextPlaceholder}
-                    iconClassName={styles.calendarIconImg}
-                  />
+                        setValue("dueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        trigger("dueDate");
+                      }}
+                      triggerClassName={styles.datePickerTrigger}
+                      labelClassName={styles.fieldLabel}
+                      displayClassName={styles.dateDisplayText}
+                      placeholderClassName={styles.dateDisplayTextPlaceholder}
+                      iconClassName={styles.calendarIconImg}
+                    />
+                    <div className={styles.quickDueDates}>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(7) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(7)}
+                      >
+                        Net 7
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(15) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(15)}
+                      >
+                        Net 15
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.quickDueBtn} ${isQuickDueActive(30) ? styles.quickDueBtnActive : ""}`}
+                        onClick={() => handleQuickDueDate(30)}
+                      >
+                        Net 30
+                      </button>
+                    </div>
+                    {errors.dueDate && (
+                      <span className={styles.fieldError}>{errors.dueDate.message}</span>
+                    )}
+                  </div>
                 </div>
               </section>
 
@@ -1064,21 +1194,13 @@ export default function CreateInvoiceDashboard() {
                     <span></span>
                   </div>
 
-                  {items.map((item, index) => {
+                  {items.map((item) => {
                     const q = item.quantity > 0 ? item.quantity : 1;
                     const rowTotal = item.rate > 0 ? q * item.rate : 0;
-                    const defaultDescPlaceholder =
-                      index === 0 ? "Brand strategy workshop" : index === 1 ? "Visual identity refinements" : "Item Name";
-                    const defaultQtyPlaceholder =
-                      index === 0 ? "1" : index === 1 ? "3" : "1";
-                    const defaultRatePlaceholder =
-                      index === 0 ? "500.00" : index === 1 ? "120.00" : "0.00";
-                    const defaultAmountDisplay =
-                      index === 0
-                        ? `${currencySymbol}500.00`
-                        : index === 1
-                          ? `${currencySymbol}360.00`
-                          : `${currencySymbol}0.00`;
+                    const defaultDescPlaceholder = "Item Name";
+                    const defaultQtyPlaceholder = "1";
+                    const defaultRatePlaceholder = "0.00";
+                    const defaultAmountDisplay = `${currencySymbol}0.00`;
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
 
                     return (
@@ -1276,7 +1398,7 @@ export default function CreateInvoiceDashboard() {
                   <textarea
                     id="notes-textarea"
                     rows={2}
-                    placeholder="Thank you for trusting Jackson Studio with your brand."
+                    placeholder="Add a note for your client"
                     className={styles.textareaInput}
                     value={noteToClient}
                     onChange={(e) => setNoteToClient(e.target.value)}
@@ -1314,7 +1436,6 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.paperHeader}>
                     <div className={styles.paperBrand}>
                       <h4>{workspaceName}</h4>
-                      <p>Design with purpose.</p>
                     </div>
                     <div className={styles.paperInvoiceTitle}>INVOICE</div>
                   </div>
@@ -1329,13 +1450,13 @@ export default function CreateInvoiceDashboard() {
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div className={styles.paperMetaVal}>
-                        {invoiceNumber || "INV#16"}
+                        {invoiceNumber || "—"}
                       </div>
                       <div className={styles.paperMetaSub}>
-                        Issued {formatDate(issueDate) || "Nov 01, 2026"}
+                        Issued {formatDate(issueDate) || "—"}
                       </div>
                       <div className={styles.paperMetaSub}>
-                        Due {formatDate(dueDate) || "Nov 14, 2026"}
+                        Due {formatDate(dueDate) || "—"}
                       </div>
                     </div>
                   </div>
@@ -1392,7 +1513,7 @@ export default function CreateInvoiceDashboard() {
 
                   {/* Footer note */}
                   <div className={styles.paperFooterNote}>
-                    {noteToClient || "Thank you for trusting Jackson Studio with your brand."}
+                    {noteToClient}
                   </div>
                 </div>
               </section>
@@ -1517,7 +1638,7 @@ export default function CreateInvoiceDashboard() {
                   type="text"
                   required
                   maxLength={60}
-                  placeholder="e.g. Acme Corp"
+                  placeholder="Client name"
                   className={`${styles.textInput} ${clientErrors.name ? styles.inputError : ""}`}
                   value={newClientName}
                   onChange={(e) => {
@@ -1535,7 +1656,7 @@ export default function CreateInvoiceDashboard() {
                 <input
                   type="email"
                   maxLength={80}
-                  placeholder="e.g. billing@acme.com"
+                  placeholder="Email address"
                   className={`${styles.textInput} ${clientErrors.email ? styles.inputError : ""}`}
                   value={newClientEmail}
                   onChange={(e) => {
@@ -1547,7 +1668,7 @@ export default function CreateInvoiceDashboard() {
                     if (trimmed && !EMAIL_REGEX.test(trimmed)) {
                       setClientErrors((prev) => ({
                         ...prev,
-                        email: "Please enter a valid email address (e.g. name@domain.com)",
+                        email: "Please enter a valid email address",
                       }));
                     }
                   }}
@@ -1563,7 +1684,7 @@ export default function CreateInvoiceDashboard() {
                   <input
                     type="text"
                     maxLength={60}
-                    placeholder="Select or type country (e.g. United States)"
+                    placeholder="Select or type country"
                     className={styles.countryInput}
                     value={newClientCountry}
                     onChange={(e) => {
@@ -1621,18 +1742,6 @@ export default function CreateInvoiceDashboard() {
                     </div>
                   )}
                 </div>
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Billing Address</label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  placeholder="e.g. 100 Market St, Suite 400"
-                  className={styles.textInput}
-                  value={newClientAddress}
-                  onChange={(e) => setNewClientAddress(e.target.value.slice(0, 120))}
-                />
               </div>
 
               <div className={styles.clientModalActions}>
