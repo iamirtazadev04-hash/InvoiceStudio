@@ -677,11 +677,52 @@ export default function DashboardHome() {
 
                 {!loading && !error && filteredInvoices.length === 0 && (
                   <div className="dash-empty">
-                    <img
-                      src="/figma/dashboard/nav-dashboard.svg"
-                      alt=""
+                    <svg
+                      width="32"
+                      height="36"
+                      viewBox="0 0 24 28"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="dash-empty-icon"
                       aria-hidden="true"
-                    />
+                    >
+                      <rect
+                        x="2.5"
+                        y="2.5"
+                        width="19"
+                        height="23"
+                        rx="3.5"
+                        stroke="#a39582"
+                        strokeWidth="1.8"
+                      />
+                      <line
+                        x1="7"
+                        y1="8"
+                        x2="17"
+                        y2="8"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="7"
+                        y1="13"
+                        x2="15"
+                        y2="13"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="7"
+                        y1="18"
+                        x2="12"
+                        y2="18"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                     <strong>
                       {invoices.length === 0
                         ? "Abhi koi invoice nahi, pehla banao"
@@ -694,7 +735,7 @@ export default function DashboardHome() {
                     </span>
                     {invoices.length === 0 && (
                       <Link className="dash-empty-link" href="/create">
-                        Create Invoice
+                        + Create New Invoice
                       </Link>
                     )}
                   </div>
