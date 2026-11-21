@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { logoutAuthUser } from "../../lib/auth/auth-api";
 import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
-import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
+import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
@@ -60,7 +61,6 @@ const TEMPLATES: TemplateItem[] = [
 
 export default function TemplatesDashboard() {
   const router = useRouter();
-  const searchInputId = useId();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -294,16 +294,24 @@ export default function TemplatesDashboard() {
           <div className={styles.profileRow}>
             <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
-              <strong>{userName || "—"}</strong>
-              <small>{userRole || "—"}</small>
+              <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
+              <small>{userRole || "Owner"}</small>
             </div>
             <button
               type="button"
-              className={styles.profileDotsBtn}
-              aria-label="User menu"
-              onClick={() => router.push("/login")}
+              className={styles.profileLogoutBtn}
+              aria-label="Logout"
+              title="Logout"
+              onClick={async () => {
+                await logoutAuthUser();
+                router.replace("/login");
+              }}
             >
-              <img src="/figma/dashboard/dots.svg" alt="" width="16" height="16" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -313,21 +321,6 @@ export default function TemplatesDashboard() {
       <main className={styles.main}>
         {/* Topbar */}
         <header className={styles.topbar}>
-          <div className={styles.searchWrap}>
-            <img
-              src="/figma/dashboard/search.svg"
-              alt=""
-              className={styles.searchIcon}
-            />
-            <input
-              id={searchInputId}
-              type="search"
-              placeholder="Search anything..."
-              className={styles.searchInput}
-            />
-            <kbd className={styles.searchKbd}>⌘K</kbd>
-          </div>
-
           <div className={styles.topbarActions}>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button

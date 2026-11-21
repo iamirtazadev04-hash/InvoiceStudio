@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
@@ -12,7 +12,8 @@ import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/inv
 import { getAccessToken } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
-import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
+import { logoutAuthUser } from "../../lib/auth/auth-api";
+import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
@@ -111,7 +112,6 @@ const ACCENT_COLORS = [
 
 export default function CreateInvoiceDashboard() {
   const router = useRouter();
-  const searchInputId = useId();
 
   // Workspace & User
   const [workspaceName, setWorkspaceName] = useState("");
@@ -147,9 +147,6 @@ export default function CreateInvoiceDashboard() {
   const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
-  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const [issueDate, setIssueDate] = useState<string>(todayIso);
   const [dueDate, setDueDate] = useState<string>(initialDueIso);
   const colorInputRef = useRef<HTMLInputElement>(null);
@@ -342,98 +339,18 @@ export default function CreateInvoiceDashboard() {
     };
   }, []);
 
-  // Handle Global Search & Country dropdown click outside and keyboard shortcuts
+  // Close country dropdown on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
-        setIsSearchFocused(false);
-      }
       if (countryContainerRef.current && !countryContainerRef.current.contains(event.target as Node)) {
         setIsCountryDropdownOpen(false);
       }
     }
-    function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        const searchInput = document.getElementById(searchInputId) as HTMLInputElement | null;
-        searchInput?.focus();
-        setIsSearchFocused(true);
-      }
-    }
     document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [searchInputId]);
-
-  const globalSearchResults = useMemo(() => {
-    const q = globalSearchQuery.trim().toLowerCase();
-    if (!q) return [];
-    const results: Array<{ id: string; title: string; subtitle: string; type: string; onSelect: () => void }> = [];
-
-    // Match clients
-    clientOptions.forEach((client) => {
-      if (client.name.toLowerCase().includes(q) || client.email.toLowerCase().includes(q)) {
-        results.push({
-          id: `client-${client.id}`,
-          title: client.name,
-          subtitle: client.email || "Client",
-          type: "Client",
-          onSelect: () => {
-            setSelectedClientId(client.id);
-            setGlobalSearchQuery("");
-            setIsSearchFocused(false);
-          },
-        });
-      }
-    });
-
-    // Match templates
-    const templates = [
-      { name: "Aclonica (Studio)", value: "studio" },
-      { name: "Inter (Minimal)", value: "minimal" },
-      { name: "Archivo Black (Bold)", value: "bold" },
-      { name: "IBM Plex Sans (Essential)", value: "essential" },
-      { name: "Playfair Display (Editorial)", value: "editorial" },
-      { name: "Space Grotesk (Technical)", value: "technical" },
-      { name: "Cormorant Garamond (Classic)", value: "classic" },
-      { name: "Fraunces (Friendly)", value: "friendly" },
-    ];
-    templates.forEach((t) => {
-      if (t.name.toLowerCase().includes(q)) {
-        results.push({
-          id: `template-${t.value}`,
-          title: t.name,
-          subtitle: "Typography preset",
-          type: "Template",
-          onSelect: () => {
-            setFontPreset(t.value);
-            setAccentColor(getInvoiceFontPreset(t.value).accent);
-            setGlobalSearchQuery("");
-            setIsSearchFocused(false);
-          },
-        });
-      }
-    });
-
-    // Match invoice number
-    if (invoiceNumber.toLowerCase().includes(q) || "invoice".includes(q)) {
-      results.push({
-        id: "curr-inv",
-        title: invoiceNumber || "Current Invoice",
-        subtitle: "Active invoice draft",
-        type: "Invoice",
-        onSelect: () => {
-          setGlobalSearchQuery("");
-          setIsSearchFocused(false);
-        },
-      });
-    }
-
-    return results;
-  }, [globalSearchQuery, clientOptions, invoiceNumber]);
+  }, []);
 
   const [items, setItems] = useState<ItemRow[]>([
     {
@@ -882,11 +799,24 @@ export default function CreateInvoiceDashboard() {
           <div className={styles.profileRow}>
             <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
-              <strong>{userName}</strong>
-              <small>{userRole}</small>
+              <strong title={userName}>{formatOwnerName(userName)}</strong>
+              <small>{userRole || "Owner"}</small>
             </div>
-            <button className={styles.profileDotsBtn} type="button" aria-label="Account options">
-              <img src="/figma/dashboard/dots.svg" alt="" width="20" height="20" />
+            <button
+              className={styles.profileLogoutBtn}
+              type="button"
+              aria-label="Logout"
+              title="Logout"
+              onClick={async () => {
+                await logoutAuthUser();
+                router.replace("/login");
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -896,63 +826,6 @@ export default function CreateInvoiceDashboard() {
       <main className={styles.main}>
         {/* Topbar */}
         <header className={styles.topbar}>
-          <div className={styles.searchWrap} ref={searchContainerRef}>
-            <img
-              src="/figma/dashboard/search.svg"
-              alt=""
-              className={styles.searchIcon}
-            />
-            <input
-              id={searchInputId}
-              type="text"
-              placeholder="Search anything..."
-              className={styles.searchInput}
-              value={globalSearchQuery}
-              onChange={(e) => {
-                setGlobalSearchQuery(e.target.value);
-                setIsSearchFocused(true);
-              }}
-              onFocus={() => setIsSearchFocused(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  if (globalSearchResults.length > 0) {
-                    globalSearchResults[0].onSelect();
-                  } else if (globalSearchQuery.trim()) {
-                    router.push(`/dashboard?q=${encodeURIComponent(globalSearchQuery.trim())}`);
-                  }
-                } else if (e.key === "Escape") {
-                  setIsSearchFocused(false);
-                }
-              }}
-            />
-            <kbd className={styles.searchKbd}>⌘K</kbd>
-
-            {isSearchFocused && globalSearchQuery.trim().length > 0 && (
-              <div className={styles.searchDropdown} role="listbox">
-                {globalSearchResults.length > 0 ? (
-                  globalSearchResults.map((res) => (
-                    <button
-                      key={res.id}
-                      type="button"
-                      className={styles.searchResultItem}
-                      onClick={res.onSelect}
-                    >
-                      <div className={styles.searchResultText}>
-                        <span className={styles.searchResultTitle}>{res.title}</span>
-                        <span className={styles.searchResultSubtitle}>{res.subtitle}</span>
-                      </div>
-                      <span className={styles.searchResultType}>{res.type}</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className={styles.searchNoResults}>
-                    No results found for &ldquo;{globalSearchQuery}&rdquo;
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
           <div className={styles.topbarActions}>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button className={styles.profileMenu} type="button">

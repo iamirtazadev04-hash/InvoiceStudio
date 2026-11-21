@@ -10,7 +10,7 @@ import {
 } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
+import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
@@ -167,7 +167,6 @@ function pageNumbers(current: number, total: number): number[] {
 
 export default function DashboardHome() {
   const router = useRouter();
-  const searchRef = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [workspaceName, setWorkspaceName] = useState("");
@@ -310,11 +309,6 @@ export default function DashboardHome() {
     function handleShortcut(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMobileNavigationOpen(false);
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
       }
     }
 
@@ -502,17 +496,21 @@ export default function DashboardHome() {
           <div className="dash-sidebar-profile">
             <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
             <span className="dash-profile-copy">
-              <strong>{displayName || "—"}</strong>
-              <small>{userRole || "—"}</small>
+              <strong title={displayName}>{formatOwnerName(displayName)}</strong>
+              <small>{userRole || "Owner"}</small>
             </span>
             <button
-              className="dash-profile-menu"
+              className="dash-profile-logout"
               type="button"
               aria-label="Sign out"
               title="Sign out"
               onClick={signOut}
             >
-              <img src="/figma/dashboard/dots.svg" alt="" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -520,19 +518,6 @@ export default function DashboardHome() {
 
       <div className="dash-main">
         <header className="dash-topbar">
-          <label className="dash-topbar-search">
-            <img src="/figma/dashboard/search.svg" alt="" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search anything..."
-              aria-label="Search invoices"
-            />
-            <kbd>⌘ K</kbd>
-          </label>
-
           <div className="dash-topbar-actions">
             <button
               className="dash-mobile-menu"

@@ -367,13 +367,32 @@
   color: var(--dash-dim);
 }
 
-.profileDotsBtn {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
+.profileLogoutBtn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
   align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(214, 197, 167, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #c5b9a8;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: all 0.2s ease;
+}
+
+.profileLogoutBtn:hover {
+  border-color: rgba(214, 197, 167, 0.45);
+  color: #ffffff;
+  background: rgba(214, 197, 167, 0.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.profileLogoutBtn:active {
+  transform: translateY(0);
 }
 
 /* Main Area */
@@ -393,48 +412,11 @@
   display: flex;
   height: 89px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 24px;
   padding: 0 40px;
   background: var(--dash-shell);
   border-bottom: 1px solid var(--dash-line);
-}
-
-.searchWrap {
-  display: flex;
-  width: 384px;
-  height: 41px;
-  align-items: center;
-  gap: 11px;
-  padding: 0 12px 0 14px;
-  border: 1px solid #c1c1c1;
-  border-radius: 12px;
-  background: rgba(61, 42, 0, 0.2);
-}
-
-.searchIcon {
-  width: 16px;
-  height: 16px;
-  opacity: 0.7;
-}
-
-.searchInput {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #fff;
-  font-size: 13.5px;
-  outline: none;
-}
-
-.searchInput::placeholder {
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.searchKbd {
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 12px;
-  font-family: inherit;
 }
 
 .topbarActions {
@@ -948,7 +930,8 @@
 .dashboardCollapsed .navHeading,
 .dashboardCollapsed .navLink span,
 .dashboardCollapsed .quickGuideCard,
-.dashboardCollapsed .profileCopy {
+.dashboardCollapsed .profileCopy,
+.dashboardCollapsed .profileLogoutBtn {
   display: none;
 }
 
