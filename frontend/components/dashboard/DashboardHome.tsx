@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +23,13 @@ import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
 
 const PAGE_SIZE = 5;
+
+const SIDEBAR_LABEL_SELECTOR =
+  ".dash-brand, .dash-workspace-copy, .dash-workspace-chevron, .dash-nav-heading, .dash-nav-link span:not(.dash-nav-tooltip), .dash-quick-card, .dash-profile-copy";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(useGSAP);
+}
 
 interface NavItem {
   label: string;
@@ -179,16 +193,73 @@ export default function DashboardHome() {
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const sidebarReadyRef = useRef(false);
+  const skipSidebarAnimationRef = useRef(false);
 
   useEffect(() => {
+    let stored = false;
     try {
-      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+      stored = localStorage.getItem("invoicestudio_sidebar_collapsed") === "1";
     } catch {}
+    if (stored) skipSidebarAnimationRef.current = true;
+    setSidebarCollapsed(stored);
   }, []);
 
+  useGSAP(
+    () => {
+      const page = pageRef.current;
+      if (!page) return;
+      const labels = gsap.utils.toArray<HTMLElement>(SIDEBAR_LABEL_SELECTOR, page);
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!sidebarReadyRef.current || skipSidebarAnimationRef.current) {
+        sidebarReadyRef.current = true;
+        skipSidebarAnimationRef.current = false;
+        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
+        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
+        return;
+      }
+
+      gsap.killTweensOf(labels);
+      if (reduced) {
+        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
+        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
+        return;
+      }
+
+      if (sidebarCollapsed) {
+        gsap
+          .timeline()
+          .to(labels, {
+            autoAlpha: 0,
+            x: -8,
+            duration: 0.16,
+            stagger: 0.02,
+            ease: "power2.in",
+          })
+          .add(() => page.classList.add("is-sidebar-collapsed"));
+      } else {
+        page.classList.remove("is-sidebar-collapsed");
+        gsap.set(labels, { autoAlpha: 0, x: -8 });
+        gsap.to(labels, {
+          autoAlpha: 1,
+          x: 0,
+          duration: 0.24,
+          stagger: 0.03,
+          ease: "power2.out",
+          delay: 0.06,
+        });
+      }
+    },
+    { scope: pageRef, dependencies: [sidebarCollapsed], revertOnUpdate: false }
+  );
+
   function toggleSidebarCollapsed() {
+    setNavTooltip(null);
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -196,6 +267,12 @@ export default function DashboardHome() {
       } catch {}
       return next;
     });
+  }
+
+  function showNavTooltip(label: string, event: { currentTarget: HTMLAnchorElement }) {
+    if (!sidebarCollapsed || window.innerWidth <= 1180) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setNavTooltip({ label, top: rect.top + rect.height / 2 });
   }
 
   useEffect(() => {
@@ -401,7 +478,16 @@ export default function DashboardHome() {
   }
 
   return (
-    <div className={`dashboard-page${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
+    <div className="dashboard-page" ref={pageRef}>
+      {sidebarCollapsed && (
+        <div
+          className={`dash-nav-tooltip${navTooltip ? " is-visible" : ""}`}
+          style={{ top: navTooltip?.top ?? 0 }}
+          role="tooltip"
+        >
+          {navTooltip?.label ?? ""}
+        </div>
+      )}
       <button
         className={`dash-scrim${mobileNavigationOpen ? " is-visible" : ""}`}
         type="button"
@@ -445,7 +531,11 @@ export default function DashboardHome() {
                 className={`dash-nav-link${item.active ? " is-active" : ""}`}
                 href={item.href}
                 key={item.label}
-                title={item.label}
+                title={sidebarCollapsed ? undefined : item.label}
+                onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                onMouseLeave={() => setNavTooltip(null)}
+                onFocus={(event) => showNavTooltip(item.label, event)}
+                onBlur={() => setNavTooltip(null)}
                 onClick={() => setMobileNavigationOpen(false)}
               >
                 <img src={item.icon} alt="" />
@@ -459,13 +549,17 @@ export default function DashboardHome() {
               <Link
                 className="dash-nav-link"
                 href={item.href}
-                key={item.label}
-                title={item.label}
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <img src={item.icon} alt="" />
-                <span>{item.label}</span>
-              </Link>
+                  key={item.label}
+                  title={sidebarCollapsed ? undefined : item.label}
+                  onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                  onMouseLeave={() => setNavTooltip(null)}
+                  onFocus={(event) => showNavTooltip(item.label, event)}
+                  onBlur={() => setNavTooltip(null)}
+                  onClick={() => setMobileNavigationOpen(false)}
+                >
+                  <img src={item.icon} alt="" />
+                  <span>{item.label}</span>
+                </Link>
             ))}
           </nav>
 
