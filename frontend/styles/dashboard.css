@@ -128,6 +128,7 @@
 
 .dashboard-page.is-sidebar-collapsed .dash-sidebar-toggle svg {
   transform: rotate(180deg);
+  transition-duration: 520ms;
 }
 
 .dash-brand-mark,
@@ -226,13 +227,13 @@
 .dash-nav-groups {
   display: flex;
   flex-direction: column;
-  gap: 42px;
+  gap: 8px;
 }
 
 .dash-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
 }
 
 .dash-nav-heading {
@@ -480,12 +481,60 @@
   height: 89px;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 24px;
   padding: 0 40px;
   background: var(--dash-shell);
 }
 
+.dash-global-search {
+  display: flex;
+  width: min(420px, 100%);
+  height: 44px;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 1px solid #4a433a;
+  border-radius: 12px;
+  background: #211f1c;
+  color: var(--dash-muted);
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.dash-global-search:focus-within {
+  border-color: var(--dash-gold);
+  background: #24211e;
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.08);
+}
+
+.dash-global-search > img {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  opacity: 0.72;
+}
+
+.dash-global-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.dash-global-search input::placeholder {
+  color: var(--dash-dim);
+}
+
+.dash-global-search input::-webkit-search-cancel-button {
+  cursor: pointer;
+  filter: grayscale(1);
+}
 .dash-table-search:focus-within {
   border-color: var(--dash-gold);
 }
@@ -1544,7 +1593,7 @@
   }
 
   .dash-nav-groups {
-    gap: 24px;
+    gap: 8px;
   }
 
   .dash-sidebar-bottom {
@@ -1573,10 +1622,12 @@
 
 .dashboard-page.is-sidebar-collapsed {
   grid-template-columns: 80px 1fr;
+  transition-duration: 520ms;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-sidebar {
   padding: 20px 12px;
+  transition-duration: 520ms;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-sidebar-header {
@@ -1598,7 +1649,7 @@
 .dashboard-page.is-sidebar-collapsed .dash-sidebar-main,
 .dashboard-page.is-sidebar-collapsed .dash-nav-groups,
 .dashboard-page.is-sidebar-collapsed .dash-nav-group {
-  gap: 16px;
+  gap: 8px;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-workspace {

@@ -237,11 +237,11 @@ export default function DashboardHome() {
           .to(labels, {
             autoAlpha: 0,
             x: -8,
-            duration: 0.16,
-            stagger: 0.02,
-            ease: "power2.in",
+            duration: 0.32,
+            stagger: 0.025,
+            ease: "power2.inOut",
           })
-          .add(() => page.classList.add("is-sidebar-collapsed"));
+          .add(() => page.classList.add("is-sidebar-collapsed"), 0.18);
       } else {
         page.classList.remove("is-sidebar-collapsed");
         gsap.set(labels, { autoAlpha: 0, x: -8 });
@@ -525,42 +525,50 @@ export default function DashboardHome() {
             </div>
           </div>
 
-          <nav className="dash-nav" aria-label="Main">
-            {navigation.map((item) => (
-              <Link
-                className={`dash-nav-link${item.active ? " is-active" : ""}`}
-                href={item.href}
-                key={item.label}
-                title={sidebarCollapsed ? undefined : item.label}
-                onMouseEnter={(event) => showNavTooltip(item.label, event)}
-                onMouseLeave={() => setNavTooltip(null)}
-                onFocus={(event) => showNavTooltip(item.label, event)}
-                onBlur={() => setNavTooltip(null)}
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <img src={item.icon} alt="" />
-                <span>{item.label}</span>
-                {item.showCount && (
-                  <span className="dash-nav-count">{invoices.length}</span>
-                )}
-              </Link>
-            ))}
-            {preferences.map((item) => (
-              <Link
-                className="dash-nav-link"
-                href={item.href}
-                  key={item.label}
-                  title={sidebarCollapsed ? undefined : item.label}
-                  onMouseEnter={(event) => showNavTooltip(item.label, event)}
-                  onMouseLeave={() => setNavTooltip(null)}
-                  onFocus={(event) => showNavTooltip(item.label, event)}
-                  onBlur={() => setNavTooltip(null)}
-                  onClick={() => setMobileNavigationOpen(false)}
-                >
-                  <img src={item.icon} alt="" />
-                  <span>{item.label}</span>
-                </Link>
-            ))}
+          <nav className="dash-nav-groups" aria-label="Main">
+            <div className="dash-nav-group">
+              <div className="dash-nav">
+                {navigation.map((item) => (
+                  <Link
+                    className={`dash-nav-link${item.active ? " is-active" : ""}`}
+                    href={item.href}
+                    key={item.label}
+                    title={sidebarCollapsed ? undefined : item.label}
+                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                    onMouseLeave={() => setNavTooltip(null)}
+                    onFocus={(event) => showNavTooltip(item.label, event)}
+                    onBlur={() => setNavTooltip(null)}
+                    onClick={() => setMobileNavigationOpen(false)}
+                  >
+                    <img src={item.icon} alt="" />
+                    <span>{item.label}</span>
+                    {item.showCount && (
+                      <span className="dash-nav-count">{invoices.length}</span>
+                    )}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <div className="dash-nav-group">
+              <div className="dash-nav">
+                {preferences.map((item) => (
+                  <Link
+                    className="dash-nav-link"
+                    href={item.href}
+                    key={item.label}
+                    title={sidebarCollapsed ? undefined : item.label}
+                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                    onMouseLeave={() => setNavTooltip(null)}
+                    onFocus={(event) => showNavTooltip(item.label, event)}
+                    onBlur={() => setNavTooltip(null)}
+                    onClick={() => setMobileNavigationOpen(false)}
+                  >
+                    <img src={item.icon} alt="" />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
           </nav>
 
           <Link className="dash-quick-card" href="/dashboard#help">
@@ -612,6 +620,16 @@ export default function DashboardHome() {
 
       <div className="dash-main">
         <header className="dash-topbar">
+          <label className="dash-global-search">
+            <img src="/figma/dashboard/table-search.svg" alt="" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search invoices..."
+              aria-label="Search invoices"
+            />
+          </label>
           <div className="dash-topbar-actions">
             <button
               className="dash-mobile-menu"

@@ -67,6 +67,7 @@ export default function TemplatesDashboard() {
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [userRole, setUserRole] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -177,7 +178,14 @@ export default function TemplatesDashboard() {
   return (
     <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
       {/* Sidebar */}
-      <aside className={styles.sidebar}>
+      <button
+        className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
+        type="button"
+        aria-label="Close workspace navigation"
+        tabIndex={mobileNavigationOpen ? 0 : -1}
+        onClick={() => setMobileNavigationOpen(false)}
+      />
+      <aside className={`${styles.sidebar}${mobileNavigationOpen ? ` ${styles.sidebarOpen}` : ""}`}>
         <div className={styles.sidebarMain}>
           <div className={styles.sidebarHeader}>
             <BrandLogo href="/dashboard" />
@@ -209,13 +217,12 @@ export default function TemplatesDashboard() {
           {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
-              {/* Navigation heading removed */}
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink} title="Dashboard">
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/dashboard" className={styles.navLink} title="Dashboard">
                   <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
                   <span>Dashboard</span>
                 </Link>
-                <Link href="/create" className={styles.navLink} title="Create Invoice">
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/create" className={styles.navLink} title="Create Invoice">
                   <img
                     src="/figma/dashboard/nav-create.svg"
                     alt=""
@@ -223,7 +230,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Create Invoice</span>
                 </Link>
-                <Link href="/clients" className={styles.navLink} title="Clients">
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
                   <img
                     src="/figma/dashboard/nav-clients.svg"
                     alt=""
@@ -231,7 +238,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Clients</span>
                 </Link>
-                <Link
+                <Link onClick={() => setMobileNavigationOpen(false)}
                   href="/templates"
                   className={`${styles.navLink} ${styles.navLinkActive}`}
                   title="Templates"
@@ -247,9 +254,8 @@ export default function TemplatesDashboard() {
             </div>
 
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/settings" className={styles.navLink} title="Settings">
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={styles.navLink} title="Settings">
                   <img
                     src="/figma/dashboard/nav-settings.svg"
                     alt=""
@@ -257,7 +263,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Settings</span>
                 </Link>
-                <Link href="/help" className={styles.navLink} title="Help &amp; Support">
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
                   <img
                     src="/figma/dashboard/nav-help.svg"
                     alt=""
@@ -276,15 +282,15 @@ export default function TemplatesDashboard() {
               alt=""
               className={styles.quickGuideIcon}
             />
-            <h4>Quick Start Guide</h4>
-            <p>Learn how to send your first invoice in a few minutes.</p>
+            <h4>Quick start guide</h4>
+            <p>Learn how to send your first invoice in a few minutes</p>
             <button
               type="button"
               className={styles.quickGuideBtn}
               onClick={() => router.push("/dashboard")}
             >
-              <span>Open Guide</span>
-              <span className={styles.quickGuideBtnArrow}>➔</span>
+              <span>Open guide</span>
+              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
             </button>
           </div>
         </div>
@@ -322,6 +328,17 @@ export default function TemplatesDashboard() {
         {/* Topbar */}
         <header className={styles.topbar}>
           <div className={styles.topbarActions}>
+            <button
+              type="button"
+              className={styles.mobileMenu}
+              aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
+              aria-expanded={mobileNavigationOpen}
+              onClick={() => setMobileNavigationOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
