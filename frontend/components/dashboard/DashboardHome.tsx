@@ -452,37 +452,35 @@ export default function DashboardHome() {
           </div>
 
           <nav className="dash-nav" aria-label="Main">
-              {navigation.map((item) => (
-                <Link
-                  className={`dash-nav-link${item.active ? " is-active" : ""}`}
-                  href={item.href}
-                  key={item.label}
-                  title={item.label}
-                  onClick={() => setMobileNavigationOpen(false)}
-                >
-                  <img src={item.icon} alt="" />
-                  <span>{item.label}</span>
-                  {item.showCount && (
-                    <span className="dash-nav-count">{invoices.length}</span>
-                  )}
-                </Link>
-              ))}
-              {preferences.map((item) => (
-                <Link
-                  className="dash-nav-link"
-                  href={item.href}
-                  key={item.label}
-                  title={item.label}
-                  onClick={() => setMobileNavigationOpen(false)}
-                >
-                  <img src={item.icon} alt="" />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </nav>
-        </div>
+            {navigation.map((item) => (
+              <Link
+                className={`dash-nav-link${item.active ? " is-active" : ""}`}
+                href={item.href}
+                key={item.label}
+                title={item.label}
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <img src={item.icon} alt="" />
+                <span>{item.label}</span>
+                {item.showCount && (
+                  <span className="dash-nav-count">{invoices.length}</span>
+                )}
+              </Link>
+            ))}
+            {preferences.map((item) => (
+              <Link
+                className="dash-nav-link"
+                href={item.href}
+                key={item.label}
+                title={item.label}
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <img src={item.icon} alt="" />
+                <span>{item.label}</span>
+              </Link>
+            ))}
+          </nav>
 
-        <div className="dash-sidebar-bottom">
           <Link className="dash-quick-card" href="/dashboard#help">
             <span className="dash-quick-inner">
               <img
@@ -504,7 +502,9 @@ export default function DashboardHome() {
               </span>
             </span>
           </Link>
+        </div>
 
+        <div className="dash-sidebar-bottom">
           <div className="dash-sidebar-profile">
             <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
             <span className="dash-profile-copy">

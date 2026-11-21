@@ -866,9 +866,7 @@ export default function CreateInvoiceDashboard() {
               </div>
             </div>
           </div>
-        </div>
 
-        <div className={styles.sidebarBottom}>
           {/* Quick Start Guide Card */}
           <div className={styles.quickGuideCard}>
             <img
@@ -883,7 +881,9 @@ export default function CreateInvoiceDashboard() {
               <span className={styles.quickGuideBtnArrow}>➔</span>
             </button>
           </div>
+        </div>
 
+        <div className={styles.sidebarBottom}>
           {/* User Profile */}
           <div className={styles.profileRow}>
             <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />

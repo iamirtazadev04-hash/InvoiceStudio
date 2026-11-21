@@ -298,9 +298,7 @@ export default function ClientsDashboard() {
               </div>
             </div>
           </div>
-        </div>
 
-        <div className={styles.sidebarBottom}>
           {/* Quick Start Guide Card */}
           <div className={styles.quickGuideCard}>
             <img
@@ -319,7 +317,9 @@ export default function ClientsDashboard() {
               <span className={styles.quickGuideBtnArrow}>➔</span>
             </button>
           </div>
+        </div>
 
+        <div className={styles.sidebarBottom}>
           {/* Profile Row */}
           <div className={styles.profileRow}>
             <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
