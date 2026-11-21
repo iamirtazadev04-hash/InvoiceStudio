@@ -17,7 +17,15 @@ import BrandLogo from "../ui/BrandLogo";
 
 const PAGE_SIZE = 5;
 
-const navigation = [
+interface NavItem {
+  label: string;
+  href: string;
+  icon: string;
+  active?: boolean;
+  showCount?: boolean;
+}
+
+const navigation: NavItem[] = [
   {
     label: "Dashboard",
     href: "/dashboard",
