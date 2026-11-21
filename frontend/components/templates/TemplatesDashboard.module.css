@@ -1010,12 +1010,17 @@
 }
 
 .dashboardCollapsed .profileRow {
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding-top: 12px;
+  gap: 10px;
+  padding-top: 14px;
 }
 
 .dashboardCollapsed .profileLogoutBtn {
-  display: none;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
 }
 
 @media (max-width: 1080px) {

@@ -985,8 +985,7 @@
 .dashboardCollapsed .navHeading,
 .dashboardCollapsed .navLink span,
 .dashboardCollapsed .quickGuideCard,
-.dashboardCollapsed .profileCopy,
-.dashboardCollapsed .profileLogoutBtn {
+.dashboardCollapsed .profileCopy {
   display: none;
 }
 
@@ -998,12 +997,17 @@
 }
 
 .dashboardCollapsed .profileRow {
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding-top: 12px;
+  gap: 10px;
+  padding-top: 14px;
 }
 
-.dashboardCollapsed .profileDotsBtn {
-  display: none;
+.dashboardCollapsed .profileLogoutBtn {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
 }
 
 @media (max-width: 1080px) {
