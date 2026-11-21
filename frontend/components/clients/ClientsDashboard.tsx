@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./ClientsDashboard.module.css";
-import { listClients, createClient, type BackendClient } from "../../lib/api/clients";
+import {
+  createClient,
+  deleteClient,
+  fetchClientDirectory,
+  updateClient,
+  type ClientDirectorySummary,
+  type ClientStatus,
+  type ClientStatusFilter,
+  type ClientSummary,
+  type CreateClientInput,
+} from "../../lib/api/clients";
 import { getAccessToken, logoutAuthUser } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
@@ -12,18 +22,57 @@ import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
 
-interface ClientRecord {
-  id: string;
+const PAGE_SIZE = 10;
+
+interface ClientFormState {
   name: string;
+  company: string;
   email: string;
-  initials: string;
-  issueDate: string;
-  dueDate: string;
-  amount: number | null;
-  status: string;
+  phone: string;
+  address: string;
+  currency: string;
+  taxId: string;
+  notes: string;
 }
 
-const EMPTY_CLIENTS: ClientRecord[] = [];
+type ModalMode = "create" | "edit" | "view" | null;
+
+const EMPTY_FORM: ClientFormState = {
+  name: "",
+  company: "",
+  email: "",
+  phone: "",
+  address: "",
+  currency: "USD",
+  taxId: "",
+  notes: "",
+};
+
+function initialsFor(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+}
+
+function statusClass(status: ClientStatus): string {
+  if (status === "OVERDUE") return styles.statusOverdue;
+  if (status === "ACTIVE") return styles.statusActive;
+  return styles.statusNeutral;
+}
 
 export default function ClientsDashboard() {
   const router = useRouter();
@@ -33,11 +82,29 @@ export default function ClientsDashboard() {
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [userRole, setUserRole] = useState("");
 
-  const [clients, setClients] = useState<ClientRecord[]>(EMPTY_CLIENTS);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [summary, setSummary] = useState<ClientDirectorySummary | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "Active" | "Overdue">("ALL");
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ClientStatusFilter>("ALL");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+
+  const [modalMode, setModalMode] = useState<ModalMode>(null);
+  const [selectedClient, setSelectedClient] = useState<ClientSummary | null>(null);
+  const [form, setForm] = useState<ClientFormState>(EMPTY_FORM);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<ClientSummary | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toast, setToast] = useState("");
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
@@ -61,170 +128,265 @@ export default function ClientsDashboard() {
     });
   }
 
-  // New Client Form State
-  const [newClientName, setNewClientName] = useState("");
-  const [newClientEmail, setNewClientEmail] = useState("");
-  const [newClientAmount, setNewClientAmount] = useState("");
-
-  function backendToRecord(bc: BackendClient): ClientRecord {
-    const initials =
-      bc.name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase() || "";
-    const dateStr = bc.createdAt
-      ? new Date(bc.createdAt).toLocaleDateString("en-US", {
-          month: "short",
-          day: "2-digit",
-          year: "numeric",
-        })
-      : "";
-    return {
-      id: bc.id,
-      name: bc.name,
-      email: bc.email ?? "",
-      initials,
-      issueDate: dateStr,
-      dueDate: "",
-      amount: null,
-      status: "",
-    };
-  }
-
-  function localClientRecord(name: string, email: string, amount: number | null): ClientRecord {
-    const initials =
-      name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase() || "";
-    return {
-      id: `cl-${Date.now()}`,
-      name,
-      email,
-      initials,
-      issueDate: "",
-      dueDate: "",
-      amount,
-      status: "",
-    };
-  }
-
   useEffect(() => {
     let active = true;
-    async function load() {
+    async function loadProfile() {
       try {
         const profile = await fetchUserProfile();
-        if (active && profile) {
-          setUserName(profile.name || profile.email.split("@")[0]);
-          setUserPhotoURL(profile.photoURL);
-          setWorkspaceName(profile.organizationName ?? "");
-          setUserRole(profile.organizationRole ?? "");
-        }
-
-        const token = getAccessToken();
-        if (!token) return;
-        const fetched = await listClients();
-        if (active) {
-          setClients(fetched.map(backendToRecord));
-        }
+        if (!active || !profile) return;
+        setUserName(profile.name || profile.email.split("@")[0]);
+        setUserPhotoURL(profile.photoURL);
+        setWorkspaceName(profile.organizationName ?? "");
+        setUserRole(profile.organizationRole ?? "");
       } catch {
-        // clients could not be loaded
+        // profile failures should not block the directory
       }
     }
-    load();
+    void loadProfile();
     return () => {
       active = false;
     };
   }, []);
 
-  const filteredClients = useMemo(() => {
-    return clients.filter((client) => {
-      const matchesSearch =
-        client.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        client.email.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus =
-        statusFilter === "ALL" || client.status === statusFilter;
-      return matchesSearch && matchesStatus;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadClients = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!getAccessToken()) {
+        setLoading(false);
+        setLoadError("Your session has expired. Please sign in again.");
+        return;
+      }
+      let aborted = false;
+      setLoading(true);
+      setLoadError("");
+      try {
+        const directory = await fetchClientDirectory(
+          {
+            search: debouncedSearch,
+            status: statusFilter,
+            page,
+            pageSize: PAGE_SIZE,
+          },
+          signal,
+        );
+        setClients(directory.items);
+        setSummary(directory.summary);
+        setTotal(directory.total);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          aborted = true;
+          return;
+        }
+        setLoadError(
+          error instanceof Error ? error.message : "Could not load clients. Please retry.",
+        );
+      } finally {
+        if (!aborted) setLoading(false);
+      }
+    },
+    [debouncedSearch, statusFilter, page, retryKey],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadClients(controller.signal);
+    return () => controller.abort();
+  }, [loadClients]);
+
+  useEffect(() => {
+    const refresh = () => setRetryKey((key) => key + 1);
+    window.addEventListener("client-data-changed", refresh);
+    window.addEventListener("invoice-data-changed", refresh);
+    return () => {
+      window.removeEventListener("client-data-changed", refresh);
+      window.removeEventListener("invoice-data-changed", refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const workspaceInfo = useMemo(
+    () => formatWorkspaceDisplay(workspaceName, userName),
+    [workspaceName, userName],
+  );
+  const currency = summary?.currency ?? "USD";
+
+  function formatMoney(value: number): string {
+    return `${currency} ${value.toFixed(2)}`;
+  }
+
+  function openCreateModal() {
+    setSelectedClient(null);
+    setForm({ ...EMPTY_FORM, currency });
+    setFormErrors({});
+    setFormError("");
+    setModalMode("create");
+  }
+
+  function openClientModal(client: ClientSummary, mode: "edit" | "view") {
+    setSelectedClient(client);
+    setForm({
+      name: client.name ?? "",
+      company: client.company ?? "",
+      email: client.email ?? "",
+      phone: client.phone ?? "",
+      address: client.address ?? "",
+      currency: client.currency || currency,
+      taxId: client.taxId ?? "",
+      notes: client.notes ?? "",
     });
-  }, [clients, searchQuery, statusFilter]);
+    setFormErrors({});
+    setFormError("");
+    setModalMode(mode);
+  }
 
-  const totalBilled = clients.reduce((sum, client) => sum + (client.amount ?? 0), 0);
+  function validateForm(): Record<string, string> {
+    const errors: Record<string, string> = {};
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    const currencyCode = form.currency.trim().toUpperCase();
 
-  async function handleAddClient(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newClientName.trim()) return;
+    if (!name) errors.name = "Client name is required.";
+    else if (name.length > 255) errors.name = "Client name is too long.";
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = "Enter a valid email address.";
+    }
+    if (email.length > 320) errors.email = "Email address is too long.";
+    if (phone && !/^\+[1-9]\d{1,14}$/.test(phone)) {
+      errors.phone = "Use international format, for example +14155552671.";
+    }
+    if (currencyCode && !/^[A-Z]{3}$/.test(currencyCode)) {
+      errors.currency = "Use a three-letter currency code, for example USD.";
+    }
+    return errors;
+  }
 
+  async function submitClient() {
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
+    setFormError("");
     setIsSaving(true);
-    const parsedAmount = Number.parseFloat(newClientAmount);
-    const amountVal = Number.isFinite(parsedAmount) ? parsedAmount : null;
-    const clientEmail = newClientEmail.trim();
+
+    const dto: CreateClientInput = {
+      name: form.name.trim(),
+      company: form.company.trim() || undefined,
+      email: form.email.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+      address: form.address.trim() || undefined,
+      currency: form.currency.trim().toUpperCase() || undefined,
+      taxId: form.taxId.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+    };
 
     try {
-      const token = getAccessToken();
-      if (token) {
-        const saved = await createClient({
-          name: newClientName.trim(),
-          email: clientEmail || undefined,
-        });
-        const record = backendToRecord(saved);
-        record.amount = amountVal;
-        setClients((prev) => [record, ...prev]);
+      if (modalMode === "edit" && selectedClient) {
+        await updateClient(selectedClient.id, dto);
+        setToast("Client updated.");
       } else {
-        setClients((prev) => [
-          localClientRecord(newClientName.trim(), clientEmail, amountVal),
-          ...prev,
-        ]);
+        await createClient(dto);
+        setToast("Client added.");
       }
-
-      setNewClientName("");
-      setNewClientEmail("");
-      setNewClientAmount("");
-      setShowAddModal(false);
-    } catch {
-      setClients((prev) => [
-        localClientRecord(newClientName.trim(), clientEmail, amountVal),
-        ...prev,
-      ]);
-      setNewClientName("");
-      setNewClientEmail("");
-      setNewClientAmount("");
-      setShowAddModal(false);
+      setModalMode(null);
+      setSelectedClient(null);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not save the client. Please retry.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
+  function handleFormSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    void submitClient();
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleteError("");
+    setIsDeleting(true);
+    try {
+      await deleteClient(deleteTarget.id);
+      setDeleteTarget(null);
+      setToast("Client deleted.");
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : "Could not delete the client. Please retry.",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   function handleExport() {
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      ["Client,Email,Issue Date,Due Date,Amount,Status"]
-        .concat(
-          clients.map(
-            (c) =>
-              `"${c.name}","${c.email}","${c.issueDate}","${c.dueDate}","$${(c.amount ?? 0).toFixed(2)}","${c.status}"`
-          )
-        )
-        .join("\n");
-    const encodedUri = encodeURI(csvContent);
+    const escape = (value: string | number | null | undefined) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const header = [
+      "Client",
+      "Company",
+      "Email",
+      "Phone",
+      "Address",
+      "Currency",
+      "Invoices",
+      "Total Billed",
+      "Outstanding",
+      "Last Activity",
+      "Status",
+    ];
+    const rows = clients.map((client) => [
+      client.name,
+      client.company,
+      client.email,
+      client.phone,
+      client.address,
+      client.currency,
+      client.invoiceCount,
+      client.totalBilled.toFixed(2),
+      client.outstanding.toFixed(2),
+      formatDate(client.lastInvoiceAt),
+      client.status,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) => row.map(escape).join(","))
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "clients-directory.csv");
+    link.href = url;
+    link.download = `clients-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
-  const workspaceInfo = useMemo(() => {
-    return formatWorkspaceDisplay(workspaceName, userName);
-  }, [workspaceName, userName]);
+  const readOnly = modalMode === "view";
 
   return (
     <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
-      {/* Sidebar */}
       <button
         className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
         type="button"
@@ -250,18 +412,14 @@ export default function ClientsDashboard() {
             </button>
           </div>
 
-          {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>
-              {workspaceInfo.initials}
-            </span>
+            <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
           </button>
 
-          {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
               <div className={styles.navList}>
@@ -283,7 +441,6 @@ export default function ClientsDashboard() {
                 </Link>
               </div>
             </div>
-
             <div className={styles.navGroup}>
               <div className={styles.navList}>
                 <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={styles.navLink} title="Settings">
@@ -298,20 +455,11 @@ export default function ClientsDashboard() {
             </div>
           </div>
 
-          {/* Quick Start Guide Card */}
           <div className={styles.quickGuideCard}>
-            <img
-              src="/figma/dashboard/quick-start.svg"
-              alt=""
-              className={styles.quickGuideIcon}
-            />
+            <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
             <h4>Quick start guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
-            <button
-              type="button"
-              className={styles.quickGuideBtn}
-              onClick={() => router.push("/dashboard")}
-            >
+            <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
               <span>Open guide</span>
               <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
             </button>
@@ -319,7 +467,6 @@ export default function ClientsDashboard() {
         </div>
 
         <div className={styles.sidebarBottom}>
-          {/* Profile Row */}
           <div className={styles.profileRow}>
             <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
@@ -346,9 +493,7 @@ export default function ClientsDashboard() {
         </div>
       </aside>
 
-      {/* Main Container */}
       <main className={styles.main}>
-        {/* Topbar */}
         <header className={styles.topbar}>
           <div className={styles.topbarActions}>
             <button
@@ -363,56 +508,27 @@ export default function ClientsDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button
-              type="button"
-              className={styles.profileMenu}
-              onClick={() => router.push("/login")}
-            >
+            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
               <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName}</span>
-              <img
-                src="/figma/dashboard/chevron-down.svg"
-                alt=""
-                className={styles.chevronDownIcon}
-              />
+              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
             </button>
           </div>
         </header>
 
-        {/* Content Area */}
         <div className={styles.content}>
-          {/* Page Header */}
           <div className={styles.pageHeader}>
             <div className={styles.titleArea}>
               <h1>Clients</h1>
               <p>Good relationships start with the details.</p>
             </div>
             <div className={styles.headerActions}>
-              <button
-                type="button"
-                className={styles.btnImport}
-                onClick={handleExport}
-                title="Export / Import client records"
-              >
-                <img
-                  src="/figma/dashboard/import.svg"
-                  alt=""
-                  width="15"
-                  height="15"
-                />
-                <span>Import</span>
-              </button>
-              <button
-                type="button"
-                className={styles.btnAddClient}
-                onClick={() => setShowAddModal(true)}
-              >
+              <button type="button" className={styles.btnAddClient} onClick={openCreateModal}>
                 + Add Client
               </button>
             </div>
           </div>
 
-          {/* 3 Metric Cards */}
           <div className={styles.metricsGrid}>
             <div className={styles.metricCard}>
               <div className={styles.metricTop}>
@@ -421,20 +537,14 @@ export default function ClientsDashboard() {
                   <span className={styles.metricUnderline} />
                 </div>
                 <div className={styles.metricIconBadge}>
-                  <img
-                    src="/figma/dashboard/metric-clients.svg"
-                    alt=""
-                    width="14"
-                    height="14"
-                  />
+                  <img src="/figma/dashboard/metric-clients.svg" alt="" width="14" height="14" />
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>{clients.length}</div>
+                <div className={styles.metricValue}>{summary?.totalClients ?? 0}</div>
                 <div className={styles.metricSubtext}>In your workspace</div>
               </div>
             </div>
-
             <div className={styles.metricCard}>
               <div className={styles.metricTop}>
                 <div className={styles.metricLabelWrap}>
@@ -442,20 +552,14 @@ export default function ClientsDashboard() {
                   <span className={styles.metricUnderline} />
                 </div>
                 <div className={styles.metricIconBadge}>
-                  <img
-                    src="/figma/dashboard/metric-receivables.svg"
-                    alt=""
-                    width="14"
-                    height="14"
-                  />
+                  <img src="/figma/dashboard/metric-receivables.svg" alt="" width="14" height="14" />
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>${totalBilled.toFixed(2)}</div>
+                <div className={styles.metricValue}>{formatMoney(summary?.totalBilled ?? 0)}</div>
                 <div className={styles.metricSubtext}>Across your client portfolio</div>
               </div>
             </div>
-
             <div className={styles.metricCard}>
               <div className={styles.metricTop}>
                 <div className={styles.metricLabelWrap}>
@@ -463,68 +567,52 @@ export default function ClientsDashboard() {
                   <span className={styles.metricUnderline} />
                 </div>
                 <div className={styles.metricIconBadge}>
-                  <img
-                    src="/figma/dashboard/metric-pending.svg"
-                    alt=""
-                    width="14"
-                    height="14"
-                  />
+                  <img src="/figma/dashboard/metric-pending.svg" alt="" width="14" height="14" />
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>$0.00</div>
-                <div className={styles.metricSubtext}>Pending and overdue balances</div>
+                <div className={styles.metricValue}>{formatMoney(summary?.outstanding ?? 0)}</div>
+                <div className={styles.metricSubtext}>
+                  {summary?.overdueClients ?? 0} overdue {summary?.overdueClients === 1 ? "client" : "clients"}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Clients Table Card */}
           <div className={styles.tableCard}>
             <div className={styles.tableToolbar}>
               <h2>Your Clients</h2>
               <div className={styles.tableControls}>
                 <div className={styles.tableSearch}>
-                  <img
-                    src="/figma/dashboard/table-search.svg"
-                    alt=""
-                    width="14"
-                    height="14"
-                  />
+                  <img src="/figma/dashboard/table-search.svg" alt="" width="14" height="14" />
                   <input
                     type="search"
-                    placeholder="Search invoices..."
+                    placeholder="Search clients..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(event) => setSearchQuery(event.target.value)}
                   />
                 </div>
-
                 <div className={styles.filterSelectWrap}>
-                  <img
-                    src="/figma/dashboard/filter.svg"
-                    alt=""
-                    width="13"
-                    height="13"
-                  />
+                  <img src="/figma/dashboard/filter.svg" alt="" width="13" height="13" />
                   <span>
-                    {statusFilter === "ALL" ? "All status" : statusFilter}
+                    {statusFilter === "ALL"
+                      ? "All statuses"
+                      : statusFilter === "NO_INVOICES"
+                        ? "No invoices"
+                        : statusFilter.charAt(0) + statusFilter.slice(1).toLowerCase()}
                   </span>
-                  <img
-                    src="/figma/dashboard/filter-chevron.svg"
-                    alt=""
-                    width="10"
-                    height="10"
-                  />
+                  <img src="/figma/dashboard/filter-chevron.svg" alt="" width="10" height="10" />
                   <select
                     value={statusFilter}
-                    onChange={(e) =>
-                      setStatusFilter(
-                        e.target.value as "ALL" | "Active" | "Overdue"
-                      )
-                    }
+                    onChange={(event) => {
+                      setStatusFilter(event.target.value as ClientStatusFilter);
+                      setPage(1);
+                    }}
                   >
-                    <option value="ALL">All status</option>
-                    <option value="Active">Active</option>
-                    <option value="Overdue">Overdue</option>
+                    <option value="ALL">All statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="OVERDUE">Overdue</option>
+                    <option value="NO_INVOICES">No invoices</option>
                   </select>
                 </div>
               </div>
@@ -534,243 +622,196 @@ export default function ClientsDashboard() {
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    <th style={{ width: "26%" }}>CLIENT</th>
-                    <th style={{ width: "18%" }}>ISSUE DATE</th>
-                    <th style={{ width: "18%" }}>DUE DATE</th>
-                    <th style={{ width: "16%" }}>AMOUNT</th>
-                    <th style={{ width: "14%" }}>STATUS</th>
-                    <th style={{ width: "8%", textAlign: "center" }} />
+                    <th style={{ width: "24%" }}>CLIENT</th>
+                    <th style={{ width: "18%" }}>CONTACT</th>
+                    <th style={{ width: "10%" }}>INVOICES</th>
+                    <th style={{ width: "14%" }}>TOTAL BILLED</th>
+                    <th style={{ width: "14%" }}>OUTSTANDING</th>
+                    <th style={{ width: "12%" }}>LAST ACTIVITY</th>
+                    <th style={{ width: "8%", textAlign: "center" }}>ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredClients.map((client) => (
-                    <tr key={client.id}>
-                      <td>
-                        <div className={styles.clientCell}>
-                          <span className={styles.clientAvatar}>
-                            {client.initials}
-                          </span>
-                          <div className={styles.clientInfo}>
-                            <span className={styles.clientName}>
-                              {client.name}
-                            </span>
-                            <span className={styles.clientEmail}>
-                              {client.email}
-                            </span>
-                          </div>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={7} className={styles.emptyStateCell}>Loading clients...</td>
+                    </tr>
+                  ) : loadError ? (
+                    <tr>
+                      <td colSpan={7} className={styles.emptyStateCell}>
+                        <div className={styles.emptyState}>
+                          <strong>{loadError}</strong>
+                          <button type="button" className={styles.btnAddClient} onClick={() => setRetryKey((key) => key + 1)}>
+                            Retry
+                          </button>
                         </div>
                       </td>
-                      <td>
-                        <span className={styles.dateText}>
-                          {client.issueDate}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={styles.dateText}>
-                          {client.dueDate}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={styles.amountText}>
-                          {client.amount === null ? "—" : `$${client.amount.toFixed(2)}`}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`${styles.statusBadge} ${
-                            client.status === "Active"
-                              ? styles.statusActive
-                              : client.status === "Overdue"
-                                ? styles.statusOverdue
-                                : styles.statusNeutral
-                          }`}
-                        >
-                          {client.status || "—"}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <button
-                          type="button"
-                          className={styles.actionBtn}
-                          aria-label="Options"
-                        >
-                          <img
-                            src="/figma/dashboard/dots.svg"
-                            alt=""
-                            width="14"
-                            height="14"
-                          />
-                        </button>
-                      </td>
                     </tr>
-                  ))}
-                  {filteredClients.length === 0 && (
+                  ) : clients.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className={styles.emptyStateCell}>
-                        {clients.length === 0 ? (
-                          <div className={styles.emptyState}>
-                            <strong>Abhi koi client nahi, pehla add karo</strong>
-                            <button
-                              type="button"
-                              className={styles.btnAddClient}
-                              onClick={() => setShowAddModal(true)}
-                            >
-                              Add Client
-                            </button>
-                          </div>
-                        ) : (
-                          <span>No clients found matching your filters.</span>
-                        )}
+                      <td colSpan={7} className={styles.emptyStateCell}>
+                        <div className={styles.emptyState}>
+                          <strong>No clients found.</strong>
+                          <button type="button" className={styles.btnAddClient} onClick={openCreateModal}>
+                            Add Client
+                          </button>
+                        </div>
                       </td>
                     </tr>
+                  ) : (
+                    clients.map((client) => (
+                      <tr key={client.id}>
+                        <td>
+                          <div className={styles.clientCell}>
+                            <span className={styles.clientAvatar}>{initialsFor(client.name)}</span>
+                            <div className={styles.clientInfo}>
+                              <span className={styles.clientName}>{client.name}</span>
+                              <span className={styles.clientEmail}>{client.company || "—"}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={styles.dateText}>{client.email || "—"}</span>
+                          {client.phone ? <span className={styles.clientEmail}>{client.phone}</span> : null}
+                        </td>
+                        <td>
+                          <span className={styles.amountText}>{client.invoiceCount}</span>
+                        </td>
+                        <td>
+                          <span className={styles.amountText}>{formatMoney(client.totalBilled)}</span>
+                        </td>
+                        <td>
+                          <span className={styles.amountText}>{formatMoney(client.outstanding)}</span>
+                        </td>
+                        <td>
+                          <span className={styles.dateText}>{formatDate(client.lastInvoiceAt)}</span>
+                          <span className={`${styles.statusBadge} ${statusClass(client.status)}`}>
+                            {client.status === "NO_INVOICES" ? "No invoices" : client.status.charAt(0) + client.status.slice(1).toLowerCase()}
+                          </span>
+                        </td>
+                        <td>
+                          <div className={styles.rowActions}>
+                            <button type="button" className={styles.linkBtn} onClick={() => openClientModal(client, "view")}>View</button>
+                            <button type="button" className={styles.linkBtn} onClick={() => openClientModal(client, "edit")}>Edit</button>
+                            <button type="button" className={styles.linkBtn} onClick={() => router.push(`/create?clientId=${client.id}`)}>Invoice</button>
+                            <button type="button" className={styles.dangerBtn} onClick={() => { setDeleteTarget(client); setDeleteError(""); }}>Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
             </div>
 
             <div className={styles.tableFooter}>
-              <button
-                type="button"
-                className={styles.exportBtn}
-                onClick={handleExport}
-              >
+              <button type="button" className={styles.exportBtn} onClick={handleExport} disabled={clients.length === 0}>
                 Export client directory
               </button>
+              <div className={styles.pagination}>
+                <button type="button" className={styles.pageBtn} disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
+                  Previous
+                </button>
+                <span className={styles.pageLabel}>
+                  {page} / {totalPages}
+                </span>
+                <button type="button" className={styles.pageBtn} disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>
+                  Next
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* Add Client Modal */}
-      {showAddModal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
-            backdropFilter: "blur(4px)",
-            zIndex: 100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-          }}
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            style={{
-              background: "#211f1c",
-              border: "1px solid var(--dash-line)",
-              borderRadius: "14px",
-              padding: "28px",
-              width: "min(460px, 100%)",
-              color: "var(--dash-ink)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: "0 0 16px", fontSize: "18px" }}>
-              Add New Client
+      {modalMode ? (
+        <div className={styles.modalBackdrop} onClick={() => !isSaving && setModalMode(null)}>
+          <div className={styles.modalCard} onClick={(event) => event.stopPropagation()}>
+            <h3 className={styles.modalTitle}>
+              {modalMode === "create" ? "Add New Client" : modalMode === "edit" ? "Edit Client" : "Client Details"}
             </h3>
-            <form onSubmit={handleAddClient} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
-                  Client Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Client name"
-                  value={newClientName}
-                  onChange={(e) => setNewClientName(e.target.value)}
-                  style={{
-                    width: "100%",
-                    height: "40px",
-                    background: "#171615",
-                    border: "1px solid var(--dash-line)",
-                    borderRadius: "8px",
-                    padding: "0 12px",
-                    color: "#fff",
-                  }}
-                />
+            <form onSubmit={handleFormSubmit} className={styles.formGrid}>
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-name">Client Name</label>
+                <input id="client-name" className={styles.formInput} value={form.name} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                {formErrors.name ? <span className={styles.fieldError}>{formErrors.name}</span> : null}
               </div>
-              <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  value={newClientEmail}
-                  onChange={(e) => setNewClientEmail(e.target.value)}
-                  style={{
-                    width: "100%",
-                    height: "40px",
-                    background: "#171615",
-                    border: "1px solid var(--dash-line)",
-                    borderRadius: "8px",
-                    padding: "0 12px",
-                    color: "#fff",
-                  }}
-                />
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-company">Company</label>
+                <input id="client-company" className={styles.formInput} value={form.company} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, company: event.target.value })} />
               </div>
-              <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
-                  Initial Amount ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={newClientAmount}
-                  onChange={(e) => setNewClientAmount(e.target.value)}
-                  style={{
-                    width: "100%",
-                    height: "40px",
-                    background: "#171615",
-                    border: "1px solid var(--dash-line)",
-                    borderRadius: "8px",
-                    padding: "0 12px",
-                    color: "#fff",
-                  }}
-                />
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-email">Email</label>
+                <input id="client-email" type="email" className={styles.formInput} value={form.email} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+                {formErrors.email ? <span className={styles.fieldError}>{formErrors.email}</span> : null}
               </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  style={{
-                    height: "38px",
-                    padding: "0 16px",
-                    borderRadius: "8px",
-                    border: "1px solid var(--dash-line)",
-                    background: "transparent",
-                    color: "#b8aea1",
-                    cursor: "pointer",
-                  }}
-                >
-                  Cancel
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-phone">Phone</label>
+                <input id="client-phone" className={styles.formInput} placeholder="+14155552671" value={form.phone} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+                {formErrors.phone ? <span className={styles.fieldError}>{formErrors.phone}</span> : null}
+              </div>
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-address">Address</label>
+                <input id="client-address" className={styles.formInput} value={form.address} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+              </div>
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-currency">Currency</label>
+                <input id="client-currency" className={styles.formInput} placeholder="USD" value={form.currency} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, currency: event.target.value })} />
+                {formErrors.currency ? <span className={styles.fieldError}>{formErrors.currency}</span> : null}
+              </div>
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-tax">Tax ID</label>
+                <input id="client-tax" className={styles.formInput} value={form.taxId} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, taxId: event.target.value })} />
+              </div>
+              <div className={styles.formField}>
+                <label className={styles.formLabel} htmlFor="client-notes">Notes</label>
+                <textarea id="client-notes" className={styles.formTextarea} value={form.notes} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+              </div>
+              {formError ? (
+                <div className={styles.formError} role="alert">
+                  <span>{formError}</span>
+                  <button type="button" className={styles.linkBtn} onClick={() => void submitClient()}>Retry</button>
+                </div>
+              ) : null}
+              <div className={styles.modalActions}>
+                <button type="button" className={styles.btnSecondary} onClick={() => setModalMode(null)} disabled={isSaving}>
+                  {readOnly ? "Close" : "Cancel"}
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  style={{
-                    height: "38px",
-                    padding: "0 20px",
-                    borderRadius: "9999px",
-                    background: isSaving ? "#b8aea1" : "#e5d7c3",
-                    color: "#171615",
-                    border: "none",
-                    fontWeight: 600,
-                    cursor: isSaving ? "not-allowed" : "pointer",
-                  }}
-                >
-                  {isSaving ? "Saving..." : "Save Client"}
-                </button>
+                {!readOnly ? (
+                  <button type="submit" className={styles.btnAddClient} disabled={isSaving}>
+                    {isSaving ? "Saving..." : modalMode === "edit" ? "Save Changes" : "Save Client"}
+                  </button>
+                ) : null}
               </div>
             </form>
           </div>
         </div>
-      )}
+      ) : null}
+
+      {deleteTarget ? (
+        <div className={styles.modalBackdrop} onClick={() => !isDeleting && setDeleteTarget(null)}>
+          <div className={styles.modalCard} onClick={(event) => event.stopPropagation()}>
+            <h3 className={styles.modalTitle}>Delete client?</h3>
+            <p className={styles.notice}>
+              {deleteTarget.name} will be archived. Existing invoices will remain.
+            </p>
+            {deleteError ? (
+              <div className={styles.formError} role="alert">
+                <span>{deleteError}</span>
+                <button type="button" className={styles.linkBtn} onClick={() => void handleDelete()}>Retry</button>
+              </div>
+            ) : null}
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.btnSecondary} onClick={() => setDeleteTarget(null)} disabled={isDeleting}>Cancel</button>
+              <button type="button" className={styles.dangerBtnSolid} onClick={() => void handleDelete()} disabled={isDeleting}>
+                {isDeleting ? "Deleting..." : "Delete Client"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? <div className={styles.toast} role="status">{toast}</div> : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { PERMISSIONS } from '../../common/constants/permissions.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { OrganizationsService } from './organizations.service';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
+import { UpdateBrandingDto } from './dto/update-branding.dto';
 
 @ApiTags('Organizations')
 @ApiBearerAuth()
@@ -17,6 +18,12 @@ export class OrganizationsController {
   @RequirePermissions(PERMISSIONS.ORGANIZATION_READ)
   listForUser(@CurrentUser() user: AuthenticatedUser) {
     return this.organizations.listForUser(user);
+  }
+
+  @Patch('branding')
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_WRITE)
+  updateBranding(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateBrandingDto) {
+    return this.organizations.updateBranding(user, dto.name, dto.brandTagline);
   }
 
   @Patch(':id')

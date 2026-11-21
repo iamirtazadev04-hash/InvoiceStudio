@@ -1,4 +1,4 @@
-import { clearAuthSession, getAccessToken } from "../lib/auth/auth-api";
+import { clearAuthSession, restoreAuthSession } from "../lib/auth/auth-api";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
@@ -6,6 +6,7 @@ const API_BASE_URL = (
 
 export interface WorkspaceSettingsData {
   businessName?: string | null;
+  brandTagline?: string | null;
   email?: string | null;
   phone?: string | null;
   address?: string | null;
@@ -17,91 +18,119 @@ export interface WorkspaceSettingsData {
   defaultNotes?: string | null;
 }
 
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Your session has expired. Please sign in again.");
+    this.name = "SessionExpiredError";
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export async function getSettings(signal?: AbortSignal): Promise<WorkspaceSettingsData> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/settings`, {
-      headers: { Authorization: `Bearer ${token}` },
-      credentials: "include",
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw error;
+function getResponseMessage(payload: unknown, status: number): string {
+  if (isRecord(payload)) {
+    const message = payload.message;
+    if (typeof message === "string" && message.trim()) return message;
+    if (Array.isArray(message) && message.every((item) => typeof item === "string")) {
+      return message.join(" ");
     }
-    throw new Error("Could not reach the settings service. Check your connection.");
   }
+  if (status === 403) {
+    return "You do not have permission to change these settings.";
+  }
+  return `Settings request failed (${status}).`;
+}
 
-  let payload: unknown;
+function toSettingsData(payload: unknown): WorkspaceSettingsData {
+  if (!isRecord(payload)) throw new Error("The settings service returned an unexpected response.");
+  const text = (key: keyof WorkspaceSettingsData): string | null => {
+    const value = payload[key];
+    return typeof value === "string" ? value : null;
+  };
+  const rate = payload.defaultTaxRate;
+  return {
+    businessName: text("businessName"),
+    brandTagline: text("brandTagline"),
+    email: text("email"),
+    phone: text("phone"),
+    address: text("address"),
+    taxId: text("taxId"),
+    logoUrl: text("logoUrl"),
+    defaultCurrency: text("defaultCurrency"),
+    defaultTaxRate: typeof rate === "number" && Number.isFinite(rate) ? rate : null,
+    invoicePrefix: text("invoicePrefix"),
+    defaultNotes: text("defaultNotes"),
+  };
+}
+
+async function settingsFetch(path: string, init?: RequestInit): Promise<Response> {
+  const session = await restoreAuthSession();
+  if (!session) {
+    clearAuthSession();
+    throw new SessionExpiredError();
+  }
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${session.accessToken}`,
+      ...init?.headers,
+    },
+    credentials: "include",
+  });
+}
+
+async function readPayload(response: Response): Promise<unknown> {
   try {
-    payload = await response.json();
+    return await response.json();
   } catch {
     throw new Error("The settings service returned an unreadable response.");
   }
+}
 
-  if (!response.ok) {
-    if (response.status === 401) {
-      clearAuthSession();
-    }
-    const message =
-      isRecord(payload) && typeof payload.message === "string"
-        ? payload.message
-        : `Could not load settings (${response.status}).`;
-    throw new Error(message);
+function handleFailure(response: Response, payload: unknown): never {
+  if (response.status === 401) {
+    clearAuthSession();
+    throw new SessionExpiredError();
+  }
+  throw new Error(getResponseMessage(payload, response.status));
+}
+
+export async function getSettings(signal?: AbortSignal): Promise<WorkspaceSettingsData> {
+  let response: Response;
+  try {
+    response = await settingsFetch("/settings", { signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof SessionExpiredError) throw error;
+    throw new Error("Could not reach the settings service. Check your connection.");
   }
 
-  return (payload as WorkspaceSettingsData) ?? {};
+  const payload = await readPayload(response);
+  if (!response.ok) handleFailure(response, payload);
+  return toSettingsData(payload);
 }
 
 export async function updateSettings(
   data: WorkspaceSettingsData,
+  signal?: AbortSignal,
 ): Promise<WorkspaceSettingsData> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/settings`, {
+    response = await settingsFetch("/settings", {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      credentials: "include",
       body: JSON.stringify(data),
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof SessionExpiredError) throw error;
     throw new Error("Could not reach the settings service to update.");
   }
 
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error("The settings service returned an unreadable response.");
-  }
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      clearAuthSession();
-    }
-    const message =
-      isRecord(payload) && typeof payload.message === "string"
-        ? payload.message
-        : `Could not update settings (${response.status}).`;
-    throw new Error(message);
-  }
-
-  return payload as WorkspaceSettingsData;
+  const payload = await readPayload(response);
+  if (!response.ok) handleFailure(response, payload);
+  return toSettingsData(payload);
 }

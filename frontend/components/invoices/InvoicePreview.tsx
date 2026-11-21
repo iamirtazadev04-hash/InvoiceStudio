@@ -338,6 +338,7 @@ export default function InvoicePreview({
               <div>
                 <p className={styles.documentEyebrow}>INVOICE</p>
                 <h3>{displayValue(preview.sender.name)}</h3>
+                {preview.sender.tagline ? <p>{preview.sender.tagline}</p> : null}
                 {preview.sender.email ? <p>{preview.sender.email}</p> : null}
                 {preview.sender.phone ? <p>{preview.sender.phone}</p> : null}
                 {preview.sender.address ? (

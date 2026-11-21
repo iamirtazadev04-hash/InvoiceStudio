@@ -1,32 +1,39 @@
-jest.mock('@nestjs/common', () => {
-  class NotFoundException extends Error {}
-  return {
-    Injectable: () => (target: unknown) => target,
-    NotFoundException,
-  };
-});
+jest.mock('@nestjs/common', () => ({
+  ForbiddenException: class ForbiddenException extends Error {},
+  Injectable: () => (target: unknown) => target,
+  NotFoundException: class NotFoundException extends Error {},
+}));
 
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../common/guards/auth.guard';
 import type { PrismaService } from '../../database/prisma.service';
 import { OrganizationsService } from './organizations.service';
 
-describe('OrganizationsService.updateName', () => {
+describe('OrganizationsService branding', () => {
   const user: AuthenticatedUser = {
     userId: 'user-1',
     sessionId: 'session-1',
-    organizationId: 'organization-1',
-    roleCode: 'ADMIN',
+    organizationId: 'workspace-1',
+    roleCode: 'OWNER',
     permissions: ['organization:write'],
+  };
+  const transaction = {
+    organization: { update: jest.fn().mockResolvedValue({}) },
+    workspaceSettings: {
+      upsert: jest.fn().mockResolvedValue({ brandTagline: 'Build with care' }),
+    },
   };
   const prisma = {
     organization: { update: jest.fn() },
-    organizationMember: { findMany: jest.fn() },
+    $transaction: jest.fn(async (callback: (tx: typeof transaction) => unknown) =>
+      callback(transaction),
+    ),
   };
-  const service = new OrganizationsService(prisma as unknown as PrismaService);
+  let service: OrganizationsService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    service = new OrganizationsService(prisma as unknown as PrismaService);
   });
 
   it('persists and returns the renamed organization', async () => {
@@ -49,9 +56,44 @@ describe('OrganizationsService.updateName', () => {
   });
 
   it('rejects attempts to rename another organization', () => {
-    expect(() => service.updateName(user, 'organization-2', 'Studio North')).toThrow(
+    expect(() => service.updateName(user, 'workspace-2', 'Studio North')).toThrow(
       NotFoundException,
     );
     expect(prisma.organization.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['OWNER', 'ADMIN'])('allows %s to save workspace branding', async (roleCode) => {
+    const result = await service.updateBranding(
+      { ...user, roleCode },
+      ' Workspace ',
+      ' Build with care ',
+    );
+
+    expect(transaction.organization.update).toHaveBeenCalledWith({
+      where: { id: user.organizationId },
+      data: { name: 'Workspace' },
+    });
+    expect(transaction.workspaceSettings.upsert).toHaveBeenCalledWith({
+      where: { organizationId: user.organizationId },
+      create: {
+        organizationId: user.organizationId,
+        businessName: 'Workspace',
+        brandTagline: 'Build with care',
+      },
+      update: { businessName: 'Workspace', brandTagline: 'Build with care' },
+      select: { brandTagline: true },
+    });
+    expect(result).toEqual({
+      organizationId: user.organizationId,
+      businessName: 'Workspace',
+      brandTagline: 'Build with care',
+    });
+  });
+
+  it('rejects non-admin roles before any write', async () => {
+    await expect(
+      service.updateBranding({ ...user, roleCode: 'MEMBER' }, 'Workspace', 'Tagline'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

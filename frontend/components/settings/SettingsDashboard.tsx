@@ -4,17 +4,92 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./SettingsDashboard.module.css";
-import { fetchUserProfile } from "../../lib/api/settings";
-import { logoutAuthUser } from "../../lib/auth/auth-api";
+import {
+  fetchUserProfile,
+  updateOrganizationName,
+  type UserProfile,
+} from "../../lib/api/settings";
+import { clearAuthSession, logoutAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import {
   getSettings,
+  SessionExpiredError,
   updateSettings,
   type WorkspaceSettingsData,
 } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+
+type SettingsForm = {
+  businessName: string;
+  businessEmail: string;
+  phone: string;
+  address: string;
+  taxId: string;
+  currency: string;
+  taxRatePercent: string;
+  invoicePrefix: string;
+  defaultNotes: string;
+};
+
+const EMPTY_FORM: SettingsForm = {
+  businessName: "",
+  businessEmail: "",
+  phone: "",
+  address: "",
+  taxId: "",
+  currency: "USD",
+  taxRatePercent: "0",
+  invoicePrefix: "",
+  defaultNotes: "",
+};
+
+function formFromSettings(settings: WorkspaceSettingsData, businessName: string): SettingsForm {
+  const rate = settings.defaultTaxRate ?? 0;
+  return {
+    businessName: businessName,
+    businessEmail: settings.email ?? "",
+    phone: settings.phone ?? "",
+    address: settings.address ?? "",
+    taxId: settings.taxId ?? "",
+    currency: settings.defaultCurrency ?? "USD",
+    taxRatePercent: String(Number((rate * 100).toFixed(4))),
+    invoicePrefix: settings.invoicePrefix ?? "",
+    defaultNotes: settings.defaultNotes ?? "",
+  };
+}
+
+function percentToFraction(value: string): number {
+  const percent = Number(value);
+  return Math.round((percent / 100 + Number.EPSILON) * 1_000_000) / 1_000_000;
+}
+
+function validateForm(form: SettingsForm): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const businessName = form.businessName.trim();
+  const businessEmail = form.businessEmail.trim();
+  const percent = form.taxRatePercent.trim();
+
+  if (!businessName) errors.businessName = "Business name is required.";
+  else if (businessName.length > 160) errors.businessName = "Business name is too long.";
+  if (businessEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(businessEmail)) {
+    errors.businessEmail = "Enter a valid email address.";
+  }
+  if (businessEmail.length > 320) errors.businessEmail = "Email address is too long.";
+  if (form.phone.trim().length > 50) errors.phone = "Phone number is too long.";
+  if (form.address.trim().length > 4000) errors.address = "Address is too long.";
+  if (form.taxId.trim().length > 100) errors.taxId = "Tax ID is too long.";
+  if (!/^[A-Z]{3}$/.test(form.currency)) {
+    errors.currency = "Use a three-letter currency code, for example USD.";
+  }
+  if (!/^\d+(\.\d{1,4})?$/.test(percent) || Number(percent) > 100) {
+    errors.taxRatePercent = "Enter a tax rate from 0 to 100, for example 20.";
+  }
+  if (form.invoicePrefix.trim().length > 32) errors.invoicePrefix = "Prefix is too long.";
+  if (form.defaultNotes.trim().length > 4000) errors.defaultNotes = "Notes are too long.";
+  return errors;
+}
 
 export default function SettingsDashboard() {
   const router = useRouter();
@@ -23,14 +98,23 @@ export default function SettingsDashboard() {
   const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [userRole, setUserRole] = useState("");
+  const [organizationId, setOrganizationId] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+
+  const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
+  const [savedForm, setSavedForm] = useState<SettingsForm>(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pageLoading, setPageLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     try {
       setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
     } catch {
-      // ignore
+      setSidebarCollapsed(false);
     }
   }, []);
 
@@ -40,118 +124,160 @@ export default function SettingsDashboard() {
       try {
         localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
       } catch {
-        // ignore
+        setSidebarCollapsed(next);
       }
       return next;
     });
   }
 
-  // Form State
-  const [fullName, setFullName] = useState("");
-  const [businessEmail, setBusinessEmail] = useState("");
-  const [country, setCountry] = useState("United States");
-  const [phone, setPhone] = useState("");
-
-  const [timeZone, setTimeZone] = useState("Pacific Time (UTC-08:00)");
-  const [dateFormat, setDateFormat] = useState("MMM DD, YYYY");
-
-  const [currency, setCurrency] = useState("USD — US Dollar");
-  const [paymentTerms, setPaymentTerms] = useState("Net 14 days");
-  const [invoicePrefix, setInvoicePrefix] = useState("");
-  const [defaultTemplate, setDefaultTemplate] = useState("Classic - Champagne");
-  const [autoReminders, setAutoReminders] = useState(true);
-
-  const [pageLoading, setPageLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Load backend profile and database settings on mount
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+
     async function load() {
-      try {
-        const [settingsRes, profileRes] = await Promise.allSettled([
-          getSettings(),
-          fetchUserProfile(),
-        ]);
-
-        if (!active) return;
-
-        if (settingsRes.status === "fulfilled" && settingsRes.value) {
-          const s = settingsRes.value;
-          if (s.businessName) setFullName(s.businessName);
-          if (s.email) setBusinessEmail(s.email);
-          if (s.phone) setPhone(s.phone);
-          if (s.defaultCurrency) setCurrency(s.defaultCurrency);
-          if (s.invoicePrefix) setInvoicePrefix(s.invoicePrefix);
-        }
-
-        if (profileRes.status === "fulfilled" && profileRes.value) {
-          const profile = profileRes.value;
-          if (profile.name) {
-            setUserName(profile.name);
-            setUserPhotoURL(profile.photoURL);
-            setFullName((prev) => (!prev ? profile.name! : prev));
-          }
-          setUserRole(profile.organizationRole ?? "");
-          setWorkspaceName(profile.organizationName ?? "");
-          if (profile.email) {
-            setBusinessEmail((prev) => (!prev ? profile.email : prev));
-          }
-        }
-      } catch (err) {
-        if (active) {
-          setErrorMessage(err instanceof Error ? err.message : "Failed to load settings");
-        }
-      } finally {
-        if (active) setPageLoading(false);
+      const session = await restoreAuthSession();
+      if (!session) {
+        clearAuthSession();
+        router.replace("/login");
+        return;
       }
+
+      const [settingsRes, profileRes] = await Promise.allSettled([
+        getSettings(controller.signal),
+        fetchUserProfile(),
+      ]);
+      if (!active || controller.signal.aborted) return;
+
+      let settings: WorkspaceSettingsData = {};
+      if (settingsRes.status === "fulfilled") {
+        settings = settingsRes.value;
+      } else if (settingsRes.reason instanceof SessionExpiredError) {
+        router.replace("/login");
+        return;
+      } else {
+        setErrorMessage(
+          settingsRes.reason instanceof Error
+            ? settingsRes.reason.message
+            : "Could not load settings.",
+        );
+      }
+
+      let orgName = "";
+      if (profileRes.status === "fulfilled" && profileRes.value) {
+        const profile: UserProfile = profileRes.value;
+        orgName = profile.organizationName ?? "";
+        setUserName(profile.name ?? "");
+        setUserPhotoURL(profile.photoURL);
+        setUserRole(profile.organizationRole ?? "");
+        setOrganizationId(profile.organizationId ?? "");
+        setWorkspaceName(orgName);
+      }
+
+      const nextForm = formFromSettings(settings, orgName);
+      setForm(nextForm);
+      setSavedForm(nextForm);
+      setPageLoading(false);
     }
-    load();
+
+    load().catch((error: unknown) => {
+      if (!active) return;
+      setErrorMessage(error instanceof Error ? error.message : "Could not load settings.");
+      setPageLoading(false);
+    });
+
     return () => {
       active = false;
+      controller.abort();
     };
-  }, []);
+  }, [router]);
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSaving(true);
-    setSavedNotice(false);
+  const normalizedRole = userRole.toLowerCase();
+  const readOnly = !normalizedRole.includes("owner") && !normalizedRole.includes("admin");
+  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+
+  const workspaceInfo = useMemo(
+    () => formatWorkspaceDisplay(workspaceName, userName),
+    [workspaceName, userName],
+  );
+
+  function setField(name: keyof SettingsForm, value: string) {
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+  }
+
+  function fieldError(name: keyof SettingsForm) {
+    if (!fieldErrors[name]) return null;
+    return (
+      <span style={{ color: "#f87171", fontSize: "11.5px" }} role="alert">
+        {fieldErrors[name]}
+      </span>
+    );
+  }
+
+  async function save() {
+    if (readOnly || isSaving) return;
+    const errors = validateForm(form);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
     setErrorMessage(null);
+    setSavedNotice(false);
+    setIsSaving(true);
 
     try {
-      await updateSettings({
-        businessName: fullName.trim() || null,
-        email: businessEmail.trim() || null,
-        phone: phone.trim() || null,
-        defaultCurrency: currency || null,
-        invoicePrefix: invoicePrefix.trim() || null,
+      const businessName = form.businessName.trim();
+      let finalBusinessName = savedForm.businessName;
+      if (organizationId && businessName !== savedForm.businessName) {
+        finalBusinessName = await updateOrganizationName(organizationId, businessName);
+        setWorkspaceName(finalBusinessName);
+        setSavedForm((prev) => ({ ...prev, businessName: finalBusinessName }));
+      }
+
+      const response = await updateSettings({
+        email: form.businessEmail.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        taxId: form.taxId.trim() || null,
+        defaultCurrency: form.currency,
+        defaultTaxRate: percentToFraction(form.taxRatePercent.trim() || "0"),
+        invoicePrefix: form.invoicePrefix.trim() || null,
+        defaultNotes: form.defaultNotes.trim() || null,
       });
+
+      const nextForm = formFromSettings(response, finalBusinessName);
+      setForm(nextForm);
+      setSavedForm(nextForm);
       setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3000);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to save settings");
+      window.setTimeout(() => setSavedNotice(false), 3000);
+    } catch (error) {
+      if (error instanceof SessionExpiredError) {
+        clearAuthSession();
+        router.replace("/login");
+        return;
+      }
+      setErrorMessage(error instanceof Error ? error.message : "Could not save settings.");
     } finally {
       setIsSaving(false);
     }
   }
 
-  function handleDiscard() {
-    setFullName("");
-    setBusinessEmail("");
-    setPhone("");
-    setInvoicePrefix("");
-    setErrorMessage(null);
+  async function handleSave(event: React.FormEvent) {
+    event.preventDefault();
+    await save();
   }
 
-  const workspaceInfo = useMemo(() => {
-    return formatWorkspaceDisplay(workspaceName, userName);
-  }, [workspaceName, userName]);
+  function handleDiscard() {
+    setForm(savedForm);
+    setFieldErrors({});
+    setErrorMessage(null);
+    setSavedNotice(false);
+  }
 
   return (
     <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
-      {/* Sidebar */}
       <button
         className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
         type="button"
@@ -177,18 +303,14 @@ export default function SettingsDashboard() {
             </button>
           </div>
 
-          {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>
-              {workspaceInfo.initials}
-            </span>
+            <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
           </button>
 
-          {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
               <div className={styles.navList}>
@@ -197,72 +319,38 @@ export default function SettingsDashboard() {
                   <span>Dashboard</span>
                 </Link>
                 <Link onClick={() => setMobileNavigationOpen(false)} href="/create" className={styles.navLink} title="Create Invoice">
-                  <img
-                    src="/figma/dashboard/nav-create.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                  <img src="/figma/dashboard/nav-create.svg" alt="" className={styles.navIcon} />
                   <span>Create Invoice</span>
                 </Link>
                 <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
-                  <img
-                    src="/figma/dashboard/nav-clients.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                  <img src="/figma/dashboard/nav-clients.svg" alt="" className={styles.navIcon} />
                   <span>Clients</span>
                 </Link>
                 <Link onClick={() => setMobileNavigationOpen(false)} href="/templates" className={styles.navLink} title="Templates">
-                  <img
-                    src="/figma/dashboard/nav-templates.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                  <img src="/figma/dashboard/nav-templates.svg" alt="" className={styles.navIcon} />
                   <span>Templates</span>
                 </Link>
               </div>
             </div>
-
             <div className={styles.navGroup}>
               <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)}
-                  href="/settings"
-                  className={`${styles.navLink} ${styles.navLinkActive}`}
-                  title="Settings"
-                >
-                  <img
-                    src="/figma/dashboard/nav-settings.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={`${styles.navLink} ${styles.navLinkActive}`} title="Settings">
+                  <img src="/figma/dashboard/nav-settings.svg" alt="" className={styles.navIcon} />
                   <span>Settings</span>
                 </Link>
                 <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
-                  <img
-                    src="/figma/dashboard/nav-help.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
+                  <img src="/figma/dashboard/nav-help.svg" alt="" className={styles.navIcon} />
                   <span>Help &amp; Support</span>
                 </Link>
               </div>
             </div>
           </div>
 
-          {/* Quick Start Guide Card */}
           <div className={styles.quickGuideCard}>
-            <img
-              src="/figma/dashboard/quick-start.svg"
-              alt=""
-              className={styles.quickGuideIcon}
-            />
+            <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
             <h4>Quick start guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
-            <button
-              type="button"
-              className={styles.quickGuideBtn}
-              onClick={() => router.push("/dashboard")}
-            >
+            <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
               <span>Open guide</span>
               <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
             </button>
@@ -270,7 +358,6 @@ export default function SettingsDashboard() {
         </div>
 
         <div className={styles.sidebarBottom}>
-          {/* Profile Row */}
           <div className={styles.profileRow}>
             <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
@@ -297,9 +384,7 @@ export default function SettingsDashboard() {
         </div>
       </aside>
 
-      {/* Main Container */}
       <main className={styles.main}>
-        {/* Topbar */}
         <header className={styles.topbar}>
           <div className={styles.topbarActions}>
             <button
@@ -314,55 +399,33 @@ export default function SettingsDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button
-              type="button"
-              className={styles.profileMenu}
-              onClick={() => router.push("/login")}
-            >
+            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
               <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
               <span>{userName || "—"}</span>
-              <img
-                src="/figma/dashboard/chevron-down.svg"
-                alt=""
-                className={styles.chevronDownIcon}
-              />
+              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
             </button>
           </div>
         </header>
 
-        {/* Content Area */}
         <div className={styles.content}>
           <form onSubmit={handleSave}>
-            {/* Page Header */}
             <div className={styles.pageHeader}>
               <div className={styles.titleArea}>
                 <h1>Settings</h1>
-                <p>Manage your profile, preferences, and invoice defaults.</p>
+                <p>Manage your business details and invoice defaults.</p>
                 <div className={styles.accentBar} aria-hidden="true" />
               </div>
-
               <div className={styles.headerActions}>
-                <button
-                  type="button"
-                  className={styles.btnDiscard}
-                  onClick={handleDiscard}
-                  disabled={isSaving}
-                >
+                <button type="button" className={styles.btnDiscard} onClick={handleDiscard} disabled={isSaving || !isDirty}>
                   Discard
                 </button>
-                <button type="submit" className={styles.btnSave} disabled={isSaving || pageLoading}>
+                <button type="submit" className={styles.btnSave} disabled={isSaving || pageLoading || readOnly}>
                   {isSaving ? (
                     <span>Saving...</span>
                   ) : (
                     <>
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M13.3334 4L6.00008 11.3333L2.66675 8"
-                          stroke="#171615"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
+                        <path d="M13.3334 4L6.00008 11.3333L2.66675 8" stroke="#171615" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                       <span>Save Changes</span>
                     </>
@@ -371,8 +434,28 @@ export default function SettingsDashboard() {
               </div>
             </div>
 
-            {/* Saved Toast Notice */}
-            {savedNotice && (
+            {pageLoading ? (
+              <div style={{ marginTop: "16px", color: "#b8aea1", fontSize: "13px" }}>Loading settings...</div>
+            ) : null}
+
+            {!pageLoading && readOnly ? (
+              <div
+                role="alert"
+                style={{
+                  marginTop: "16px",
+                  padding: "10px 16px",
+                  borderRadius: "8px",
+                  background: "rgba(245, 158, 11, 0.12)",
+                  border: "1px solid rgba(245, 158, 11, 0.35)",
+                  color: "#fbbf24",
+                  fontSize: "13px",
+                }}
+              >
+                This workspace is read-only for your role. You can view settings but cannot save changes.
+              </div>
+            ) : null}
+
+            {savedNotice ? (
               <div
                 style={{
                   marginTop: "16px",
@@ -387,13 +470,13 @@ export default function SettingsDashboard() {
                   gap: "8px",
                 }}
               >
-                <span>✓ Settings saved successfully!</span>
+                <span>Settings saved successfully.</span>
               </div>
-            )}
+            ) : null}
 
-            {/* Error Toast Notice */}
-            {errorMessage && (
+            {errorMessage ? (
               <div
+                role="alert"
                 style={{
                   marginTop: "16px",
                   padding: "10px 16px",
@@ -407,17 +490,18 @@ export default function SettingsDashboard() {
                   gap: "8px",
                 }}
               >
-                <span>⚠ {errorMessage}</span>
+                <span>{errorMessage}</span>
+                <button type="button" onClick={() => void save()} style={{ background: "transparent", border: "none", color: "#fca5a5", cursor: "pointer", textDecoration: "underline" }}>
+                  Retry
+                </button>
               </div>
-            )}
+            ) : null}
 
-            {/* Cards Stack */}
             <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
-              {/* Card 1: Your profile */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
-                  <h2>Your profile</h2>
-                  <p>Manage your personal details and account identity.</p>
+                  <h2>Business details</h2>
+                  <p>The business name is shared with Templates branding.</p>
                 </div>
 
                 <div className={styles.profileRowInCard}>
@@ -425,229 +509,76 @@ export default function SettingsDashboard() {
                     <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profilePhoto} />
                     <span className={styles.profileName}>{userName || "—"}</span>
                   </div>
-
-                  <button
-                    type="button"
-                    className={styles.btnUploadLogo}
-                    onClick={() => {
-                      const input = document.createElement("input");
-                      input.type = "file";
-                      input.accept = "image/*";
-                      input.click();
-                    }}
-                  >
-                    <img
-                      src="/figma/dashboard/import.svg"
-                      alt=""
-                      width="14"
-                      height="14"
-                    />
-                    <span>Upload logo</span>
-                  </button>
                 </div>
 
                 <div className={styles.formGrid2Col}>
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Full Name</label>
-                    <input
-                      type="text"
-                      className={styles.textInput}
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                    />
+                    <label className={styles.fieldLabel} htmlFor="business-name">Business name</label>
+                    <input id="business-name" type="text" className={styles.textInput} value={form.businessName} disabled={readOnly || isSaving} onChange={(event) => setField("businessName", event.target.value)} />
+                    {fieldError("businessName")}
                   </div>
-
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Business email</label>
-                    <input
-                      type="email"
-                      className={styles.textInput}
-                      value={businessEmail}
-                      onChange={(e) => setBusinessEmail(e.target.value)}
-                    />
+                    <label className={styles.fieldLabel} htmlFor="business-email">Business email</label>
+                    <input id="business-email" type="email" className={styles.textInput} value={form.businessEmail} disabled={readOnly || isSaving} onChange={(event) => setField("businessEmail", event.target.value)} />
+                    {fieldError("businessEmail")}
                   </div>
-
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Country</label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                      >
-                        <option value="United States">United States</option>
-                        <option value="United Kingdom">United Kingdom</option>
-                        <option value="Canada">Canada</option>
-                        <option value="Australia">Australia</option>
-                        <option value="Pakistan">Pakistan</option>
-                        <option value="Germany">Germany</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
-                    </div>
+                    <label className={styles.fieldLabel} htmlFor="business-phone">Phone number</label>
+                    <input id="business-phone" type="text" className={styles.textInput} value={form.phone} disabled={readOnly || isSaving} onChange={(event) => setField("phone", event.target.value)} />
+                    {fieldError("phone")}
                   </div>
-
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Phone Number</label>
-                    <input
-                      type="text"
-                      className={styles.textInput}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
+                    <label className={styles.fieldLabel} htmlFor="business-tax-id">Tax ID</label>
+                    <input id="business-tax-id" type="text" className={styles.textInput} value={form.taxId} disabled={readOnly || isSaving} onChange={(event) => setField("taxId", event.target.value)} />
+                    {fieldError("taxId")}
+                  </div>
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.fieldLabel} htmlFor="business-address">Address</label>
+                    <input id="business-address" type="text" className={styles.textInput} value={form.address} disabled={readOnly || isSaving} onChange={(event) => setField("address", event.target.value)} />
+                    {fieldError("address")}
                   </div>
                 </div>
               </section>
 
-              {/* Card 2: Workspace preferences */}
-              <section className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h2>Workspace preferences</h2>
-                </div>
-
-                <div className={styles.formGrid1Col}>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Time zone</label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={timeZone}
-                        onChange={(e) => setTimeZone(e.target.value)}
-                      >
-                        <option value="Pacific Time (UTC-08:00)">
-                          Pacific Time (UTC-08:00)
-                        </option>
-                        <option value="Eastern Time (UTC-05:00)">
-                          Eastern Time (UTC-05:00)
-                        </option>
-                        <option value="Greenwich Mean Time (UTC+00:00)">
-                          Greenwich Mean Time (UTC+00:00)
-                        </option>
-                        <option value="Pakistan Standard Time (UTC+05:00)">
-                          Pakistan Standard Time (UTC+05:00)
-                        </option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
-                    </div>
-                  </div>
-
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Date format</label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={dateFormat}
-                        onChange={(e) => setDateFormat(e.target.value)}
-                      >
-                        <option value="MMM DD, YYYY">MMM DD, YYYY</option>
-                        <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                        <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                        <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Card 3: Invoice defaults */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h2>Invoice defaults</h2>
-                  <p>
-                    A head start for every new invoice. You can change these anytime.
-                  </p>
+                  <p>A head start for every new invoice. You can change these anytime.</p>
                 </div>
 
                 <div className={styles.formGrid2Col}>
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Currency</label>
+                    <label className={styles.fieldLabel} htmlFor="default-currency">Currency</label>
                     <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={currency}
-                        onChange={(e) => setCurrency(e.target.value)}
-                      >
-                        <option value="USD — US Dollar">USD — US Dollar</option>
-                        <option value="EUR — Euro">EUR — Euro</option>
-                        <option value="GBP — British Pound">GBP — British Pound</option>
-                        <option value="CAD — Canadian Dollar">CAD — Canadian Dollar</option>
-                        <option value="AUD — Australian Dollar">AUD — Australian Dollar</option>
+                      <select id="default-currency" className={styles.selectInput} value={form.currency} disabled={readOnly || isSaving} onChange={(event) => setField("currency", event.target.value)}>
+                        <option value="USD">USD — US Dollar</option>
+                        <option value="EUR">EUR — Euro</option>
+                        <option value="GBP">GBP — British Pound</option>
+                        <option value="CAD">CAD — Canadian Dollar</option>
+                        <option value="AUD">AUD — Australian Dollar</option>
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
+                    {fieldError("currency")}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Payment terms</label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={paymentTerms}
-                        onChange={(e) => setPaymentTerms(e.target.value)}
-                      >
-                        <option value="Net 14 days">Net 14 days</option>
-                        <option value="Net 7 days">Net 7 days</option>
-                        <option value="Net 30 days">Net 30 days</option>
-                        <option value="Due on receipt">Due on receipt</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
-                    </div>
+                    <label className={styles.fieldLabel} htmlFor="default-tax-rate">Default tax rate (%)</label>
+                    <input id="default-tax-rate" type="number" min="0" max="100" step="0.0001" className={styles.textInput} value={form.taxRatePercent} disabled={readOnly || isSaving} onChange={(event) => setField("taxRatePercent", event.target.value)} />
+                    {fieldError("taxRatePercent")}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Invoice prefix</label>
-                    <input
-                      type="text"
-                      className={styles.textInput}
-                      value={invoicePrefix}
-                      onChange={(e) => setInvoicePrefix(e.target.value)}
-                    />
+                    <label className={styles.fieldLabel} htmlFor="invoice-prefix">Invoice prefix</label>
+                    <input id="invoice-prefix" type="text" className={styles.textInput} value={form.invoicePrefix} disabled={readOnly || isSaving} onChange={(event) => setField("invoicePrefix", event.target.value)} />
+                    {fieldError("invoicePrefix")}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Default template</label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        className={styles.selectInput}
-                        value={defaultTemplate}
-                        onChange={(e) => setDefaultTemplate(e.target.value)}
-                      >
-                        <option value="Classic - Champagne">
-                          Classic - Champagne
-                        </option>
-                        <option value="Minimal">Minimal</option>
-                        <option value="Bold">Bold</option>
-                        <option value="Studio">Studio</option>
-                        <option value="Essential">Essential</option>
-                        <option value="Executive">Executive</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
-                    </div>
+                    <label className={styles.fieldLabel} htmlFor="default-notes">Default notes</label>
+                    <textarea id="default-notes" className={styles.textInput} style={{ height: "auto", minHeight: "88px", padding: "10px 14px" }} value={form.defaultNotes} disabled={readOnly || isSaving} onChange={(event) => setField("defaultNotes", event.target.value)} />
+                    {fieldError("defaultNotes")}
                   </div>
-                </div>
-
-                {/* Auto Reminders Toggle */}
-                <div className={styles.toggleRow}>
-                  <div className={styles.toggleCopy}>
-                    <span className={styles.toggleTitle}>
-                      Automatic payment reminders
-                    </span>
-                    <span className={styles.toggleSubtitle}>
-                      Send a gentle reminder 3 days before and 3 days after the due date.
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoReminders}
-                    className={`${styles.toggleSwitch} ${
-                      autoReminders ? styles.toggleSwitchActive : ""
-                    }`}
-                    onClick={() => setAutoReminders(!autoReminders)}
-                  >
-                    <span className={styles.toggleKnob} />
-                  </button>
                 </div>
               </section>
             </div>

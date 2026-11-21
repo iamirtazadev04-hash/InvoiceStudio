@@ -12,10 +12,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   clearAuthSession,
+  getAccessToken,
   logoutAuthUser,
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
-import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
+import { listInvoices, updateInvoiceStatus, type InvoiceSummary } from "../../lib/api/invoices";
+import type { InvoiceStatus } from "../../lib/dashboard/types";
 import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
@@ -88,6 +90,19 @@ const statusFilters = [
 
 type StatusFilter = (typeof statusFilters)[number]["value"];
 
+const manualStatusTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
+  DRAFT: ["CANCELLED"],
+  SENT: ["PAID", "CANCELLED"],
+  VIEWED: ["PAID", "CANCELLED"],
+  PAID: [],
+  OVERDUE: ["PAID", "CANCELLED"],
+  CANCELLED: [],
+};
+
+function statusOptionsFor(status: InvoiceStatus): InvoiceStatus[] {
+  return [status, ...manualStatusTransitions[status].filter((option) => option !== status)];
+}
+
 function initials(name: string): string {
   return name
     .trim()
@@ -157,7 +172,11 @@ function statusTone(status: InvoiceSummary["status"]): string {
 function matchesFilter(invoice: InvoiceSummary, filter: StatusFilter): boolean {
   if (filter === "ALL") return true;
   if (filter === "PENDING") {
-    return invoice.status === "SENT" || invoice.status === "VIEWED";
+    return (
+      (invoice.status as string) === "PENDING" ||
+      invoice.status === "SENT" ||
+      invoice.status === "VIEWED"
+    );
   }
   return invoice.status === filter;
 }
@@ -184,6 +203,10 @@ export default function DashboardHome() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const statusDropdownRef = useRef<HTMLDivElement | null>(null);
+  const [openRowStatusId, setOpenRowStatusId] = useState<string | null>(null);
+  const rowStatusRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -300,10 +323,78 @@ export default function DashboardHome() {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpenMenuInvoiceId(null);
       }
+      if (
+        statusDropdownRef.current &&
+        !statusDropdownRef.current.contains(e.target as Node)
+      ) {
+        setStatusDropdownOpen(false);
+      }
+      if (
+        rowStatusRef.current &&
+        !rowStatusRef.current.contains(e.target as Node)
+      ) {
+        setOpenRowStatusId(null);
+      }
     }
     document.addEventListener("mousedown", handlePointerDownOutside);
     return () => document.removeEventListener("mousedown", handlePointerDownOutside);
   }, []);
+
+  async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
+    setOpenRowStatusId(null);
+    const currentStatus = invoices.find((inv) => inv.id === invoiceId)?.status;
+    if (!currentStatus || currentStatus === newStatus) return;
+    if (!manualStatusTransitions[currentStatus].includes(newStatus)) return;
+
+    let previousLocalInvoices: InvoiceSummary[] | null = null;
+    try {
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      if (raw) previousLocalInvoices = JSON.parse(raw);
+    } catch {}
+
+    // Optimistically update local state immediately
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === invoiceId ? { ...inv, status: newStatus } : inv
+      )
+    );
+
+    // Update localStorage fallback
+    try {
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      if (raw) {
+        const list = JSON.parse(raw);
+        const updated = list.map((inv: InvoiceSummary) =>
+          inv.id === invoiceId ? { ...inv, status: newStatus } : inv
+        );
+        localStorage.setItem("invoicestudio_local_invoices", JSON.stringify(updated));
+      }
+    } catch {}
+
+    if (!getAccessToken() || previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
+      return;
+    }
+
+    // Persist to backend
+    try {
+      await updateInvoiceStatus(invoiceId, newStatus);
+    } catch (err) {
+      setInvoices((prev) =>
+        prev.map((inv) =>
+          inv.id === invoiceId ? { ...inv, status: currentStatus } : inv
+        )
+      );
+      if (previousLocalInvoices) {
+        try {
+          localStorage.setItem(
+            "invoicestudio_local_invoices",
+            JSON.stringify(previousLocalInvoices)
+          );
+        } catch {}
+      }
+      console.error("Failed to update status on server:", err);
+    }
+  }
 
   function handleDeleteInvoice(id: string) {
     if (!confirm("Are you sure you want to delete this invoice?")) return;
@@ -342,7 +433,20 @@ export default function DashboardHome() {
     restoreAuthSession()
       .then((session) => {
         if (!session) {
-          router.replace("/login");
+          let localInvoices: InvoiceSummary[] = [];
+          try {
+            const raw = localStorage.getItem("invoicestudio_local_invoices");
+            const stored: unknown = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(stored)) localInvoices = stored as InvoiceSummary[];
+          } catch {}
+          if (active && localInvoices.length > 0) {
+            setDisplayName("Guest");
+            setWorkspaceName("Local workspace");
+            setStaleInvoices(true);
+            setInvoices(localInvoices);
+          } else if (active) {
+            router.replace("/login");
+          }
           return;
         }
         window.dispatchEvent(new Event("invoice-data-changed"));
@@ -471,6 +575,35 @@ export default function DashboardHome() {
     filteredInvoices.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filteredInvoices.length);
   const pages = pageNumbers(currentPage, totalPages);
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: invoices.length,
+      PENDING: 0,
+      PAID: 0,
+      OVERDUE: 0,
+      DRAFT: 0,
+      CANCELLED: 0,
+    };
+    for (const inv of invoices) {
+      if (inv.status === "PAID") {
+        counts.PAID++;
+      } else if (
+        inv.status === "SENT" ||
+        inv.status === "VIEWED" ||
+        (inv.status as string) === "PENDING"
+      ) {
+        counts.PENDING++;
+      } else if (inv.status === "OVERDUE") {
+        counts.OVERDUE++;
+      } else if (inv.status === "DRAFT") {
+        counts.DRAFT++;
+      } else if (inv.status === "CANCELLED") {
+        counts.CANCELLED++;
+      }
+    }
+    return counts;
+  }, [invoices]);
+
   const activeFilter =
     statusFilters.find((filter) => filter.value === statusFilter) ??
     statusFilters[0];
@@ -729,28 +862,51 @@ export default function DashboardHome() {
                     aria-label="Search invoices"
                   />
                 </label>
-                <label className="dash-status-filter">
-                  <img src="/figma/dashboard/filter.svg" alt="" />
-                  <span>{activeFilter.label}</span>
-                  <img
-                    className="dash-status-filter-chevron"
-                    src="/figma/dashboard/filter-chevron.svg"
-                    alt=""
-                  />
-                  <select
-                    value={statusFilter}
-                    onChange={(event) =>
-                      setStatusFilter(event.target.value as StatusFilter)
-                    }
-                    aria-label="Filter invoices by status"
+                <div className="dash-status-filter-wrap" ref={statusDropdownRef}>
+                  <button
+                    type="button"
+                    className={`dash-status-filter-btn ${statusDropdownOpen ? "is-open" : ""}`}
+                    onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                    aria-haspopup="listbox"
+                    aria-expanded={statusDropdownOpen}
                   >
-                    {statusFilters.map((filter) => (
-                      <option value={filter.value} key={filter.value}>
-                        {filter.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <img src="/figma/dashboard/filter.svg" alt="" />
+                    <span>{activeFilter.label}</span>
+                    <img
+                      className={`dash-status-filter-chevron ${statusDropdownOpen ? "is-open" : ""}`}
+                      src="/figma/dashboard/filter-chevron.svg"
+                      alt=""
+                    />
+                  </button>
+
+                  {statusDropdownOpen && (
+                    <div className="dash-status-dropdown-menu" role="listbox">
+                      {statusFilters.map((filter) => {
+                        const isSelected = filter.value === statusFilter;
+                        return (
+                          <button
+                            type="button"
+                            key={filter.value}
+                            className={`dash-status-dropdown-item ${isSelected ? "is-selected" : ""}`}
+                            onClick={() => {
+                              setStatusFilter(filter.value);
+                              setStatusDropdownOpen(false);
+                            }}
+                            role="option"
+                            aria-selected={isSelected}
+                          >
+                            <span className={`dash-status-dot dash-status-dot--${filter.value.toLowerCase()}`} />
+                            <span className="dash-status-dropdown-label">{filter.label}</span>
+                            <span className="dash-status-count-badge">
+                              {statusCounts[filter.value] ?? 0}
+                            </span>
+                            {isSelected && <span className="dash-status-check">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -892,13 +1048,67 @@ export default function DashboardHome() {
                       <strong className="dash-invoice-amount">
                         {amount(invoice.totalAmount, invoice.currency)}
                       </strong>
-                      <span
-                        className={`dash-status dash-status--${statusTone(
-                          invoice.status,
-                        )}`}
+                      <div
+                        className="dash-row-status-wrap"
+                        ref={openRowStatusId === invoice.id ? rowStatusRef : null}
                       >
-                        {statusLabel(invoice.status)}
-                      </span>
+                        <button
+                          type="button"
+                          className={`dash-status dash-status--${statusTone(
+                            invoice.status,
+                          )} dash-status--clickable`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenRowStatusId((curr) =>
+                              curr === invoice.id ? null : invoice.id,
+                            );
+                          }}
+                          title="Click to change status"
+                          aria-label={`Change status for invoice ${invoice.invoiceNumber}`}
+                        >
+                          <span>{statusLabel(invoice.status)}</span>
+                          <svg
+                            className={`dash-status-pill-chevron ${openRowStatusId === invoice.id ? "is-open" : ""}`}
+                            width="8"
+                            height="5"
+                            viewBox="0 0 8 5"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              d="M1 1l3 3 3-3"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+
+                        {openRowStatusId === invoice.id && (
+                          <div
+                            className="dash-row-status-dropdown"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {statusOptionsFor(invoice.status).map((st) => (
+                              <button
+                                type="button"
+                                key={st}
+                                className={`dash-row-status-item ${invoice.status === st ? "is-selected" : ""}`}
+                                onClick={() => handleStatusChange(invoice.id, st)}
+                              >
+                                <span
+                                  className={`dash-status-dot dash-status-dot--${statusTone(st)}`}
+                                />
+                                <span>{statusLabel(st)}</span>
+                                {invoice.status === st && (
+                                  <span className="dash-status-check">✓</span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <div
                         className={`dash-row-menu-wrap${openMenuInvoiceId === invoice.id ? " is-active" : ""}`}
                         ref={openMenuInvoiceId === invoice.id ? menuRef : null}

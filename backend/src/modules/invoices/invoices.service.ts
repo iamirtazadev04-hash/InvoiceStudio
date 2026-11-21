@@ -16,6 +16,17 @@ const invoiceInclude = {
   items: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.InvoiceInclude;
 
+function normalizeInvoicePrefix(value?: string | null): string {
+  return value?.trim().replace(/[^a-zA-Z0-9-]/g, '').replace(/-+$/, '') || 'INV';
+}
+
+function toRateNumber(value?: Prisma.Decimal | number | null): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'number') return value;
+  if (value instanceof Prisma.Decimal) return value.toNumber();
+  return new Prisma.Decimal(value).toNumber();
+}
+
 const allowedTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
   DRAFT: [InvoiceStatus.SENT, InvoiceStatus.CANCELLED],
   SENT: [
@@ -60,14 +71,21 @@ export class InvoicesService {
   }
 
   async getNextInvoiceNumber(user: AuthenticatedUser): Promise<{ nextInvoiceNumber: string }> {
-    const invoices = await this.prisma.invoice.findMany({
-      where: { organizationId: user.organizationId },
-      select: { invoiceNumber: true },
-    });
-
+    const [settings, invoices] = await Promise.all([
+      this.prisma.workspaceSettings.findUnique({
+        where: { organizationId: user.organizationId },
+        select: { invoicePrefix: true },
+      }),
+      this.prisma.invoice.findMany({
+        where: { organizationId: user.organizationId },
+        select: { invoiceNumber: true },
+      }),
+    ]);
+    const prefix = normalizeInvoicePrefix(settings?.invoicePrefix);
+    const year = new Date().getUTCFullYear();
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`^${escapedPrefix}-${year}-(\\d+)$`, 'i');
     let maxNum = 0;
-    const regex = /^INV-(\d+)$/i;
-
     for (const inv of invoices) {
       const match = inv.invoiceNumber.match(regex);
       if (match && match[1]) {
@@ -79,7 +97,7 @@ export class InvoicesService {
     }
 
     const nextVal = maxNum + 1;
-    const nextInvoiceNumber = `INV-${String(nextVal).padStart(4, '0')}`;
+    const nextInvoiceNumber = `${prefix}-${year}-${String(nextVal).padStart(6, '0')}`;
     return { nextInvoiceNumber };
   }
 
@@ -115,6 +133,11 @@ export class InvoicesService {
       let finalInvoiceNumber = invoiceNumber;
       if (!finalInvoiceNumber) {
         const year = prepared.issuedAt.getUTCFullYear();
+        const settings = await transaction.workspaceSettings.findUnique({
+          where: { organizationId: user.organizationId },
+          select: { invoicePrefix: true },
+        });
+        const prefix = normalizeInvoicePrefix(settings?.invoicePrefix);
         const sequence = await transaction.invoiceSequence.upsert({
           where: {
             organizationId_year: { organizationId: user.organizationId, year },
@@ -122,7 +145,7 @@ export class InvoicesService {
           create: { organizationId: user.organizationId, year, nextValue: 1 },
           update: { nextValue: { increment: 1 } },
         });
-        finalInvoiceNumber = `INV-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
+        finalInvoiceNumber = `${prefix}-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
       }
 
       const invoice = await transaction.invoice.create({
@@ -241,15 +264,25 @@ export class InvoicesService {
   }
 
   private async prepare(user: AuthenticatedUser, dto: CreateInvoiceDto) {
-    const client = dto.clientId
-      ? await this.prisma.client.findFirst({
-          where: {
-            id: dto.clientId,
-            organizationId: user.organizationId,
-            deletedAt: null,
-          },
-        })
-      : null;
+    const [client, settings] = await Promise.all([
+      dto.clientId
+        ? this.prisma.client.findFirst({
+            where: {
+              id: dto.clientId,
+              organizationId: user.organizationId,
+              deletedAt: null,
+            },
+          })
+        : Promise.resolve(null),
+      this.prisma.workspaceSettings.findUnique({
+        where: { organizationId: user.organizationId },
+        select: {
+          defaultCurrency: true,
+          defaultTaxRate: true,
+          defaultNotes: true,
+        },
+      }),
+    ]);
     if (dto.clientId && !client) throw new NotFoundException('Client not found');
     const clientName = client?.name ?? dto.clientName?.trim();
     if (!clientName) {
@@ -263,10 +296,11 @@ export class InvoicesService {
     if (dueAt < issuedAt) {
       throw new BadRequestException('Due date must be after issue date');
     }
+    const taxRate = dto.taxRate ?? toRateNumber(settings?.defaultTaxRate) ?? 0;
     let totals;
     try {
       totals = calculateInvoice(dto.items || [], {
-        taxRate: dto.taxRate,
+        taxRate,
         globalDiscountType: dto.globalDiscountType,
         globalDiscountValue: dto.globalDiscountValue,
         shippingAmount: dto.shippingAmount,
@@ -284,20 +318,20 @@ export class InvoicesService {
       'organizationId' | 'invoiceNumber' | 'createdById'
     > = {
       clientId: client?.id ?? null,
-      currency: dto.currency || 'USD',
+      currency: dto.currency || settings?.defaultCurrency || 'USD',
       issuedAt,
       dueAt,
       subtotal: totals.subtotal,
       globalDiscount: totals.globalDiscount,
       globalDiscountType: dto.globalDiscountType ?? DiscountType.NONE,
       globalDiscountValue: new Prisma.Decimal(dto.globalDiscountValue ?? 0),
-      taxRate: new Prisma.Decimal(dto.taxRate ?? 0),
+      taxRate: new Prisma.Decimal(taxRate),
       taxAmount: totals.taxAmount,
       shippingAmount: totals.shippingAmount,
       totalAmount: totals.totalAmount,
       depositPaid: totals.depositPaid,
       balanceDue: totals.balanceDue,
-      notes: dto.notes ?? null,
+      notes: dto.notes ?? settings?.defaultNotes ?? null,
       paymentTerms: dto.paymentTerms ?? null,
       bankDetails: dto.bankDetails as Prisma.InputJsonValue | undefined,
       clientName,
@@ -305,6 +339,10 @@ export class InvoicesService {
       clientEmail: client?.email ?? dto.clientEmail ?? null,
       clientPhone: client?.phone ?? dto.clientPhone ?? null,
       clientAddress: client?.address ?? dto.clientAddress ?? null,
+      templateKey: dto.templateKey ?? 'classic',
+      fontKey: dto.fontKey ?? 'studio',
+      accentColor: dto.accentColor ?? '#F7F2E9',
+      brandTagline: dto.brandTagline?.trim() || null,
     };
 
     const items: Prisma.InvoiceItemCreateWithoutInvoiceInput[] = totals.items.map((item) => ({
@@ -331,16 +369,16 @@ export class InvoicesService {
     return {
       clientId: dto.clientId ?? current.clientId ?? '',
       invoiceNumber: current.invoiceNumber,
-      issueDate: dto.issuedAt ?? current.issuedAt.toISOString(),
-      dueDate: dto.dueAt ?? current.dueAt.toISOString(),
+      issueDate: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
+      dueDate: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),
       clientName: dto.clientName ?? current.clientName,
       clientCompany: dto.clientCompany ?? current.clientCompany ?? undefined,
       clientEmail: dto.clientEmail ?? current.clientEmail ?? undefined,
       clientPhone: dto.clientPhone ?? current.clientPhone ?? undefined,
       clientAddress: dto.clientAddress ?? current.clientAddress ?? undefined,
       currency: dto.currency ?? current.currency,
-      issuedAt: dto.issuedAt ?? current.issuedAt.toISOString(),
-      dueAt: dto.dueAt ?? current.dueAt.toISOString(),
+      issuedAt: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
+      dueAt: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),
       globalDiscountType: dto.globalDiscountType ?? current.globalDiscountType,
       globalDiscountValue:
         dto.globalDiscountValue ?? current.globalDiscountValue.toNumber(),
@@ -353,6 +391,10 @@ export class InvoicesService {
         dto.bankDetails ??
         (current.bankDetails as Record<string, string> | null | undefined) ??
         undefined,
+      templateKey: dto.templateKey ?? current.templateKey,
+      fontKey: dto.fontKey ?? current.fontKey,
+      accentColor: dto.accentColor ?? current.accentColor,
+      brandTagline: dto.brandTagline ?? current.brandTagline ?? undefined,
       items:
         dto.items ??
         current.items.map((item) => ({

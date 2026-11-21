@@ -27,7 +27,7 @@ jest.mock('@nestjs/common', () => {
 });
 
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { DiscountType, InvoiceStatus } from '@prisma/client';
+import { DiscountType, InvoiceStatus, Prisma } from '@prisma/client';
 import { InvoicesService } from './invoices.service';
 
 jest.mock('firebase-admin/app', () => ({
@@ -53,6 +53,7 @@ const mockPrisma = {
     delete: jest.fn(),
   },
   invoiceSequence: { upsert: jest.fn() },
+  workspaceSettings: { findUnique: jest.fn() },
   invoiceActivityLog: { create: jest.fn() },
   invoiceItem: { deleteMany: jest.fn() },
   session: {
@@ -134,6 +135,7 @@ describe('InvoicesService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.workspaceSettings.findUnique.mockResolvedValue(null);
     service = new InvoicesService(mockPrisma as any, mockNotifications as any);
     // Default transaction passthrough
     mockPrisma.$transaction.mockImplementation((cb: (tx: any) => any) => cb(mockPrisma));
@@ -178,6 +180,56 @@ describe('InvoicesService', () => {
       mockPrisma.invoice.findFirst.mockResolvedValue(null);
 
       await expect(service.findOne(mockUser, 'other-inv')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('mergeDraft()', () => {
+    it('applies edited issue and due dates from the frontend DTO fields', () => {
+      const current = makeInvoice();
+      const issueDate = '2024-01-15T00:00:00.000Z';
+      const dueDate = '2024-02-15T00:00:00.000Z';
+
+      const result = (service as any).mergeDraft(current, { issueDate, dueDate });
+
+      expect(result.issueDate).toBe(issueDate);
+      expect(result.dueDate).toBe(dueDate);
+      expect(result.issuedAt).toBe(issueDate);
+      expect(result.dueAt).toBe(dueDate);
+    });
+
+    it('updates draft branding and global discount fields', () => {
+      const result = (service as any).mergeDraft(makeInvoice(), {
+        templateKey: 'bold',
+        fontKey: 'editorial',
+        accentColor: '#abcdef',
+        globalDiscountType: DiscountType.FIXED,
+        globalDiscountValue: 25,
+      });
+
+      expect(result).toEqual(expect.objectContaining({
+        templateKey: 'bold',
+        fontKey: 'editorial',
+        accentColor: '#abcdef',
+        globalDiscountType: DiscountType.FIXED,
+        globalDiscountValue: 25,
+      }));
+    });
+  });
+
+  describe('getNextInvoiceNumber()', () => {
+    it('uses the workspace prefix and current UTC year', async () => {
+      const year = new Date().getUTCFullYear();
+      mockPrisma.workspaceSettings.findUnique.mockResolvedValue({ invoicePrefix: 'ACME-' });
+      mockPrisma.invoice.findMany.mockResolvedValue([
+        { invoiceNumber: `ACME-${year}-000008` },
+        { invoiceNumber: `ACME-${year}-000011` },
+        { invoiceNumber: `ACME-${year - 1}-000099` },
+        { invoiceNumber: `OTHER-${year}-000099` },
+      ]);
+
+      await expect(service.getNextInvoiceNumber(mockUser)).resolves.toEqual({
+        nextInvoiceNumber: `ACME-${year}-000012`,
+      });
     });
   });
 
@@ -228,6 +280,69 @@ describe('InvoicesService', () => {
       expect(result).toBe(createdInvoice);
     });
 
+    it('uses the configured prefix and persists branding and discount values', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.workspaceSettings.findUnique.mockResolvedValue({ invoicePrefix: 'ACME' });
+      mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 7 });
+      mockPrisma.invoice.create.mockResolvedValue(makeInvoice());
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+
+      await service.create(mockUser, {
+        ...baseDto,
+        templateKey: 'minimal',
+        fontKey: 'editorial',
+        accentColor: '#abcdef',
+        globalDiscountType: DiscountType.PERCENTAGE,
+        globalDiscountValue: 10,
+      } as any);
+
+      expect(mockPrisma.invoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            invoiceNumber: 'ACME-2024-000007',
+            templateKey: 'minimal',
+            fontKey: 'editorial',
+            accentColor: '#abcdef',
+            globalDiscountType: DiscountType.PERCENTAGE,
+            globalDiscountValue: expect.anything(),
+          }),
+        }),
+      );
+    });
+
+    it('applies workspace currency, fractional tax rate, and notes defaults', async () => {
+      mockPrisma.client.findFirst.mockResolvedValue(null);
+      mockPrisma.workspaceSettings.findUnique.mockResolvedValue({
+        invoicePrefix: null,
+        defaultCurrency: 'EUR',
+        defaultTaxRate: new Prisma.Decimal('0.2'),
+        defaultNotes: 'Thank you for your business',
+      });
+      mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
+      mockPrisma.invoice.create.mockResolvedValue(makeInvoice());
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
+
+      await service.create(mockUser, {
+        ...baseDto,
+        currency: undefined,
+        notes: undefined,
+      } as any);
+
+      expect(mockPrisma.invoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            currency: 'EUR',
+            taxAmount: expect.anything(),
+            totalAmount: expect.anything(),
+            notes: 'Thank you for your business',
+          }),
+        }),
+      );
+      const createdData = mockPrisma.invoice.create.mock.calls[0][0].data;
+      expect(createdData.taxRate.toNumber()).toBe(0.2);
+      expect(createdData.totalAmount.toNumber()).toBe(120);
+    });
+
     it('propagates notification failures so the invoice transaction fails', async () => {
       mockPrisma.client.findFirst.mockResolvedValue(null);
       mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
@@ -266,14 +381,16 @@ describe('InvoicesService', () => {
       await expect(service.create(mockUser, dto as any)).rejects.toThrow(ConflictException);
     });
 
-    it('returns next invoice number formatted as INV-0001 or incremented', async () => {
+    it('returns the next workspace prefix and current year sequence', async () => {
+      const year = new Date().getUTCFullYear();
+      mockPrisma.workspaceSettings.findUnique.mockResolvedValue({ invoicePrefix: null });
       mockPrisma.invoice.findMany.mockResolvedValue([
-        { invoiceNumber: 'INV-0001' },
-        { invoiceNumber: 'INV-0002' },
+        { invoiceNumber: `INV-${year}-000001` },
+        { invoiceNumber: `INV-${year}-000002` },
       ]);
 
       const res = await service.getNextInvoiceNumber(mockUser);
-      expect(res).toEqual({ nextInvoiceNumber: 'INV-0003' });
+      expect(res).toEqual({ nextInvoiceNumber: `INV-${year}-000003` });
     });
 
     it('throws BadRequestException when deposit exceeds total', async () => {

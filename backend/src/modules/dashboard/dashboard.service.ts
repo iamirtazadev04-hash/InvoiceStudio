@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  overdueInvoiceWhere,
+  pendingInvoiceWhere,
+} from '../../common/constants/invoice.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
 
@@ -51,13 +55,7 @@ export class DashboardService {
         this.prisma.invoice.aggregate({
           where: {
             organizationId,
-            status: {
-              in: [
-                InvoiceStatus.SENT,
-                InvoiceStatus.VIEWED,
-                InvoiceStatus.OVERDUE,
-              ],
-            },
+            OR: [pendingInvoiceWhere(now), overdueInvoiceWhere(now)],
           },
           _sum: { balanceDue: true },
           _count: { id: true },
@@ -77,13 +75,16 @@ export class DashboardService {
         this.prisma.invoice.aggregate({
           where: {
             organizationId,
-            status: { in: [InvoiceStatus.SENT, InvoiceStatus.VIEWED] },
+            ...pendingInvoiceWhere(now),
           },
           _sum: { balanceDue: true },
           _count: { id: true },
         }),
         this.prisma.invoice.aggregate({
-          where: { organizationId, status: InvoiceStatus.OVERDUE },
+          where: {
+            organizationId,
+            ...overdueInvoiceWhere(now),
+          },
           _sum: { balanceDue: true },
           _count: { id: true },
         }),

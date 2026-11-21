@@ -16,6 +16,7 @@
   width: 100%;
   height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--dash-bg);
   color: var(--dash-ink);
   font-family: var(--body, "Archivo", Arial, sans-serif);
@@ -48,7 +49,7 @@
   padding: 24px;
   overflow-y: auto;
   overflow-x: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   background: var(--dash-shell);
   color: var(--dash-ink);
   scrollbar-width: none;
@@ -467,10 +468,30 @@
 .dash-main {
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: none;
   display: flex;
   min-width: 0;
   flex-direction: column;
   background: var(--dash-bg);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214, 197, 167, 0.25) transparent;
+}
+
+.dash-main::-webkit-scrollbar {
+  width: 6px;
+}
+
+.dash-main::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dash-main::-webkit-scrollbar-thumb {
+  background: rgba(214, 197, 167, 0.2);
+  border-radius: 999px;
+}
+
+.dash-main::-webkit-scrollbar-thumb:hover {
+  background: rgba(214, 197, 167, 0.4);
 }
 
 .dash-topbar {
@@ -859,12 +880,15 @@
   opacity: 1;
 }
 
-.dash-status-filter {
+.dash-status-filter-wrap {
   position: relative;
+  display: inline-flex;
+}
+
+.dash-status-filter-btn {
   display: flex;
   height: 36px;
-  min-width: 110px;
-  flex: none;
+  min-width: 124px;
   align-items: center;
   gap: 8px;
   padding: 0 12px;
@@ -872,60 +896,180 @@
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
   color: #c8beb1;
+  font-family: inherit;
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: all 0.2s ease;
 }
 
-.dash-status-filter:hover {
-  border-color: rgba(214, 197, 167, 0.4);
-  background: rgba(255, 255, 255, 0.07);
+.dash-status-filter-btn:hover,
+.dash-status-filter-btn.is-open {
+  border-color: rgba(214, 197, 167, 0.45);
+  background: rgba(214, 197, 167, 0.08);
+  color: #ffffff;
 }
 
-.dash-status-filter > img {
+.dash-status-filter-btn > img:first-child {
   width: 13px;
   height: 13px;
-  flex: none;
+  opacity: 0.8;
+  transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
-.dash-status-filter > span {
-  min-width: 0;
+.dash-status-filter-btn:hover > img:first-child,
+.dash-status-filter-btn.is-open > img:first-child {
+  opacity: 1;
+  filter: brightness(1.2);
+}
+
+.dash-status-filter-btn > span {
   flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
+  text-align: left;
   white-space: nowrap;
 }
 
 .dash-status-filter-chevron {
+  width: 10px;
+  height: 6px;
+  flex: none;
+  opacity: 0.7;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.dash-status-filter-chevron.is-open {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+/* Modern Floating Dropdown Menu */
+.dash-status-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  min-width: 165px;
+  padding: 6px;
+  background: rgba(26, 24, 21, 0.95);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(214, 197, 167, 0.24);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  animation: dashFadeIn 0.16s ease-out;
+}
+
+@keyframes dashFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dash-status-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #c8beb1;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.dash-status-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.dash-status-dropdown-item.is-selected {
+  background: rgba(182, 155, 115, 0.14);
+  color: var(--dash-gold);
+  font-weight: 500;
+}
+
+.dash-status-dropdown-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.dash-status-check {
+  font-size: 12px;
+  color: var(--dash-gold);
+  font-weight: 700;
+}
+
+.dash-status-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #a89f92;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.dash-status-dropdown-item.is-selected .dash-status-count-badge {
+  background: rgba(182, 155, 115, 0.28);
+  color: var(--dash-gold);
+}
+
+/* Status indicator dots inside dropdown */
+.dash-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   flex: none;
 }
 
-.dash-status-filter option {
-  background: #1b1a18;
-  color: var(--dash-ink);
+.dash-status-dot--all {
+  background: var(--dash-gold);
+  box-shadow: 0 0 6px rgba(214, 197, 167, 0.5);
 }
 
-.dash-status-filter select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: transparent;
-  color: transparent;
-  opacity: 0;
-  cursor: pointer;
-  appearance: none;
+.dash-status-dot--paid {
+  background: #4ade80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
 }
 
-.dash-status-filter:focus-within {
-  outline: 2px solid var(--dash-gold);
-  outline-offset: 3px;
+.dash-status-dot--pending {
+  background: #e2ba78;
+  box-shadow: 0 0 6px rgba(226, 186, 120, 0.5);
+}
+
+.dash-status-dot--overdue {
+  background: #f87171;
+  box-shadow: 0 0 6px rgba(248, 113, 113, 0.5);
+}
+
+.dash-status-dot--draft {
+  background: #a8a29e;
+}
+
+.dash-status-dot--cancelled {
+  background: #78716c;
 }
 
 .dash-table-scroll {
@@ -1128,6 +1272,84 @@
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #c4bbb0;
+}
+
+/* Interactive Status in Table Row */
+.dash-row-status-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dash-status--clickable {
+  cursor: pointer;
+  gap: 6px;
+  border-width: 1px;
+  border-style: solid;
+  font-family: inherit;
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-status--clickable:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.2);
+}
+
+.dash-status-pill-chevron {
+  opacity: 0.65;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.dash-status-pill-chevron.is-open {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+.dash-row-status-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 5px;
+  background: rgba(26, 24, 21, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(214, 197, 167, 0.25);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  animation: dashFadeIn 0.14s ease-out;
+}
+
+.dash-row-status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #c8beb1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.dash-row-status-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.dash-row-status-item.is-selected {
+  background: rgba(182, 155, 115, 0.15);
+  color: var(--dash-gold);
+  font-weight: 500;
 }
 
 .dash-row-menu-wrap {

@@ -24,6 +24,7 @@ export interface InvoiceBrandingFields {
   templateKey?: InvoiceTemplateKey | null;
   fontKey?: InvoiceFontKey | null;
   accentColor?: string | null;
+  brandTagline?: string | null;
 }
 
 export interface ClientDetails {
@@ -36,6 +37,7 @@ export interface ClientDetails {
 
 export interface SenderDetails {
   name: string;
+  tagline?: string;
   company?: string;
   email?: string;
   phone?: string;

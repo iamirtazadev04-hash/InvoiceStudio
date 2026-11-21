@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { logoutAuthUser } from "../../lib/auth/auth-api";
-import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
+import { fetchUserProfile, updateWorkspaceBranding } from "../../lib/api/settings";
+import { getSettings } from "../../services/settings";
+import { listInvoices } from "../../lib/api/invoices";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
@@ -98,12 +100,20 @@ export default function TemplatesDashboard() {
   const [isBrandingLoading, setIsBrandingLoading] = useState(true);
   const [isBrandingSaving, setIsBrandingSaving] = useState(false);
   const [brandingError, setBrandingError] = useState<string>();
+  const [savedBrandTagline, setSavedBrandTagline] = useState("");
+  const [recentTemplates, setRecentTemplates] = useState<TemplateItem[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState<string>();
 
   useEffect(() => {
     let active = true;
-    fetchUserProfile()
-      .then((profile) => {
+    Promise.allSettled([fetchUserProfile(), getSettings()])
+      .then(([profileResult, settingsResult]) => {
         if (!active) return;
+        const settings = settingsResult.status === "fulfilled" ? settingsResult.value : null;
+        setBrandTagline(settings?.brandTagline ?? "");
+        setSavedBrandTagline(settings?.brandTagline ?? "");
+        const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
         if (!profile) {
           setBrandingError("Sign in to edit workspace branding.");
           return;
@@ -120,7 +130,7 @@ export default function TemplatesDashboard() {
         const canEdit = role.includes("owner") || role.includes("admin");
         setCanEditBrandName(canEdit);
         if (!canEdit) {
-          setBrandingError("Your account does not have permission to edit this workspace name.");
+          setBrandingError("Your account does not have permission to edit workspace branding.");
         }
       })
       .catch((error: unknown) => {
@@ -139,6 +149,40 @@ export default function TemplatesDashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    listInvoices(controller.signal)
+      .then((invoices) => {
+        const byId = new Map(TEMPLATES.map((template) => [template.id, template]));
+        const used: TemplateItem[] = [];
+        const seen = new Set<string>();
+        const mostRecentInvoices = [...invoices].sort((left, right) => {
+          const leftCreated = left.createdAt ? Date.parse(left.createdAt) : 0;
+          const rightCreated = right.createdAt ? Date.parse(right.createdAt) : 0;
+          return rightCreated - leftCreated;
+        });
+        for (const invoice of mostRecentInvoices) {
+          const key = invoice.templateKey || "classic";
+          const template = byId.get(key);
+          if (template && !seen.has(key)) {
+            seen.add(key);
+            used.push(template);
+            if (used.length === 3) break;
+          }
+        }
+        setRecentTemplates(used);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setRecentError(error instanceof Error ? error.message : "Could not load recently used templates.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecentLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
   async function handleSaveBrandName() {
     if (isBrandingSaving) return;
     if (!organizationId || !canEditBrandName) {
@@ -149,9 +193,11 @@ export default function TemplatesDashboard() {
     setIsBrandingSaving(true);
     setBrandingError(undefined);
     try {
-      const savedName = await updateOrganizationName(organizationId, brandNameDraft);
-      setWorkspaceName(savedName);
-      setBrandNameDraft(savedName);
+      const saved = await updateWorkspaceBranding(organizationId, brandNameDraft, brandTagline);
+      setWorkspaceName(saved.businessName);
+      setBrandNameDraft(saved.businessName);
+      setBrandTagline(saved.brandTagline);
+      setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
     } catch (error: unknown) {
       setBrandingError(
@@ -164,12 +210,12 @@ export default function TemplatesDashboard() {
 
   function handleCancelBranding() {
     setBrandNameDraft(workspaceName);
+    setBrandTagline(savedBrandTagline);
     setBrandingError(undefined);
     setShowBrandingModal(false);
   }
 
-  const displayedTemplates =
-    activeTab === "all" ? TEMPLATES : TEMPLATES.slice(0, 3);
+  const displayedTemplates = activeTab === "all" ? TEMPLATES : recentTemplates;
 
   const workspaceInfo = useMemo(() => {
     return formatWorkspaceDisplay(workspaceName, userName);
@@ -406,7 +452,11 @@ export default function TemplatesDashboard() {
           </div>
 
           {/* Templates Grid (2 rows x 3 columns) */}
-          <div className={styles.templatesGrid}>
+          {activeTab === "recent" && recentLoading ? (
+            <p role="status">Loading recently used templates…</p>
+          ) : activeTab === "recent" && recentTemplates.length === 0 ? (
+            <p role="status">{recentError ? `Could not load recent templates: ${recentError}` : "No recently used templates yet."}</p>
+          ) : <div className={styles.templatesGrid}>
             {displayedTemplates.map((template) => (
               <div
                 key={template.id}
@@ -471,6 +521,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperMinimal}`}>
                       <div>
                         <div className={styles.minimalBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.minimalTitle}>Invoice.</div>
                         <div className={styles.minimalDates}>
                           <span>INV # · —</span>
@@ -499,6 +550,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperBold}`}>
                       <div>
                         <div className={styles.boldBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.boldTitle}>Invoice.</div>
                         <div className={styles.boldMeta}>
                           <span>INV # · —</span>
@@ -535,6 +587,7 @@ export default function TemplatesDashboard() {
                           </div>
                           <div className={styles.studioTitle}>INVOICE</div>
                         </div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.studioLine} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e" }}>
                           <span>BILL TO: Client</span>
@@ -563,6 +616,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperEssential}`}>
                       <div>
                         <div className={styles.essentialBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.essentialTitle}>INVOICE</div>
                         <div className={styles.essentialDivider} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#78716c", marginBottom: "6px" }}>
@@ -595,6 +649,7 @@ export default function TemplatesDashboard() {
                           <div className={styles.executiveTitle}>INVOICE</div>
                           <div className={styles.executiveBrand}>{workspaceName || "—"}</div>
                         </div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.executiveRule} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e", marginBottom: "6px" }}>
                           <span>BILL TO: Client</span>
@@ -636,7 +691,7 @@ export default function TemplatesDashboard() {
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </main>
 
@@ -703,9 +758,12 @@ export default function TemplatesDashboard() {
                   Brand Tagline
                 </label>
                 <input
+                  aria-label="Brand tagline"
                   type="text"
                   value={brandTagline}
                   onChange={(e) => setBrandTagline(e.target.value)}
+                  maxLength={255}
+                  disabled={!canEditBrandName || isBrandingLoading || isBrandingSaving}
                   style={{
                     width: "100%",
                     height: "40px",
@@ -713,7 +771,8 @@ export default function TemplatesDashboard() {
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
-                    color: "#fff",
+                    color: canEditBrandName ? "#fff" : "var(--dash-muted)",
+                    opacity: canEditBrandName ? 1 : 0.8,
                   }}
                 />
               </div>
