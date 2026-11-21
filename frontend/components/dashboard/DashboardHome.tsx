@@ -19,17 +19,10 @@ const PAGE_SIZE = 5;
 
 const navigation = [
   {
-    label: "Overview",
+    label: "Dashboard",
     href: "/dashboard",
-    icon: "/figma/dashboard/nav-invoices.svg",
+    icon: "/figma/dashboard/nav-dashboard.svg",
     active: true,
-  },
-  {
-    label: "Invoices",
-    href: "/dashboard#invoice-list",
-    icon: "/figma/dashboard/nav-invoices.svg",
-    active: false,
-    showCount: true,
   },
   {
     label: "Create Invoice",
@@ -428,8 +421,9 @@ export default function DashboardHome() {
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={toggleSidebarCollapsed}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="4" />
+              <path d="M9 3v18" />
             </svg>
           </button>
         </div>
@@ -449,46 +443,35 @@ export default function DashboardHome() {
             </span>
           </div>
 
-          <div className="dash-nav-groups">
-            <div className="dash-nav-group">
-              <p className="dash-nav-heading">Dashboard</p>
-              <nav className="dash-nav" aria-label="Main">
-                {navigation.map((item) => (
-                  <Link
-                    className={`dash-nav-link${item.active ? " is-active" : ""}`}
-                    href={item.href}
-                    key={item.label}
-                    title={item.label}
-                    onClick={() => setMobileNavigationOpen(false)}
-                  >
-                    <img src={item.icon} alt="" />
-                    <span>{item.label}</span>
-                    {item.showCount && (
-                      <span className="dash-nav-count">{invoices.length}</span>
-                    )}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-
-            <div className="dash-nav-group">
-              <p className="dash-nav-heading">Preferences</p>
-              <nav className="dash-nav" aria-label="Preferences">
-                {preferences.map((item) => (
-                  <Link
-                    className="dash-nav-link"
-                    href={item.href}
-                    key={item.label}
-                    title={item.label}
-                    onClick={() => setMobileNavigationOpen(false)}
-                  >
-                    <img src={item.icon} alt="" />
-                    <span>{item.label}</span>
-                  </Link>
-                ))}
-              </nav>
-            </div>
-          </div>
+          <nav className="dash-nav" aria-label="Main">
+              {navigation.map((item) => (
+                <Link
+                  className={`dash-nav-link${item.active ? " is-active" : ""}`}
+                  href={item.href}
+                  key={item.label}
+                  title={item.label}
+                  onClick={() => setMobileNavigationOpen(false)}
+                >
+                  <img src={item.icon} alt="" />
+                  <span>{item.label}</span>
+                  {item.showCount && (
+                    <span className="dash-nav-count">{invoices.length}</span>
+                  )}
+                </Link>
+              ))}
+              {preferences.map((item) => (
+                <Link
+                  className="dash-nav-link"
+                  href={item.href}
+                  key={item.label}
+                  title={item.label}
+                  onClick={() => setMobileNavigationOpen(false)}
+                >
+                  <img src={item.icon} alt="" />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </nav>
         </div>
 
         <div className="dash-sidebar-bottom">
@@ -708,7 +691,7 @@ export default function DashboardHome() {
                 {!loading && !error && filteredInvoices.length === 0 && (
                   <div className="dash-empty">
                     <img
-                      src="/figma/dashboard/nav-invoices.svg"
+                      src="/figma/dashboard/nav-dashboard.svg"
                       alt=""
                       aria-hidden="true"
                     />

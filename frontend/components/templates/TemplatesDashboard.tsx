@@ -66,6 +66,27 @@ export default function TemplatesDashboard() {
   const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [userRole, setUserRole] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
   const [showBrandingModal, setShowBrandingModal] = useState(false);
@@ -154,11 +175,25 @@ export default function TemplatesDashboard() {
   }, [workspaceName, userName]);
 
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
       {/* Sidebar */}
       <aside className={styles.sidebar}>
         <div className={styles.sidebarMain}>
-          <BrandLogo href="/dashboard" />
+          <div className={styles.sidebarHeader}>
+            <BrandLogo href="/dashboard" />
+            <button
+              type="button"
+              className={styles.sidebarToggle}
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="4" />
+                <path d="M9 3v18" />
+              </svg>
+            </button>
+          </div>
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
@@ -180,25 +215,13 @@ export default function TemplatesDashboard() {
           {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>DASHBOARD</p>
+              {/* Navigation heading removed */}
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Overview</span>
+                <Link href="/dashboard" className={styles.navLink} title="Dashboard">
+                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
+                  <span>Dashboard</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Invoices</span>
-                </Link>
-                <Link href="/create" className={styles.navLink}>
+                <Link href="/create" className={styles.navLink} title="Create Invoice">
                   <img
                     src="/figma/dashboard/nav-create.svg"
                     alt=""
@@ -206,7 +229,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Create Invoice</span>
                 </Link>
-                <Link href="/clients" className={styles.navLink}>
+                <Link href="/clients" className={styles.navLink} title="Clients">
                   <img
                     src="/figma/dashboard/nav-clients.svg"
                     alt=""
@@ -217,6 +240,7 @@ export default function TemplatesDashboard() {
                 <Link
                   href="/templates"
                   className={`${styles.navLink} ${styles.navLinkActive}`}
+                  title="Templates"
                 >
                   <img
                     src="/figma/dashboard/nav-templates.svg"
@@ -231,7 +255,7 @@ export default function TemplatesDashboard() {
             <div className={styles.navGroup}>
               <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/settings" className={styles.navLink}>
+                <Link href="/settings" className={styles.navLink} title="Settings">
                   <img
                     src="/figma/dashboard/nav-settings.svg"
                     alt=""
@@ -239,7 +263,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Settings</span>
                 </Link>
-                <Link href="/help" className={styles.navLink}>
+                <Link href="/help" className={styles.navLink} title="Help &amp; Support">
                   <img
                     src="/figma/dashboard/nav-help.svg"
                     alt=""

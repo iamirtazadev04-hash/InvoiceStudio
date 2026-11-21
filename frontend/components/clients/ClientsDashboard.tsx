@@ -236,8 +236,9 @@ export default function ClientsDashboard() {
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="4" />
+                <path d="M9 3v18" />
               </svg>
             </button>
           </div>
@@ -262,15 +263,11 @@ export default function ClientsDashboard() {
           {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>DASHBOARD</p>
+              {/* Navigation heading removed */}
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink} title="Overview">
-                  <img src="/figma/dashboard/nav-invoices.svg" alt="" className={styles.navIcon} />
-                  <span>Overview</span>
-                </Link>
-                <Link href="/dashboard" className={styles.navLink} title="Invoices">
-                  <img src="/figma/dashboard/nav-invoices.svg" alt="" className={styles.navIcon} />
-                  <span>Invoices</span>
+                <Link href="/dashboard" className={styles.navLink} title="Dashboard">
+                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
+                  <span>Dashboard</span>
                 </Link>
                 <Link href="/create" className={styles.navLink} title="Create Invoice">
                   <img src="/figma/dashboard/nav-create.svg" alt="" className={styles.navIcon} />
@@ -288,7 +285,7 @@ export default function ClientsDashboard() {
             </div>
 
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>PREFERENCES</p>
+              {/* Preferences heading removed */}
               <div className={styles.navList}>
                 <Link href="/settings" className={styles.navLink} title="Settings">
                   <img src="/figma/dashboard/nav-settings.svg" alt="" className={styles.navIcon} />

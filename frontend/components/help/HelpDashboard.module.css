@@ -48,6 +48,43 @@
   gap: 36px;
 }
 
+.sidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sidebarToggle {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #c5b9a8;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.2s ease;
+}
+
+.sidebarToggle:hover {
+  border-color: rgba(214, 197, 167, 0.35);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+
+.sidebarToggle:active {
+  transform: translateY(0);
+}
+
 .brandLogo {
   display: inline-flex;
   align-items: center;
@@ -860,11 +897,79 @@
   padding-top: 10px;
 }
 
+.dashboardCollapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.dashboardCollapsed .sidebar {
+  width: 72px;
+  padding: 18px 10px;
+  align-items: center;
+}
+
+.dashboardCollapsed .sidebarMain,
+.dashboardCollapsed .navGroups,
+.dashboardCollapsed .navGroup,
+.dashboardCollapsed .navList,
+.dashboardCollapsed .sidebarBottom {
+  width: 100%;
+  align-items: center;
+}
+
+.dashboardCollapsed .sidebarHeader {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dashboardCollapsed .sidebarHeader :global(.dash-brand-text) {
+  display: none;
+}
+
+.dashboardCollapsed .sidebarHeader :global(.dash-brand) {
+  justify-content: center;
+  gap: 0;
+}
+
+.dashboardCollapsed .workspaceCard {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.dashboardCollapsed .workspaceCopy,
+.dashboardCollapsed .chevronUpDown,
+.dashboardCollapsed .navHeading,
+.dashboardCollapsed .navLink span,
+.dashboardCollapsed .quickGuideCard,
+.dashboardCollapsed .profileCopy {
+  display: none;
+}
+
+.dashboardCollapsed .navLink {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.dashboardCollapsed .profileRow {
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.dashboardCollapsed .profileDotsBtn {
+  display: none;
+}
+
 @media (max-width: 1080px) {
-  .dashboard {
+  .dashboard,
+  .dashboardCollapsed {
     grid-template-columns: 1fr;
   }
-  .sidebar {
+  .sidebar,
+  .dashboardCollapsed .sidebar {
     display: none;
   }
   .topicsGrid,
