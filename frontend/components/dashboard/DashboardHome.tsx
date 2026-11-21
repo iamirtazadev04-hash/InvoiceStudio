@@ -16,6 +16,7 @@ import {
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
+import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
@@ -120,16 +121,6 @@ function date(value: string): string {
   }).format(parsed);
 }
 
-function sameMonth(value: string | null | undefined, reference: Date): boolean {
-  if (!value) return false;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return false;
-  return (
-    parsed.getFullYear() === reference.getFullYear() &&
-    parsed.getMonth() === reference.getMonth()
-  );
-}
-
 function statusLabel(status: InvoiceSummary["status"]): string {
   switch (status) {
     case "SENT":
@@ -186,6 +177,9 @@ export default function DashboardHome() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [userRole, setUserRole] = useState("");
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [staleInvoices, setStaleInvoices] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -199,6 +193,32 @@ export default function DashboardHome() {
   const pageRef = useRef<HTMLDivElement>(null);
   const sidebarReadyRef = useRef(false);
   const skipSidebarAnimationRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    let controller = new AbortController();
+    const refreshStats = () => {
+      controller.abort();
+      controller = new AbortController();
+      void fetchDashboardStats(controller.signal)
+        .then((stats) => {
+          if (!active) return;
+          setDashboardStats(stats);
+          setStatsError("");
+        })
+        .catch((loadError: unknown) => {
+          if (!active || (loadError instanceof DOMException && loadError.name === "AbortError")) return;
+          setStatsError(loadError instanceof Error ? loadError.message : "Dashboard stats could not be loaded.");
+        });
+    };
+    refreshStats();
+    window.addEventListener("invoice-data-changed", refreshStats);
+    return () => {
+      active = false;
+      controller.abort();
+      window.removeEventListener("invoice-data-changed", refreshStats);
+    };
+  }, []);
 
   useEffect(() => {
     let stored = false;
@@ -325,6 +345,7 @@ export default function DashboardHome() {
           router.replace("/login");
           return;
         }
+        window.dispatchEvent(new Event("invoice-data-changed"));
         setDisplayName(session.user.fullName?.trim() || session.user.email.split("@")[0]);
         setUserPhotoURL(session.user.photoURL);
         void fetchUserProfile().then((profile) => {
@@ -342,6 +363,7 @@ export default function DashboardHome() {
           } catch {}
           const backendIds = new Set(backendInvoices.map((i) => i.id));
           const uniqueLocal = localInvoices.filter((i) => !backendIds.has(i.id));
+          setStaleInvoices(uniqueLocal.length > 0);
           setInvoices([...uniqueLocal, ...backendInvoices]);
         });
       })
@@ -355,6 +377,7 @@ export default function DashboardHome() {
           if (raw) localInvoices = JSON.parse(raw);
         } catch {}
         if (localInvoices.length > 0) {
+          setStaleInvoices(true);
           setInvoices(localInvoices);
           return;
         }
@@ -402,50 +425,30 @@ export default function DashboardHome() {
   }, [workspaceName, displayName]);
 
   const metrics = useMemo(() => {
-    const currency = invoices[0]?.currency ?? "USD";
-    const now = new Date();
-    const sum = (
-      list: InvoiceSummary[],
-      key: "totalAmount" | "balanceDue",
-    ): number =>
-      list.reduce((total, invoice) => total + Number(invoice[key] ?? 0), 0);
-
-    const receivables = invoices.filter((invoice) =>
-      ["SENT", "VIEWED", "OVERDUE"].includes(invoice.status),
-    );
-    const pending = invoices.filter((invoice) =>
-      ["SENT", "VIEWED"].includes(invoice.status),
-    );
-    const overdue = invoices.filter((invoice) => invoice.status === "OVERDUE");
-    const paidThisMonth = invoices.filter(
-      (invoice) =>
-        invoice.status === "PAID" &&
-        sameMonth(invoice.paidAt ?? invoice.issuedAt, now),
-    );
-
+    const currency = dashboardStats?.currency ?? "USD";
     return [
       {
         label: "Total receivables",
-        value: sum(receivables, "balanceDue"),
+        value: dashboardStats?.totalReceivables.amount ?? 0,
         icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
         label: "Paid this month",
-        value: sum(paidThisMonth, "totalAmount"),
+        value: dashboardStats?.paidThisMonth.amount ?? 0,
         icon: "/figma/dashboard/metric-paid.svg",
       },
       {
         label: "Pending invoices",
-        value: sum(pending, "balanceDue"),
+        value: dashboardStats?.pendingInvoices.amount ?? 0,
         icon: "/figma/dashboard/metric-pending.svg",
       },
       {
         label: "Overdue accounts",
-        value: sum(overdue, "balanceDue"),
+        value: dashboardStats?.overdueAccounts.amount ?? 0,
         icon: "/figma/dashboard/metric-overdue.svg",
       },
     ].map((metric) => ({ ...metric, currency }));
-  }, [invoices]);
+  }, [dashboardStats]);
 
   const filteredInvoices = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -680,6 +683,15 @@ export default function DashboardHome() {
             </Link>
           </section>
 
+          {(staleInvoices || statsError) && (
+            <p className="dash-data-notice" role="status">
+              {staleInvoices
+                ? "Offline/stale data: saved local invoices are being shown. Dashboard cards use server data only."
+                : `Dashboard stats are unavailable: ${statsError}`}
+              {staleInvoices && statsError ? ` Dashboard cards are unavailable: ${statsError}` : ""}
+            </p>
+          )}
+
           <section className="dash-metrics" aria-label="Invoice overview">
             {metrics.map((metric) => (
               <article className="dash-metric" key={metric.label}>
@@ -691,7 +703,7 @@ export default function DashboardHome() {
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
                 <strong>
-                  {loading || error
+                  {!dashboardStats || statsError
                     ? "—"
                     : amount(metric.value, metric.currency)}
                 </strong>

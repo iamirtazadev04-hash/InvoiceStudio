@@ -1345,6 +1345,17 @@
   font-size: 13px;
 }
 
+.dash-data-notice {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid rgba(221, 195, 151, 0.35);
+  border-radius: 10px;
+  background: rgba(221, 195, 151, 0.08);
+  color: #e2c99f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .dash-empty-icon {
   width: 32px;
   height: 36px;

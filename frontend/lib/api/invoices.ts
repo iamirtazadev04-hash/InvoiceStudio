@@ -49,6 +49,37 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
 
 export type UpdateInvoiceInput = Partial<CreateInvoiceInput>;
 
+export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Promise<InvoiceSummary> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices/${id}/status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: "include",
+      body: JSON.stringify({ status }),
+    });
+  } catch {
+    throw new Error("Could not connect to the server to update invoice status.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) clearAuthSession();
+    const message =
+      payload && typeof payload.message === "string"
+        ? payload.message
+        : `Failed to update invoice status (${response.status}).`;
+    throw new Error(message);
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
+  return payload as InvoiceSummary;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -172,6 +203,7 @@ export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSum
     throw new Error(message);
   }
 
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
   return payload as InvoiceSummary;
 }
 

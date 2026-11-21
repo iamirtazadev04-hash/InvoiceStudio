@@ -604,18 +604,18 @@ export default function CreateInvoiceDashboard() {
         paidAt: null,
       };
 
-      // Always save locally so it's guaranteed visible in the table
-      try {
-        const raw = localStorage.getItem("invoicestudio_local_invoices");
-        const list = raw ? JSON.parse(raw) : [];
-        localStorage.setItem(
-          "invoicestudio_local_invoices",
-          JSON.stringify([newInvoiceRecord, ...list])
-        );
-      } catch {}
-
       // If logged in, also sync to backend
       const token = getAccessToken();
+      if (!token) {
+        try {
+          const raw = localStorage.getItem("invoicestudio_local_invoices");
+          const list = raw ? JSON.parse(raw) : [];
+          localStorage.setItem(
+            "invoicestudio_local_invoices",
+            JSON.stringify([newInvoiceRecord, ...list])
+          );
+        } catch {}
+      }
       if (token) {
         try {
           await createInvoice({
