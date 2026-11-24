@@ -3,7 +3,7 @@ import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getAccessToken } from "../auth/auth-api";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.105.123.95:4000/api/v1"
 ).replace(/\/+$/, "");
 
 export type InvoiceSummary = InvoiceBrandingFields & {

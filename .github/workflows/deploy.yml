@@ -20,6 +20,7 @@ jobs:
             cd ~/InvoiceStudio/backend
             npm install
             npm run prisma:migrate:deploy
+            npm run build
             pm2 restart invoice-backend --update-env
             # Update Frontend & Rebuild
             cd ~/InvoiceStudio/frontend
