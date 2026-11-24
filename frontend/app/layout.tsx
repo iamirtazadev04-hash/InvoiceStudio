@@ -11,20 +11,24 @@ const siteDescription =
 
 export const metadata: Metadata = {
   metadataBase: publicSiteOrigin ? new URL(publicSiteOrigin) : undefined,
-  title: siteTitle,
+  title: "Free Online Invoice Maker | Invoice XD",
   description: siteDescription,
+  icons: {
+    icon: "/favicon.png",
+    apple: "/logo.png",
+  },
   alternates: publicSiteOrigin ? { canonical: publicSiteOrigin } : undefined,
   openGraph: {
     type: "website",
-    siteName: "InvoiceStudio",
-    title: siteTitle,
+    siteName: "Invoice XD",
+    title: "Free Online Invoice Maker | Invoice XD",
     description: siteDescription,
     locale: "en_US",
     ...(publicSiteOrigin ? { url: publicSiteOrigin } : {}),
   },
   twitter: {
     card: "summary",
-    title: siteTitle,
+    title: "Free Online Invoice Maker | Invoice XD",
     description: siteDescription,
   },
 };
