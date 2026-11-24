@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - staging
+  workflow_dispatch:
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -14,17 +16,26 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
+            echo "Pulling latest code from origin/staging..."
             cd ~/InvoiceStudio
-            git pull origin staging
+            git fetch origin staging
+            git reset --hard origin/staging
+            git clean -fd
+
             # Update Backend
+            echo "Deploying Backend..."
             cd ~/InvoiceStudio/backend
             npm install
             npm run prisma:migrate:deploy
             npm run build
-            pm2 restart invoice-backend --update-env
+            pm2 restart invoice-backend --update-env || pm2 start npm --name "invoice-backend" -- run start
+
             # Update Frontend & Rebuild
+            echo "Deploying Frontend..."
             cd ~/InvoiceStudio/frontend
             npm install
             npm run build
-            pm2 restart invoice-frontend
+            pm2 restart invoice-frontend || pm2 start npm --name "invoice-frontend" -- run start
             pm2 save
+            echo "Deployment completed successfully!"
