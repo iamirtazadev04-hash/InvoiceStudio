@@ -32,25 +32,26 @@ jobs:
               sudo nginx -t && sudo systemctl reload nginx
             fi
 
-            # Request SSL certificates if certbot is installed
+            # Request SSL certificates if certbot is installed (never fail deployment on SSL issues)
             echo "Ensuring SSL Certificates via Certbot..."
             if command -v certbot >/dev/null 2>&1; then
-              sudo certbot --nginx -d invoicexd.com -d www.invoicexd.com -d staging.invoicexd.com -d api.invoicexd.com --expand --non-interactive --agree-tos -m iamirtazadev04@gmail.com --redirect
-              fi
+              sudo certbot --nginx -d staging.invoicexd.com -d invoicexd.com -d www.invoicexd.com -d api.invoicexd.com --expand --non-interactive --agree-tos -m iamirtazadev04@gmail.com --redirect || true
+            fi
+
             # Update Backend
             echo "Deploying Backend..."
             cd ~/InvoiceStudio/backend
             npm install
             npm run prisma:migrate:deploy
             npm run build
-            pm2 restart invoice-backend --update-env || pm2 start npm --name "invoice-backend" -- run start
+            PORT=4000 pm2 restart invoice-backend --update-env || PORT=4000 pm2 start dist/src/app.js --name "invoice-backend" --update-env
 
             # Update Frontend & Rebuild
             echo "Deploying Frontend..."
             cd ~/InvoiceStudio/frontend
-            echo "NEXT_PUBLIC_API_BASE_URL=https://api.invoicexd.com/api/v1" > .env.production
+            echo "NEXT_PUBLIC_API_BASE_URL=https://staging.invoicexd.com/api/v1" > .env.production
             npm install
             npm run build
-            pm2 restart invoice-frontend || pm2 start npm --name "invoice-frontend" -- run start
+            pm2 restart invoice-frontend || pm2 start npm --name "invoice-frontend" -- start
             pm2 save
             echo "Deployment completed successfully!"

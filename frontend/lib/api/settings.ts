@@ -2,7 +2,7 @@ import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
 import { SessionExpiredError } from "../../services/settings";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.105.123.95:4000/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://staging.invoicexd.com/api/v1"
 ).replace(/\/+$/, "");
 
 export interface UserProfile {
