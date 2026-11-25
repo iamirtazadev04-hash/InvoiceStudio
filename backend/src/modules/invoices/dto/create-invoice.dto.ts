@@ -139,9 +139,9 @@ export class CreateInvoiceDto {
   @IsObject()
   bankDetails?: Record<string, string>;
 
-  @IsOptional()
+  @ArrayMinSize(1, { message: 'Add at least one invoice item' })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => InvoiceItemDto)
-  items?: InvoiceItemDto[] = [];
+  items!: InvoiceItemDto[];
 }

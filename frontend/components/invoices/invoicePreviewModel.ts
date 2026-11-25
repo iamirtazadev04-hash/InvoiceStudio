@@ -1,6 +1,10 @@
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
 
+type PreviewSourceItem = Invoice["items"][number] & {
+  subDescription?: string | null;
+};
+
 export interface InvoicePreviewModel {
   invoiceNumber: string;
   issuedAt: string;
@@ -11,6 +15,7 @@ export interface InvoicePreviewModel {
   items: Array<{
     id: string;
     description: string;
+    subDescription: string;
     quantity: Invoice["items"][number]["quantity"];
     unitPrice: Invoice["items"][number]["unitPrice"];
     amount: number;
@@ -40,13 +45,20 @@ export function createInvoicePreviewModel(
     currency: invoice.currency,
     sender: invoice.sender,
     client: invoice.client,
-    items: invoice.items.map((item, index) => ({
-      id: item.id,
-      description: item.description,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      amount: calculation.items[index]?.totalAmount ?? 0,
-    })),
+    items: invoice.items.map((item, index) => {
+      const source = item as PreviewSourceItem;
+      return {
+        id: source.id,
+        description: source.description,
+        subDescription:
+          typeof source.subDescription === "string"
+            ? source.subDescription.trim()
+            : "",
+        quantity: source.quantity,
+        unitPrice: source.unitPrice,
+        amount: calculation.items[index]?.taxableAmount ?? 0,
+      };
+    }),
     subtotal: calculation.subtotal,
     discountAmount: calculation.discountAmount,
     taxAmount: calculation.taxAmount,
@@ -56,7 +68,7 @@ export function createInvoicePreviewModel(
     remainingBalance: calculation.remainingBalance,
     discountType: invoice.discountType,
     discountValue: invoice.discountValue,
-    notes: invoice.notes ?? "",
-    paymentTerms: invoice.paymentTerms ?? "",
+    notes: (invoice.notes ?? "").trim(),
+    paymentTerms: (invoice.paymentTerms ?? "").trim(),
   };
 }

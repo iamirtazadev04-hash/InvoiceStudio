@@ -9,7 +9,7 @@ import {
   updateOrganizationName,
   type UserProfile,
 } from "../../lib/api/settings";
-import { clearAuthSession, logoutAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import {
   getSettings,
@@ -20,6 +20,8 @@ import {
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+import AppProfileMenu from "../layout/AppProfileMenu";
+import SignOutButton from "../layout/SignOutButton";
 
 type SettingsForm = {
   businessName: string;
@@ -96,7 +98,13 @@ export default function SettingsDashboard() {
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
-  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
+  useEffect(() => {
+    const cached = getCachedAuthUser();
+    if (!cached) return;
+    if (cached.fullName) setUserName(cached.fullName);
+    if (cached.photoURL) setUserPhotoURL(cached.photoURL);
+  }, []);
   const [userRole, setUserRole] = useState("");
   const [organizationId, setOrganizationId] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -166,8 +174,8 @@ export default function SettingsDashboard() {
       if (profileRes.status === "fulfilled" && profileRes.value) {
         const profile: UserProfile = profileRes.value;
         orgName = profile.organizationName ?? "";
-        setUserName(profile.name ?? "");
-        setUserPhotoURL(profile.photoURL);
+        if (profile.name) setUserName(profile.name);
+        if (profile.photoURL) setUserPhotoURL(profile.photoURL);
         setUserRole(profile.organizationRole ?? "");
         setOrganizationId(profile.organizationId ?? "");
         setWorkspaceName(orgName);
@@ -303,13 +311,13 @@ export default function SettingsDashboard() {
             </button>
           </div>
 
-          <button type="button" className={styles.workspaceCard}>
+          <div className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-          </button>
+          </div>
 
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
@@ -348,11 +356,14 @@ export default function SettingsDashboard() {
 
           <div className={styles.quickGuideCard}>
             <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
-            <h4>Quick start guide</h4>
+            <h4>Quick Start Guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
             <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
               <span>Open guide</span>
-              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
+              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -364,22 +375,7 @@ export default function SettingsDashboard() {
               <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
               <small>{userRole || "Owner"}</small>
             </div>
-            <button
-              type="button"
-              className={styles.profileLogoutBtn}
-              aria-label="Logout"
-              title="Logout"
-              onClick={async () => {
-                await logoutAuthUser();
-                router.replace("/login");
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
+            <SignOutButton className={styles.profileLogoutBtn} />
           </div>
         </div>
       </aside>
@@ -399,11 +395,12 @@ export default function SettingsDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
-              <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName || "—"}</span>
-              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
-            </button>
+            <AppProfileMenu
+              triggerClassName={styles.profileMenu}
+              avatarClassName={styles.profileMenuAvatar}
+              name={userName || "—"}
+              photoURL={userPhotoURL}
+            />
           </div>
         </header>
 
@@ -435,7 +432,19 @@ export default function SettingsDashboard() {
             </div>
 
             {pageLoading ? (
-              <div style={{ marginTop: "16px", color: "#b8aea1", fontSize: "13px" }}>Loading settings...</div>
+              <div className={styles.skeletonWrap} role="status" aria-label="Loading settings">
+                <div className={styles.skeletonCard}>
+                  <span className={styles.skeletonLine} style={{ width: "38%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "72%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "60%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "80%" }} />
+                </div>
+                <div className={styles.skeletonCard}>
+                  <span className={styles.skeletonLine} style={{ width: "30%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "66%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "54%" }} />
+                </div>
+              </div>
             ) : null}
 
             {!pageLoading && readOnly ? (
@@ -497,7 +506,8 @@ export default function SettingsDashboard() {
               </div>
             ) : null}
 
-            <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
+            {!pageLoading && (
+              <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h2>Business details</h2>
@@ -581,7 +591,8 @@ export default function SettingsDashboard() {
                   </div>
                 </div>
               </section>
-            </div>
+              </div>
+            )}
           </form>
         </div>
       </main>

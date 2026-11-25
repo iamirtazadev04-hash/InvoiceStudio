@@ -20,7 +20,8 @@ function formatMoney(value: number, currency: string): string {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
-      maximumFractionDigits: 4,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value);
   } catch {
     return `${currency} ${value.toFixed(2)}`;
@@ -29,12 +30,14 @@ function formatMoney(value: number, currency: string): string {
 
 function shareDate(value: string): string {
   if (!value) return "Not set";
-  const parsed = new Date(`${value}T00:00:00`);
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const parsed = new Date(dateOnly ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(parsed.getTime())) return value;
   return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   }).format(parsed);
 }
 

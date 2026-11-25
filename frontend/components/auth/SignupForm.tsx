@@ -12,10 +12,14 @@ import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
 
-export default function SignupForm() {
+export default function SignupForm({
+  initialEmail = "",
+}: {
+  initialEmail?: string;
+}) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);

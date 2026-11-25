@@ -65,9 +65,25 @@ export default function LandingMotion({ children }: LandingMotionProps) {
           if (!targetEl) return;
 
           e.preventDefault();
-          lenis.scrollTo(targetEl, {
+          ScrollTrigger.refresh();
+          const headerOffset = 104;
+          const top = targetEl.getBoundingClientRect().top + window.scrollY - headerOffset;
+          const maxTop = Math.max(
+            0,
+            document.documentElement.scrollHeight - window.innerHeight
+          );
+          lenis.scrollTo(Math.min(Math.max(top, 0), maxTop), {
             duration: 1.1,
-            easing: (t: number) => 1 - Math.pow(1 - t, 3), // easeOutCubic
+            easing: (t: number) => 1 - Math.pow(1 - t, 3),
+            onComplete: () => {
+              const correction = targetEl.getBoundingClientRect().top - headerOffset;
+              if (Math.abs(correction) > 2) {
+                lenis.scrollTo(lenis.scroll + correction, {
+                  immediate: true,
+                  force: true,
+                });
+              }
+            },
           });
           window.history.pushState(null, "", href);
         };

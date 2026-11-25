@@ -93,6 +93,10 @@ export function clearAuthSession(): void {
   }
 }
 
+export function getCachedAuthUser(): LoginResponse["user"] | null {
+  return authenticatedUser;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

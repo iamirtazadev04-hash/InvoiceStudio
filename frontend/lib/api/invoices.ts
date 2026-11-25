@@ -87,18 +87,52 @@ export class InvoiceApiError extends Error {
   }
 }
 
+const frontendOnlyInvoiceFields = [
+  "templateKey",
+  "fontKey",
+  "accentColor",
+  "brandTagline",
+] as const;
+
+function toInvoiceApiPayload(dto: CreateInvoiceInput | UpdateInvoiceInput): Record<string, unknown> {
+  const payload: Record<string, unknown> = { ...dto };
+  for (const field of frontendOnlyInvoiceFields) {
+    delete payload[field];
+  }
+  return payload;
+}
+
+export function serializeInvoiceInput(dto: CreateInvoiceInput | UpdateInvoiceInput): string {
+  return JSON.stringify(toInvoiceApiPayload(dto));
+}
+
+export function getInvoiceRequestErrorMessage(
+  errorMessage: unknown,
+  action: string,
+  status: number,
+): string {
+  const parts = Array.isArray(errorMessage)
+    ? errorMessage.filter((part): part is string => typeof part === "string")
+    : typeof errorMessage === "string"
+      ? [errorMessage]
+      : [];
+  if (parts.some((part) => /property\s+\w+\s+should not exist/i.test(part))) {
+    return "Some invoice details aren't supported by the server. Please refresh and try again.";
+  }
+  if (typeof errorMessage === "string") return errorMessage;
+  if (parts.length > 0) return parts.join(", ");
+  return `${action} (${status}).`;
+}
+
 async function readInvoiceResponse(response: Response, action: string): Promise<unknown> {
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401) clearAuthSession();
     const errorMessage = isRecord(payload) ? payload.message : payload;
-    const message =
-      typeof errorMessage === "string"
-        ? errorMessage
-        : Array.isArray(errorMessage) && errorMessage.every((part) => typeof part === "string")
-          ? errorMessage.join(", ")
-          : `${action} (${response.status}).`;
-    throw new InvoiceApiError(message, response.status);
+    throw new InvoiceApiError(
+      getInvoiceRequestErrorMessage(errorMessage, action, response.status),
+      response.status,
+    );
   }
   return payload;
 }
@@ -135,7 +169,7 @@ export async function updateInvoice(id: string, dto: UpdateInvoiceInput): Promis
         Authorization: `Bearer ${token}`,
       },
       credentials: "include",
-      body: JSON.stringify(dto),
+      body: serializeInvoiceInput(dto),
     });
   } catch {
     throw new Error("Could not connect to the server to update this invoice.");
@@ -218,7 +252,7 @@ export function isInvoiceSummary(value: unknown): value is InvoiceSummary {
 }
 
 export function serializeCreateInvoiceInput(dto: CreateInvoiceInput): string {
-  return JSON.stringify(dto);
+  return serializeInvoiceInput(dto);
 }
 
 export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary[]> {

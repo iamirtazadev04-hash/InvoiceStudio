@@ -269,6 +269,8 @@
   color: #2d2924;
   font-size: 11px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .itemsTable {
@@ -280,10 +282,25 @@
 
 .itemsTable th,
 .itemsTable td {
+  min-width: 0;
   overflow-wrap: anywhere;
   padding: 11px 7px;
   text-align: left;
   vertical-align: top;
+}
+
+.itemDescription,
+.itemSubDescription {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.itemSubDescription {
+  margin-top: 4px;
+  color: var(--invoice-muted-ink, #6b6358);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .itemsTable thead {
@@ -291,12 +308,14 @@
 }
 
 .itemsTable thead th {
-  border-top: 1px solid #d9d1c4;
-  border-bottom: 1px solid #d9d1c4;
-  color: #766b5a;
+  border-top: 1px solid var(--invoice-accent-line, #d9d1c4);
+  border-bottom: 1px solid var(--invoice-accent-line, #d9d1c4);
+  border-radius: 4px;
+  background: var(--invoice-accent-soft, #f7f2e9);
+  color: var(--invoice-muted-ink, #57534e);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
 }
 
@@ -334,6 +353,7 @@
 .itemsTable tbody td {
   color: #595249;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .itemsTable tbody td:last-child {
@@ -365,6 +385,8 @@
   margin: 0;
   color: #655e55;
   font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
@@ -426,7 +448,7 @@
 
 .balance dt,
 .balance dd {
-  color: var(--invoice-accent, #715b38);
+  color: var(--invoice-accent-block-ink, #26231f);
 }
 
 .documentFooter {
@@ -592,7 +614,7 @@
 
 .paper.pdfExport .documentHeader p,
 .paper.pdfExport .parties p {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .paper.pdfExport .documentMark {
@@ -620,7 +642,7 @@
 }
 
 .paper.pdfExport .itemsTable {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .paper.pdfExport .itemsTable th,
@@ -654,7 +676,7 @@
 .paper.pdfExport .documentTotals > div {
   gap: 12px;
   padding: 7px 0;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .paper.pdfExport .grandTotal {
@@ -663,13 +685,56 @@
 }
 
 .paper.pdfExport .balance {
-  font-size: 12px !important;
+  font-size: 13px !important;
   padding: 11px 9px !important;
 }
 
 .paper.pdfExport .documentFooter {
   padding-top: 14px;
-  font-size: 8px;
+  font-size: 11px;
+}
+
+:global(body.invoice-print-active) {
+  margin: 0 !important;
+  overflow: hidden !important;
+  background: #fff !important;
+}
+
+:global(body.invoice-print-active) * {
+  visibility: hidden !important;
+  transform: none !important;
+  zoom: 1 !important;
+}
+
+:global(body.invoice-print-active) .paper,
+:global(body.invoice-print-active) .paper * {
+  visibility: visible !important;
+}
+
+:global(body.invoice-print-active) .paper {
+  position: fixed !important;
+  inset: 0 auto auto 0 !important;
+  width: 210mm !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 297mm !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 18mm 17mm 13mm !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fffefa !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+:global(body.invoice-print-active) .previewToolbar,
+:global(body.invoice-print-active) .previewActions,
+:global(body.invoice-print-active) .printInstructions,
+:global(body.invoice-print-active) .printStatus,
+:global(body.invoice-print-active) .printError {
+  display: none !important;
 }
 
 @media print {

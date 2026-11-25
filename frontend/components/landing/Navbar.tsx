@@ -16,15 +16,14 @@ export default function Navbar() {
   return (
     <header className="landing-header">
       <nav className="landing-nav" aria-label="Main navigation">
-        <a className="nav-logo" href="#top" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+        <a className="nav-logo" href="#top">
           <img
             src="/logo.png"
-            alt="Invoice XD Logo"
-            width="28"
-            height="28"
-            style={{ objectFit: "contain", flexShrink: 0 }}
+            alt=""
+            width="40"
+            height="40"
           />
-          <span>Invoice XD</span>
+          <span className="nav-logo-text">Invoice XD</span>
         </a>
         <button
           className="nav-toggle"
@@ -59,7 +58,7 @@ export default function Navbar() {
           <a className="nav-login" href="/login">
             Log In
           </a>
-          <a className="nav-cta" href="/signup">
+          <a className="nav-cta button-arrow" href="/signup">
             <span>Get Started</span>
             <img src="/figma/arrow.svg" width="13" height="12" alt="" />
           </a>

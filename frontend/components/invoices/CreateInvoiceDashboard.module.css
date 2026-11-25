@@ -122,13 +122,9 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: default;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.workspaceCard:hover {
-  border-color: rgba(214, 197, 167, 0.25);
 }
 
 .workspaceAvatar {
@@ -182,11 +178,6 @@
   margin-left: auto;
   opacity: 0.7;
   transition: opacity 0.2s ease, color 0.2s ease;
-}
-
-.workspaceCard:hover .chevronUpDown {
-  opacity: 1;
-  color: #cbb592;
 }
 
 .navGroups {
@@ -334,16 +325,18 @@
   cursor: pointer;
 }
 
+.quickGuideBtn:hover,
+.quickGuideBtn:focus-visible {
+  background: #b69b73;
+  outline: none;
+}
+
 .quickGuideBtnArrow {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--dash-shell);
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: none;
   color: #9c8564;
-  font-size: 10px;
 }
 
 .profileRow {
@@ -449,13 +442,13 @@
   top: 0;
   z-index: 30;
   display: flex;
-  height: 76px;
+  height: 89px;
   align-items: center;
   justify-content: flex-end;
   gap: 24px;
-  padding: 0 36px;
-  background: var(--dash-bg);
-  border-bottom: none;
+  padding: 0 40px;
+  background: var(--dash-shell);
+  border-bottom: 1px solid var(--dash-line);
 }
 
 .topbarActions {
@@ -470,9 +463,10 @@
   height: 38px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--dash-line);
+  border: 1px solid rgba(214, 197, 167, 0.28);
   border-radius: 10px;
-  background: var(--dash-card);
+  background: rgba(214, 197, 167, 0.12);
+  color: #d6c5a7;
   cursor: pointer;
 }
 
@@ -1973,11 +1967,6 @@
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.quickGuideCard:hover {
-  border-color: rgba(182, 155, 115, 0.5);
-  background: #302b25;
-}
-
 .quickGuideBtn {
   padding: 8px 12px;
   line-height: 1.2;
@@ -1986,9 +1975,9 @@
 
 .quickGuideBtnArrow {
   display: block;
-  width: 10px;
-  height: 10px;
-  transform: rotate(180deg);
+  width: 14px;
+  height: 14px;
+  transform: none;
 }
 
 .profileRow {
@@ -2175,4 +2164,94 @@
   .profileRow {
     padding-top: 20px;
   }
+}
+
+.invoiceState {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--dash-bg);
+  color: var(--dash-ink);
+  font-family: var(--font-archivo, "Archivo"), Arial, sans-serif;
+}
+
+.invoiceStateCard {
+  display: flex;
+  width: min(420px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 32px;
+  border: 1px solid var(--dash-line);
+  border-radius: 18px;
+  background: var(--dash-panel);
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+.invoiceStateSpinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(214, 197, 167, 0.2);
+  border-top-color: var(--dash-gold);
+  border-radius: 50%;
+  animation: invoiceStateSpin 0.8s linear infinite;
+}
+
+@keyframes invoiceStateSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.invoiceStateErrorMark {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  border-radius: 50%;
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.invoiceStateTitle {
+  margin: 0;
+  color: var(--dash-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.invoiceStateText {
+  max-width: 340px;
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.invoiceStateActions {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.invoiceStateButton {
+  display: inline-flex;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--dash-gold);
+  color: var(--dash-shell);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
 }

@@ -25,10 +25,15 @@ type InvoicePreviewProps = {
   fallbackTheme?: InvoiceThemeSelection;
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
+  taxLabel?: string;
+  workspaceInitials?: string;
 };
 
 type PrintState = "idle" | "preparing" | "dialog" | "error";
 type PdfExportState = "idle" | "preparing" | "exporting" | "success" | "error";
+
+const PRINT_BODY_CLASS = "invoice-print-active";
+const PRINT_PREP_TIMEOUT_MS = 600;
 
 function displayValue(value: string | number | null | undefined): string {
   if (value === null || value === undefined || String(value).trim() === "") {
@@ -39,12 +44,14 @@ function displayValue(value: string | number | null | undefined): string {
 
 function formatDate(value: string): string {
   if (!value) return "—";
-  const date = new Date(value + "T00:00:00");
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   }).format(date);
 }
 
@@ -53,7 +60,8 @@ function formatMoney(value: number, currency: string): string {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
-      maximumFractionDigits: 4,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(value);
   } catch {
     return currency + " " + value.toFixed(2);
@@ -91,6 +99,8 @@ export default function InvoicePreview({
   fallbackTheme,
   onExportStateChange,
   showShareActions = true,
+  taxLabel,
+  workspaceInitials,
 }: InvoicePreviewProps) {
   const previewRef = useRef<HTMLElement | null>(null);
   const previousTitle = useRef<string | null>(null);
@@ -113,6 +123,7 @@ export default function InvoicePreview({
 
   useEffect(() => {
     function finishPrint() {
+      document.body.classList.remove(PRINT_BODY_CLASS);
       if (previousTitle.current !== null) {
         document.title = previousTitle.current;
         previousTitle.current = null;
@@ -123,6 +134,7 @@ export default function InvoicePreview({
     window.addEventListener("afterprint", finishPrint);
     return () => {
       window.removeEventListener("afterprint", finishPrint);
+      document.body.classList.remove(PRINT_BODY_CLASS);
       if (previousTitle.current !== null) {
         document.title = previousTitle.current;
       }
@@ -223,32 +235,33 @@ export default function InvoicePreview({
   async function handlePrint() {
     if (printState === "preparing" || !previewRef.current) return;
 
+    const target = previewRef.current;
     setPrintState("preparing");
-    try {
-      await ensureInvoiceFonts(previewRef.current, resolvedTheme);
-      const images = Array.from(previewRef.current.querySelectorAll("img"));
+
+    const preparation = (async () => {
+      await ensureInvoiceFonts(target, resolvedTheme).catch(() => undefined);
+      const images = Array.from(target.querySelectorAll("img"));
       await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
-      await nextPaint();
+    })();
+    await Promise.race([
+      preparation,
+      new Promise<void>((resolve) =>
+        window.setTimeout(resolve, PRINT_PREP_TIMEOUT_MS),
+      ),
+    ]);
 
-      if (typeof window.print !== "function") {
-        throw new Error("Printing is not available in this browser.");
-      }
-
-      previousTitle.current = document.title;
-      document.title = createPrintName(invoice.invoiceNumber);
-      setPrintState("dialog");
-      await nextPaint();
-      window.print();
-    } catch (error) {
-      if (previousTitle.current !== null) {
-        document.title = previousTitle.current;
-        previousTitle.current = null;
-      }
+    if (typeof window.print !== "function") {
+      document.body.classList.remove(PRINT_BODY_CLASS);
       setPrintState("error");
-      if (error instanceof Error) {
-        console.error("Could not open the invoice print dialog.", error);
-      }
+      console.error("Printing is not available in this browser.");
+      return;
     }
+
+    previousTitle.current = document.title;
+    document.title = createPrintName(invoice.invoiceNumber);
+    document.body.classList.add(PRINT_BODY_CLASS);
+    setPrintState("dialog");
+    window.print();
   }
 
   const printMessage =
@@ -345,9 +358,11 @@ export default function InvoicePreview({
                   <p className={styles.address}>{preview.sender.address}</p>
                 ) : null}
               </div>
-              <div className={styles.documentMark} aria-hidden="true">
-                IS
-              </div>
+              {workspaceInitials ? (
+                <div className={styles.documentMark} aria-hidden="true">
+                  {workspaceInitials}
+                </div>
+              ) : null}
             </header>
 
             <div className={styles.invoiceTitleRow}>
@@ -391,7 +406,16 @@ export default function InvoicePreview({
                 {preview.items.length > 0 ? (
                   preview.items.map((item) => (
                     <tr key={item.id}>
-                      <th scope="row">{displayValue(item.description)}</th>
+                      <th scope="row">
+                        <span className={styles.itemDescription}>
+                          {item.description.trim() || "⚠ Item name required"}
+                        </span>
+                        {item.subDescription ? (
+                          <span className={styles.itemSubDescription}>
+                            {item.subDescription}
+                          </span>
+                        ) : null}
+                      </th>
                       <td>{displayValue(item.quantity)}</td>
                       <td>{formatInputMoney(item.unitPrice, preview.currency)}</td>
                       <td>{formatMoney(item.amount, preview.currency)}</td>
@@ -446,7 +470,7 @@ export default function InvoicePreview({
                   </div>
                 ) : null}
                 <div>
-                  <dt>Tax</dt>
+                  <dt>{taxLabel?.trim() || "Tax"}</dt>
                   <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
                 </div>
                 <div>

@@ -1,4 +1,24 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
 export default function Footer() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setError("");
+    router.push(`/signup?email=${encodeURIComponent(value)}`);
+  }
+
   return (
     <footer className="landing-footer" id="about">
       <img
@@ -18,7 +38,13 @@ export default function Footer() {
           Create polished, accurate invoices in seconds and send them wherever
           your clients are.
         </p>
-        <div className="footer-newsletter" role="group" aria-label="Email signup">
+        <form
+          className="footer-newsletter"
+          role="group"
+          aria-label="Email signup"
+          onSubmit={handleSubmit}
+          noValidate
+        >
           <img
             className="footer-email-icon"
             src="/figma/footer-email.svg"
@@ -30,14 +56,30 @@ export default function Footer() {
             id="footer-email"
             type="email"
             aria-label="Email address for product updates"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "footer-email-error" : undefined}
             placeholder="Enter your email address"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (error) setError("");
+            }}
           />
-          <button type="button" aria-label="Sign up for product updates">
+          <button
+            className="button-arrow"
+            type="submit"
+            aria-label="Continue to signup"
+          >
             <span className="footer-arrow-icon">
-              <img src="/figma/footer-arrow-right.svg" alt="" />
+              <img src="/figma/arrow-button.svg" width="18" height="18" alt="" />
             </span>
           </button>
-        </div>
+          {error && (
+            <p className="footer-email-error" id="footer-email-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
       </div>
       <nav className="footer-links" aria-label="Footer navigation">
         <div className="footer-link-group">

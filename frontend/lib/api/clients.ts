@@ -1,8 +1,18 @@
-import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://staging.invoicexd.com/api/v1"
 ).replace(/\/+$/, "");
+
+export class ClientApiError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = "ClientApiError";
+  }
+}
 
 export interface BackendClient {
   id: string;
@@ -41,6 +51,7 @@ export interface ClientSummary extends BackendClient {
   outstanding: number;
   lastInvoiceAt: string | null;
   status: ClientStatus;
+  isSnapshot?: boolean;
 }
 
 export interface ClientDirectorySummary {
@@ -66,54 +77,174 @@ export interface ClientDirectoryQuery {
   pageSize?: number;
 }
 
-function dispatchClientChanged() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("client-data-changed"));
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object";
 }
 
 function errorMessage(payload: unknown, fallback: string): string {
-  if (payload && typeof payload === "object" && "message" in payload) {
-    const message = (payload as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
+  if (isRecord(payload) && typeof payload.message === "string" && payload.message.trim()) {
+    return payload.message;
   }
   return fallback;
 }
 
-async function parsePayload(response: Response, fallback: string): Promise<unknown> {
+async function readPayload(response: Response): Promise<unknown> {
   try {
     return await response.json();
   } catch {
-    throw new Error(`The client service returned an unreadable response (${fallback}).`);
+    return null;
   }
 }
 
-function handleAuthFailure(status: number) {
-  if (status === 401) clearAuthSession();
+async function requireAccessToken(): Promise<string> {
+  const session = await restoreAuthSession().catch(() => null);
+  if (!session?.accessToken) {
+    throw new ClientApiError("Your session has expired. Please sign in again.", 401);
+  }
+  return session.accessToken;
 }
 
-function isClientDirectory(value: unknown): value is ClientDirectory {
-  if (!value || typeof value !== "object") return false;
-  const payload = value as Partial<ClientDirectory>;
-  return (
-    Array.isArray(payload.items) &&
-    !!payload.summary &&
-    typeof payload.summary.totalClients === "number" &&
-    typeof payload.total === "number" &&
-    typeof payload.page === "number" &&
-    typeof payload.pageSize === "number"
-  );
+async function fetchWithAuth(
+  path: string,
+  init: RequestInit = {},
+  signal?: AbortSignal,
+): Promise<Response> {
+  const request = async (token: string) => {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+      signal,
+    });
+  };
+
+  let response: Response;
+  try {
+    response = await request(await requireAccessToken());
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof ClientApiError) throw error;
+    throw new ClientApiError("Could not reach your client workspace. Check your connection and retry.");
+  }
+
+  if (response.status !== 401) return response;
+
+  clearAuthSession();
+  const refreshed = await restoreAuthSession().catch(() => null);
+  if (!refreshed?.accessToken || signal?.aborted) {
+    throw new ClientApiError("Your session has expired. Please sign in again.", 401);
+  }
+  try {
+    return await request(refreshed.accessToken);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ClientApiError("Could not reach your client workspace. Check your connection and retry.");
+  }
+}
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function asNullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function roundMoney(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+function normalizeClientSummary(value: unknown): ClientSummary | null {
+  if (!isRecord(value)) return null;
+  const id = asString(value.id);
+  const name = asString(value.name);
+  if (!id || !name) return null;
+  const statusValue = asString(value.status);
+  const status: ClientStatus =
+    statusValue === "ACTIVE" || statusValue === "OVERDUE" || statusValue === "NO_INVOICES"
+      ? statusValue
+      : "NO_INVOICES";
+  const createdAt = asString(value.createdAt) || new Date().toISOString();
+  return {
+    id,
+    organizationId: asString(value.organizationId),
+    name,
+    company: asNullableString(value.company),
+    email: asNullableString(value.email),
+    phone: asNullableString(value.phone),
+    address: asNullableString(value.address),
+    currency: asString(value.currency, "USD") || "USD",
+    taxId: asNullableString(value.taxId),
+    notes: asNullableString(value.notes),
+    invoiceCount: asNumber(value.invoiceCount),
+    totalBilled: asNumber(value.totalBilled),
+    outstanding: asNumber(value.outstanding),
+    lastInvoiceAt: asNullableString(value.lastInvoiceAt),
+    status,
+    createdAt,
+    updatedAt: asString(value.updatedAt, createdAt),
+    ...(typeof value.isSnapshot === "boolean" ? { isSnapshot: value.isSnapshot } : {}),
+  };
+}
+
+function summaryFromClients(items: ClientSummary[]): ClientDirectorySummary {
+  return {
+    totalClients: items.length,
+    totalBilled: roundMoney(items.reduce((total, item) => total + item.totalBilled, 0)),
+    outstanding: roundMoney(items.reduce((total, item) => total + item.outstanding, 0)),
+    overdueClients: items.filter((item) => item.status === "OVERDUE").length,
+    currency: items.find((item) => item.currency)?.currency || "USD",
+  };
+}
+
+function normalizeClientDirectory(value: unknown): ClientDirectory | null {
+  const root = isRecord(value) && isRecord(value.data) ? value.data : value;
+  const rawItems = Array.isArray(root)
+    ? root
+    : isRecord(root) && Array.isArray(root.items)
+      ? root.items
+      : isRecord(root) && Array.isArray(root.clients)
+        ? root.clients
+        : null;
+  if (!rawItems) return null;
+
+  const items = rawItems
+    .map(normalizeClientSummary)
+    .filter((item): item is ClientSummary => item !== null);
+  const fallback = summaryFromClients(items);
+  if (!isRecord(root)) {
+    return { items, summary: fallback, total: items.length, page: 1, pageSize: Math.max(items.length, 1) };
+  }
+
+  const summary = isRecord(root.summary)
+    ? {
+        totalClients: asNumber(root.summary.totalClients, fallback.totalClients),
+        totalBilled: asNumber(root.summary.totalBilled, fallback.totalBilled),
+        outstanding: asNumber(root.summary.outstanding, fallback.outstanding),
+        overdueClients: asNumber(root.summary.overdueClients, fallback.overdueClients),
+        currency: asString(root.summary.currency, fallback.currency) || fallback.currency,
+      }
+    : fallback;
+
+  return {
+    items,
+    summary,
+    total: asNumber(root.total, items.length),
+    page: asNumber(root.page, 1),
+    pageSize: asNumber(root.pageSize, Math.max(items.length, 1)),
+  };
 }
 
 export async function fetchClientDirectory(
   query: ClientDirectoryQuery = {},
   signal?: AbortSignal,
 ): Promise<ClientDirectory> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
   const params = new URLSearchParams();
   if (query.search?.trim()) params.set("search", query.search.trim());
   if (query.status && query.status !== "ALL") params.set("status", query.status);
@@ -121,30 +252,24 @@ export async function fetchClientDirectory(
   if (query.pageSize) params.set("pageSize", String(query.pageSize));
   const queryString = params.toString();
 
-  let response: Response;
-  try {
-    response = await fetch(
-      `${API_BASE_URL}/clients${queryString ? `?${queryString}` : ""}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "include",
-        signal,
-      },
+  const response = await fetchWithAuth(
+    `/clients${queryString ? `?${queryString}` : ""}`,
+    {},
+    signal,
+  );
+  const payload = await readPayload(response);
+  if (!response.ok) {
+    throw new ClientApiError(
+      errorMessage(payload, `Could not load clients (${response.status}).`),
+      response.status,
     );
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new Error("Could not reach your client workspace. Check your connection and retry.");
   }
 
-  const payload = await parsePayload(response, "clients request");
-  if (!response.ok) {
-    handleAuthFailure(response.status);
-    throw new Error(errorMessage(payload, `Could not load clients (${response.status}).`));
+  const directory = normalizeClientDirectory(payload);
+  if (!directory) {
+    throw new ClientApiError("The client service returned an unexpected response.", response.status);
   }
-  if (!isClientDirectory(payload)) {
-    throw new Error("The client service returned an unexpected response.");
-  }
-  return payload;
+  return directory;
 }
 
 export async function listClients(
@@ -172,89 +297,56 @@ export async function listClients(
 }
 
 export async function createClient(dto: CreateClientInput): Promise<BackendClient> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/clients`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      credentials: "include",
-      body: JSON.stringify(dto),
-    });
-  } catch {
-    throw new Error("Could not save the client. Check your connection and retry.");
-  }
-
-  const payload = await parsePayload(response, "create request");
+  const response = await fetchWithAuth("/clients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dto),
+  });
+  const payload = await readPayload(response);
   if (!response.ok) {
-    handleAuthFailure(response.status);
-    throw new Error(errorMessage(payload, `Failed to create client (${response.status}).`));
+    throw new ClientApiError(
+      errorMessage(payload, `Failed to create client (${response.status}).`),
+      response.status,
+    );
   }
-  dispatchClientChanged();
-  return payload as BackendClient;
+  const created = normalizeClientSummary(payload);
+  if (!created) {
+    throw new ClientApiError("The client service returned an unexpected response.", response.status);
+  }
+  return created;
 }
 
 export async function updateClient(
   id: string,
   dto: UpdateClientInput,
 ): Promise<BackendClient> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/clients/${id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      credentials: "include",
-      body: JSON.stringify(dto),
-    });
-  } catch {
-    throw new Error("Could not update the client. Check your connection and retry.");
-  }
-
-  const payload = await parsePayload(response, "update request");
+  const response = await fetchWithAuth(`/clients/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dto),
+  });
+  const payload = await readPayload(response);
   if (!response.ok) {
-    handleAuthFailure(response.status);
-    throw new Error(errorMessage(payload, `Failed to update client (${response.status}).`));
+    throw new ClientApiError(
+      errorMessage(payload, `Failed to update client (${response.status}).`),
+      response.status,
+    );
   }
-  dispatchClientChanged();
-  return payload as BackendClient;
+  const updated = normalizeClientSummary(payload);
+  if (!updated) {
+    throw new ClientApiError("The client service returned an unexpected response.", response.status);
+  }
+  return updated;
 }
 
 export async function deleteClient(id: string): Promise<void> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/clients/${id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-      credentials: "include",
-    });
-  } catch {
-    throw new Error("Could not delete the client. Check your connection and retry.");
-  }
-
+  const response = await fetchWithAuth(`/clients/${id}`, { method: "DELETE" });
   if (!response.ok) {
-    const payload = await parsePayload(response, "delete request");
-    handleAuthFailure(response.status);
-    throw new Error(errorMessage(payload, `Failed to delete client (${response.status}).`));
+    const payload = await readPayload(response);
+    throw new ClientApiError(
+      errorMessage(payload, `Failed to delete client (${response.status}).`),
+      response.status,
+    );
   }
-  dispatchClientChanged();
 }
+

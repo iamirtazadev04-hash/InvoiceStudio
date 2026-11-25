@@ -23,6 +23,7 @@
 
 .heading {
   margin: 0;
+  color: #f8fafc;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.3;
@@ -45,7 +46,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--dash-accent, #6c5ce7);
+  color: #d6c5a7;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -129,19 +130,20 @@
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: var(--dash-icon-bg, rgba(108, 92, 231, 0.1));
-  color: var(--dash-accent, #6c5ce7);
+  background: rgba(214, 197, 167, 0.12);
+  color: #d6c5a7;
 }
 
 .emptyTitle {
   margin: 4px 0 0;
+  color: #f8fafc;
   font-size: 13px;
   font-weight: 600;
 }
 
 .emptyText {
   margin: 0;
-  color: var(--dash-muted, #6b7280);
+  color: #cbb592;
   font-size: 12px;
   line-height: 1.4;
 }

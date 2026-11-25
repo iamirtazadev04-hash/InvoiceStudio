@@ -1,7 +1,9 @@
 import { expect, test } from "playwright/test";
 import {
+  getInvoiceRequestErrorMessage,
   isInvoiceSummary,
   serializeCreateInvoiceInput,
+  serializeInvoiceInput,
   type CreateInvoiceInput,
   type InvoiceSummary,
 } from "./invoices";
@@ -39,23 +41,47 @@ test("invoice summaries accept optional branding fields", () => {
   ).toBe(true);
 });
 
-test("legacy create payloads omit branding keys", () => {
-  const body = JSON.parse(serializeCreateInvoiceInput(legacyInput));
-  expect(body).not.toHaveProperty("templateKey");
-  expect(body).not.toHaveProperty("fontKey");
-  expect(body).not.toHaveProperty("accentColor");
-});
-
-test("create payloads serialize supplied branding fields", () => {
+test("create payloads omit frontend-only branding fields", () => {
   const body = JSON.parse(
     serializeCreateInvoiceInput({
       ...legacyInput,
       templateKey: "classic",
       fontKey: "studio",
       accentColor: "#F7F2E9",
+      brandTagline: "Premium studio",
     }),
   );
-  expect(body.templateKey).toBe("classic");
-  expect(body.fontKey).toBe("studio");
-  expect(body.accentColor).toBe("#F7F2E9");
+  expect(body).not.toHaveProperty("templateKey");
+  expect(body).not.toHaveProperty("fontKey");
+  expect(body).not.toHaveProperty("accentColor");
+  expect(body).not.toHaveProperty("brandTagline");
+  expect(body.currency).toBe("USD");
+});
+
+test("update payloads omit frontend-only branding fields", () => {
+  const body = JSON.parse(
+    serializeInvoiceInput({
+      ...legacyInput,
+      templateKey: "classic",
+      fontKey: "studio",
+      accentColor: "#F7F2E9",
+      brandTagline: "Premium studio",
+    }),
+  );
+  expect(body).not.toHaveProperty("templateKey");
+  expect(body).not.toHaveProperty("fontKey");
+  expect(body).not.toHaveProperty("accentColor");
+  expect(body).not.toHaveProperty("brandTagline");
+});
+
+test("backend validation messages about unsupported fields are friendly", () => {
+  const message = getInvoiceRequestErrorMessage(
+    ["property templateKey should not exist", "property fontKey should not exist"],
+    "Failed to create invoice",
+    400,
+  );
+  expect(message).toBe(
+    "Some invoice details aren't supported by the server. Please refresh and try again.",
+  );
+  expect(message).not.toContain("should not exist");
 });

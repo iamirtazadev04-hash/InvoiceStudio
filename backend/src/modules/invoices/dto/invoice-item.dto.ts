@@ -19,6 +19,7 @@ export class InvoiceItemDto {
 
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 4 })
   @Min(0.0001)
+  @Max(9, { message: 'Quantity cannot exceed 9' })
   quantity!: number;
 
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 4 })

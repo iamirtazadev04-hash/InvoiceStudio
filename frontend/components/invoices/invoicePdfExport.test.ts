@@ -41,13 +41,13 @@ test("exports the exact preview element with A4 dimensions and pagination rules"
     filename: "Invoice-INV-001.pdf",
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     html2canvas: {
-      scale: 2,
+      scale: 3,
       backgroundColor: "#fffefa",
       windowWidth: 794,
       windowHeight: 1123,
     },
     pagebreak: {
-      mode: ["avoid-all", "css", "legacy"],
+      mode: ["css"],
       avoid: [
         ".itemsTable tbody tr",
         ".documentTotals > div",
@@ -97,7 +97,7 @@ test("creates a shareable PDF blob from the exact live preview using the downloa
   expect(options).toMatchObject({
     filename: "Invoice-INV-2042.pdf",
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-    html2canvas: { windowWidth: 794, windowHeight: 1123 },
+    html2canvas: { scale: 3, windowWidth: 794, windowHeight: 1123 },
   });
 });
 

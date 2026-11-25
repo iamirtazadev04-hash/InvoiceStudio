@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 import { useCountUp } from "../../animations/hooks/useCountUp";
-import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 import { revealVariants } from "../../animations/variants/landing";
 
 const stats = [
@@ -21,22 +20,21 @@ function AnimatedStatValue({
   decimals?: number;
 }) {
   const { ref, value: displayValue } = useCountUp(value, suffix, decimals);
+  const finalValue = `${value.toFixed(decimals)}${suffix}`;
 
   return (
-    <strong>
+    <strong style={{ width: `${(finalValue.length + 1) * 0.6}em` }}>
       <motion.span ref={ref}>{displayValue}</motion.span>
     </strong>
   );
 }
 
 export default function Stats() {
-  const reduceMotion = useReducedMotionPreference();
-
   return (
     <motion.section
       className="stats-section"
       aria-label="InvoiceStudio statistics"
-      initial={reduceMotion ? false : "hidden"}
+      initial={false}
       whileInView="visible"
       viewport={{ once: true, amount: 0.6 }}
       variants={revealVariants}
