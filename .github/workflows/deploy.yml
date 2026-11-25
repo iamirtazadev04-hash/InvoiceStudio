@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - staging
+  workflow_dispatch:
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -14,16 +16,41 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
+            echo "Pulling latest code from origin/staging..."
             cd ~/InvoiceStudio
-            git pull origin staging
+            git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+            git fetch origin staging
+            git reset --hard origin/staging
+            git clean -fd
+
+            # Configure Nginx for invoicexd.com domains
+            echo "Configuring Nginx for staging.invoicexd.com and api.invoicexd.com..."
+            if [ -f ~/InvoiceStudio/deploy/nginx/invoicexd.conf ]; then
+              sudo cp ~/InvoiceStudio/deploy/nginx/invoicexd.conf /etc/nginx/sites-available/invoicexd.conf
+              sudo ln -sf /etc/nginx/sites-available/invoicexd.conf /etc/nginx/sites-enabled/invoicexd.conf
+              sudo nginx -t && sudo systemctl reload nginx
+            fi
+
+            # Request SSL certificates if certbot is installed
+            echo "Ensuring SSL Certificates via Certbot..."
+            if command -v certbot >/dev/null 2>&1; then
+              sudo certbot --nginx -d invoicexd.com -d www.invoicexd.com -d staging.invoicexd.com -d api.invoicexd.com --expand --non-interactive --agree-tos -m iamirtazadev04@gmail.com --redirect
+              fi
             # Update Backend
+            echo "Deploying Backend..."
             cd ~/InvoiceStudio/backend
             npm install
             npm run prisma:migrate:deploy
-            pm2 restart invoice-backend --update-env
+            npm run build
+            pm2 restart invoice-backend --update-env || pm2 start npm --name "invoice-backend" -- run start
+
             # Update Frontend & Rebuild
+            echo "Deploying Frontend..."
             cd ~/InvoiceStudio/frontend
+            echo "NEXT_PUBLIC_API_BASE_URL=https://api.invoicexd.com/api/v1" > .env.production
             npm install
             npm run build
-            pm2 restart invoice-frontend
+            pm2 restart invoice-frontend || pm2 start npm --name "invoice-frontend" -- run start
             pm2 save
+            echo "Deployment completed successfully!"

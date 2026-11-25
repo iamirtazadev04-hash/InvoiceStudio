@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+
 jest.mock('@nestjs/common', () => {
   class HttpException extends Error {
     constructor(public response: any, public status: number) {
@@ -27,7 +29,9 @@ jest.mock('@nestjs/common', () => {
 });
 
 import { NotFoundException } from '@nestjs/common';
+import { InvoiceStatus, Prisma } from '@prisma/client';
 import { ClientsService } from './clients.service';
+import { ClientStatusFilter } from './dto/list-clients.query.dto';
 
 jest.mock('firebase-admin/app', () => ({
   getApps: jest.fn(() => [{}]),
@@ -43,6 +47,7 @@ const mockPrisma = {
     create: jest.fn(),
     findFirst: jest.fn(),
     update: jest.fn(),
+    count: jest.fn(),
   },
   invoice: {
     findMany: jest.fn(),
@@ -50,10 +55,13 @@ const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    aggregate: jest.fn(),
   },
   invoiceSequence: { upsert: jest.fn() },
   invoiceActivityLog: { create: jest.fn() },
   invoiceItem: { deleteMany: jest.fn() },
+  workspaceSettings: { findUnique: jest.fn() },
+  organization: { findUnique: jest.fn() },
   session: {
     findUnique: jest.fn(),
     updateMany: jest.fn(),
@@ -66,7 +74,6 @@ const mockPrisma = {
     update: jest.fn(),
     updateMany: jest.fn(),
   },
-  organization: { create: jest.fn() },
   organizationMember: { create: jest.fn(), findUnique: jest.fn() },
   role: { upsert: jest.fn(), findUnique: jest.fn() },
   permission: { upsert: jest.fn() },
@@ -90,26 +97,33 @@ const makeClient = (overrides: Record<string, unknown> = {}) => ({
   email: 'acme@example.com',
   phone: null,
   address: null,
+  currency: 'USD',
+  taxId: null,
+  notes: null,
+  invoices: [],
   deletedAt: null,
-  createdAt: new Date(),
-  updatedAt: new Date(),
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2026-01-02T00:00:00.000Z'),
   ...overrides,
 });
+
+const emptyAggregate = { _sum: { totalAmount: null, balanceDue: null } };
 
 describe('ClientsService', () => {
   let service: ClientsService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.client.findMany.mockResolvedValue([]);
+    mockPrisma.client.count.mockResolvedValue(0);
+    mockPrisma.invoice.aggregate.mockResolvedValue(emptyAggregate);
+    mockPrisma.workspaceSettings.findUnique.mockResolvedValue(null);
+    mockPrisma.organization.findUnique.mockResolvedValue(null);
     service = new ClientsService(mockPrisma as any);
   });
 
-  // ─── list ─────────────────────────────────────────────────────────────────
-
   describe('list()', () => {
-    it('scopes query to user.organizationId and filters deletedAt: null', async () => {
-      mockPrisma.client.findMany.mockResolvedValue([]);
-
+    it('scopes query to user.organizationId, excludes soft-deleted clients and paginates', async () => {
       await service.list(mockUser);
 
       expect(mockPrisma.client.findMany).toHaveBeenCalledWith(
@@ -118,18 +132,18 @@ describe('ClientsService', () => {
             organizationId: mockUser.organizationId,
             deletedAt: null,
           }),
+          orderBy: { name: 'asc' },
+          skip: 0,
+          take: 10,
         }),
       );
     });
 
     it('adds OR filter on name/company/email when search term is provided', async () => {
-      mockPrisma.client.findMany.mockResolvedValue([]);
-
-      await service.list(mockUser, 'acme');
+      await service.list(mockUser, { search: 'acme' });
 
       const call = mockPrisma.client.findMany.mock.calls[0]?.[0] as any;
-      expect(call?.where?.OR).toBeDefined();
-      expect(call.where.OR).toEqual(
+      expect(call?.where?.OR).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: expect.objectContaining({ contains: 'acme' }) }),
           expect.objectContaining({ company: expect.objectContaining({ contains: 'acme' }) }),
@@ -138,17 +152,99 @@ describe('ClientsService', () => {
       );
     });
 
-    it('does NOT add OR filter when search is an empty string', async () => {
-      mockPrisma.client.findMany.mockResolvedValue([]);
-
-      await service.list(mockUser, '   ');
+    it('does NOT add OR filter when search is blank', async () => {
+      await service.list(mockUser, { search: '   ' });
 
       const call = mockPrisma.client.findMany.mock.calls[0]?.[0] as any;
       expect(call?.where?.OR).toBeUndefined();
     });
-  });
 
-  // ─── create ───────────────────────────────────────────────────────────────
+    it('filters OVERDUE clients by unpaid invoices with a dueAt in the past', async () => {
+      await service.list(mockUser, { status: ClientStatusFilter.OVERDUE });
+
+      const call = mockPrisma.client.findMany.mock.calls[0]?.[0] as any;
+      const some = call?.where?.invoices?.some;
+      expect(some?.organizationId).toBe(mockUser.organizationId);
+      expect(some?.dueAt).toEqual({ lt: expect.any(Date) });
+      expect(some?.status?.in).toEqual([
+        InvoiceStatus.SENT,
+        InvoiceStatus.VIEWED,
+        InvoiceStatus.OVERDUE,
+      ]);
+    });
+
+    it('filters ACTIVE clients as having invoices but no overdue invoice', async () => {
+      await service.list(mockUser, { status: ClientStatusFilter.ACTIVE });
+
+      const call = mockPrisma.client.findMany.mock.calls[0]?.[0] as any;
+      expect(call?.where?.invoices?.some).toEqual({ organizationId: mockUser.organizationId });
+      expect(call?.where?.invoices?.none?.dueAt).toEqual({ lt: expect.any(Date) });
+    });
+
+    it('filters NO_INVOICES clients by an empty invoice relation', async () => {
+      await service.list(mockUser, { status: ClientStatusFilter.NO_INVOICES });
+
+      const call = mockPrisma.client.findMany.mock.calls[0]?.[0] as any;
+      expect(call?.where?.invoices?.none).toEqual({ organizationId: mockUser.organizationId });
+    });
+
+    it('derives row status and amounts from invoices', async () => {
+      const now = Date.now();
+      mockPrisma.client.findMany.mockResolvedValue([
+        makeClient({
+          invoices: [
+            {
+              status: InvoiceStatus.SENT,
+              dueAt: new Date(now - 86_400_000),
+              issuedAt: new Date('2026-02-01T00:00:00.000Z'),
+              totalAmount: new Prisma.Decimal('100'),
+              balanceDue: new Prisma.Decimal('40'),
+            },
+            {
+              status: InvoiceStatus.PAID,
+              dueAt: new Date(now + 86_400_000),
+              issuedAt: new Date('2026-03-01T00:00:00.000Z'),
+              totalAmount: new Prisma.Decimal('200'),
+              balanceDue: new Prisma.Decimal('0'),
+            },
+          ],
+        }),
+      ]);
+
+      const result = await service.list(mockUser);
+      const item = result.items[0]!;
+
+      expect(item.status).toBe(ClientStatusFilter.OVERDUE);
+      expect(item.invoiceCount).toBe(2);
+      expect(item.totalBilled).toBe(300);
+      expect(item.outstanding).toBe(40);
+      expect(item.lastInvoiceAt).toBe('2026-03-01T00:00:00.000Z');
+    });
+
+    it('returns workspace-wide summary using settings currency', async () => {
+      mockPrisma.client.count
+        .mockResolvedValueOnce(4)
+        .mockResolvedValueOnce(9)
+        .mockResolvedValueOnce(2);
+      mockPrisma.invoice.aggregate
+        .mockResolvedValueOnce({ _sum: { totalAmount: new Prisma.Decimal('1200') } })
+        .mockResolvedValueOnce({ _sum: { balanceDue: new Prisma.Decimal('325.5') } });
+      mockPrisma.workspaceSettings.findUnique.mockResolvedValue({ defaultCurrency: 'GBP' });
+
+      const result = await service.list(mockUser);
+
+      expect(result.summary).toEqual({
+        totalClients: 9,
+        totalBilled: 1200,
+        outstanding: 325.5,
+        overdueClients: 2,
+        currency: 'GBP',
+      });
+      expect(result.total).toBe(4);
+      expect(result.page).toBe(1);
+      expect(result.pageSize).toBe(10);
+    });
+  });
 
   describe('create()', () => {
     it('injects organizationId from authenticated user (never trusts client-supplied org)', async () => {
@@ -172,8 +268,6 @@ describe('ClientsService', () => {
     });
   });
 
-  // ─── findOne ──────────────────────────────────────────────────────────────
-
   describe('findOne()', () => {
     it('returns client when found in same org', async () => {
       const client = makeClient();
@@ -189,8 +283,6 @@ describe('ClientsService', () => {
       await expect(service.findOne(mockUser, 'other-client')).rejects.toThrow(NotFoundException);
     });
   });
-
-  // ─── update ───────────────────────────────────────────────────────────────
 
   describe('update()', () => {
     it('calls findOne first (tenant isolation enforced)', async () => {
@@ -214,8 +306,6 @@ describe('ClientsService', () => {
     });
   });
 
-  // ─── remove ───────────────────────────────────────────────────────────────
-
   describe('remove()', () => {
     it('performs a soft delete by setting deletedAt (not a hard delete)', async () => {
       const client = makeClient();
@@ -229,7 +319,6 @@ describe('ClientsService', () => {
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         }),
       );
-      // Ensure no hard delete was called
       expect((mockPrisma.client as any).delete).toBeUndefined();
     });
   });

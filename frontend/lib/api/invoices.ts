@@ -3,7 +3,7 @@ import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getAccessToken } from "../auth/auth-api";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.105.123.95:4000/api/v1"
 ).replace(/\/+$/, "");
 
 export type InvoiceSummary = InvoiceBrandingFields & {
@@ -17,14 +17,39 @@ export type InvoiceSummary = InvoiceBrandingFields & {
   balanceDue: string | number;
   issuedAt: string;
   dueAt: string;
+  createdAt?: string;
   paidAt?: string | null;
+  clientId?: string | null;
+  clientCompany?: string | null;
+  clientPhone?: string | null;
+  clientAddress?: string | null;
+};
+
+export type InvoiceDetail = InvoiceSummary & {
+  items: Array<{
+    id?: string;
+    description: string;
+    quantity: string | number;
+    unitPrice: string | number;
+    discountType?: "NONE" | "PERCENTAGE" | "FIXED";
+    discountValue?: string | number;
+    taxRate?: string | number;
+  }>;
+  globalDiscountType?: "NONE" | "PERCENTAGE" | "FIXED";
+  globalDiscountValue?: string | number;
+  taxRate?: string | number;
+  shippingAmount?: string | number;
+  depositPaid?: string | number;
+  notes?: string | null;
+  paymentTerms?: string | null;
+  bankDetails?: Record<string, string> | null;
 };
 
 export type InvoiceItemInput = {
   description: string;
   quantity: number;
   unitPrice: number;
-  discountType?: "PERCENTAGE" | "FIXED";
+  discountType?: "NONE" | "PERCENTAGE" | "FIXED";
   discountValue?: number;
   taxRate?: number;
 };
@@ -35,6 +60,7 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
   clientName?: string;
   clientCompany?: string;
   clientEmail?: string;
+  clientPhone?: string;
   clientAddress?: string;
   currency: string;
   issueDate?: string;
@@ -44,10 +70,114 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
   notes?: string;
   paymentTerms?: string;
   taxRate?: number;
+  globalDiscountType?: "NONE" | "PERCENTAGE" | "FIXED";
+  globalDiscountValue?: number;
+  shippingAmount?: number;
+  depositPaid?: number;
+  bankDetails?: Record<string, string>;
   items: InvoiceItemInput[];
 };
 
 export type UpdateInvoiceInput = Partial<CreateInvoiceInput>;
+
+export class InvoiceApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "InvoiceApiError";
+  }
+}
+
+async function readInvoiceResponse(response: Response, action: string): Promise<unknown> {
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) clearAuthSession();
+    const errorMessage = isRecord(payload) ? payload.message : payload;
+    const message =
+      typeof errorMessage === "string"
+        ? errorMessage
+        : Array.isArray(errorMessage) && errorMessage.every((part) => typeof part === "string")
+          ? errorMessage.join(", ")
+          : `${action} (${response.status}).`;
+    throw new InvoiceApiError(message, response.status);
+  }
+  return payload;
+}
+
+export async function getInvoice(id: string): Promise<InvoiceDetail> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Could not connect to the server to load this invoice.");
+  }
+  const payload = await readInvoiceResponse(response, "Could not load invoice");
+  if (!isRecord(payload) || typeof payload.id !== "string" || !Array.isArray(payload.items)) {
+    throw new Error("The invoice service returned an unexpected invoice.");
+  }
+  return payload as unknown as InvoiceDetail;
+}
+
+export async function updateInvoice(id: string, dto: UpdateInvoiceInput): Promise<InvoiceDetail> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: "include",
+      body: JSON.stringify(dto),
+    });
+  } catch {
+    throw new Error("Could not connect to the server to update this invoice.");
+  }
+  const payload = await readInvoiceResponse(response, "Could not update invoice");
+  if (!isRecord(payload) || typeof payload.id !== "string" || !Array.isArray(payload.items)) {
+    throw new Error("The invoice service returned an unexpected invoice.");
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
+  return payload as unknown as InvoiceDetail;
+}
+
+export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Promise<InvoiceSummary> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices/${id}/status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: "include",
+      body: JSON.stringify({ status }),
+    });
+  } catch {
+    throw new Error("Could not connect to the server to update invoice status.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) clearAuthSession();
+    const message =
+      payload && typeof payload.message === "string"
+        ? payload.message
+        : `Failed to update invoice status (${response.status}).`;
+    throw new Error(message);
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
+  return payload as InvoiceSummary;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -77,6 +207,7 @@ export function isInvoiceSummary(value: unknown): value is InvoiceSummary {
       typeof value.balanceDue === "number") &&
     typeof value.issuedAt === "string" &&
     typeof value.dueAt === "string" &&
+    (value.createdAt === undefined || typeof value.createdAt === "string") &&
     (value.paidAt === undefined ||
       value.paidAt === null ||
       typeof value.paidAt === "string") &&
@@ -157,22 +288,11 @@ export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSum
     throw new Error("Could not connect to the server to create invoice.");
   }
 
-  const payload = await response.json().catch(() => null);
+  const payload = await readInvoiceResponse(response, "Failed to create invoice");
+  if (!isInvoiceSummary(payload)) throw new Error("The invoice service returned an unexpected invoice.");
 
-  if (!response.ok) {
-    if (response.status === 401) {
-      clearAuthSession();
-    }
-    const message =
-      payload && typeof payload.message === "string"
-        ? payload.message
-        : Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : `Failed to create invoice (${response.status})`;
-    throw new Error(message);
-  }
-
-  return payload as InvoiceSummary;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
+  return payload;
 }
 
 export async function getNextInvoiceNumber(): Promise<string> {
@@ -197,13 +317,13 @@ export async function getNextInvoiceNumber(): Promise<string> {
     const list = raw ? JSON.parse(raw) : [];
     let maxNum = 0;
     for (const item of list) {
-      const m = String(item.invoiceNumber || "").match(/^INV-(\d+)$/i);
+      const m = String(item.invoiceNumber || "").match(/(?:^|[-/])(\d+)$/);
       if (m && m[1]) {
         const num = parseInt(m[1], 10);
         if (num > maxNum) maxNum = num;
       }
     }
-    return `INV-${String(maxNum + 1).padStart(4, "0")}`;
+    return `INV-${new Date().getUTCFullYear()}-${String(maxNum + 1).padStart(6, "0")}`;
   } catch {
     return "";
   }

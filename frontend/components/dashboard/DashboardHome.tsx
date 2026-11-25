@@ -1,35 +1,53 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   clearAuthSession,
+  getAccessToken,
   logoutAuthUser,
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
-import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
+import { listInvoices, updateInvoiceStatus, type InvoiceSummary } from "../../lib/api/invoices";
+import type { InvoiceStatus } from "../../lib/dashboard/types";
+import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
+import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
 
 const PAGE_SIZE = 5;
 
-const navigation = [
+const SIDEBAR_LABEL_SELECTOR =
+  ".dash-brand, .dash-workspace-copy, .dash-workspace-chevron, .dash-nav-heading, .dash-nav-link span:not(.dash-nav-tooltip), .dash-quick-card, .dash-profile-copy";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(useGSAP);
+}
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon: string;
+  active?: boolean;
+  showCount?: boolean;
+}
+
+const navigation: NavItem[] = [
   {
-    label: "Overview",
+    label: "Dashboard",
     href: "/dashboard",
-    icon: "/figma/dashboard/nav-invoices.svg",
+    icon: "/figma/dashboard/nav-dashboard.svg",
     active: true,
-  },
-  {
-    label: "Invoices",
-    href: "/dashboard#invoice-list",
-    icon: "/figma/dashboard/nav-invoices.svg",
-    active: false,
-    showCount: true,
   },
   {
     label: "Create Invoice",
@@ -72,6 +90,19 @@ const statusFilters = [
 
 type StatusFilter = (typeof statusFilters)[number]["value"];
 
+const manualStatusTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
+  DRAFT: ["CANCELLED"],
+  SENT: ["PAID", "CANCELLED"],
+  VIEWED: ["PAID", "CANCELLED"],
+  PAID: [],
+  OVERDUE: ["PAID", "CANCELLED"],
+  CANCELLED: [],
+};
+
+function statusOptionsFor(status: InvoiceStatus): InvoiceStatus[] {
+  return [status, ...manualStatusTransitions[status].filter((option) => option !== status)];
+}
+
 function initials(name: string): string {
   return name
     .trim()
@@ -103,16 +134,6 @@ function date(value: string): string {
     day: "2-digit",
     year: "numeric",
   }).format(parsed);
-}
-
-function sameMonth(value: string | null | undefined, reference: Date): boolean {
-  if (!value) return false;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return false;
-  return (
-    parsed.getFullYear() === reference.getFullYear() &&
-    parsed.getMonth() === reference.getMonth()
-  );
 }
 
 function statusLabel(status: InvoiceSummary["status"]): string {
@@ -151,7 +172,11 @@ function statusTone(status: InvoiceSummary["status"]): string {
 function matchesFilter(invoice: InvoiceSummary, filter: StatusFilter): boolean {
   if (filter === "ALL") return true;
   if (filter === "PENDING") {
-    return invoice.status === "SENT" || invoice.status === "VIEWED";
+    return (
+      (invoice.status as string) === "PENDING" ||
+      invoice.status === "SENT" ||
+      invoice.status === "VIEWED"
+    );
   }
   return invoice.status === filter;
 }
@@ -166,29 +191,118 @@ function pageNumbers(current: number, total: number): number[] {
 
 export default function DashboardHome() {
   const router = useRouter();
-  const searchRef = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [workspaceName, setWorkspaceName] = useState("");
   const [userRole, setUserRole] = useState("");
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [staleInvoices, setStaleInvoices] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const statusDropdownRef = useRef<HTMLDivElement | null>(null);
+  const [openRowStatusId, setOpenRowStatusId] = useState<string | null>(null);
+  const rowStatusRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const sidebarReadyRef = useRef(false);
+  const skipSidebarAnimationRef = useRef(false);
 
   useEffect(() => {
-    try {
-      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
-    } catch {}
+    let active = true;
+    let controller = new AbortController();
+    const refreshStats = () => {
+      controller.abort();
+      controller = new AbortController();
+      void fetchDashboardStats(controller.signal)
+        .then((stats) => {
+          if (!active) return;
+          setDashboardStats(stats);
+          setStatsError("");
+        })
+        .catch((loadError: unknown) => {
+          if (!active || (loadError instanceof DOMException && loadError.name === "AbortError")) return;
+          setStatsError(loadError instanceof Error ? loadError.message : "Dashboard stats could not be loaded.");
+        });
+    };
+    refreshStats();
+    window.addEventListener("invoice-data-changed", refreshStats);
+    return () => {
+      active = false;
+      controller.abort();
+      window.removeEventListener("invoice-data-changed", refreshStats);
+    };
   }, []);
 
+  useEffect(() => {
+    let stored = false;
+    try {
+      stored = localStorage.getItem("invoicestudio_sidebar_collapsed") === "1";
+    } catch {}
+    if (stored) skipSidebarAnimationRef.current = true;
+    setSidebarCollapsed(stored);
+  }, []);
+
+  useGSAP(
+    () => {
+      const page = pageRef.current;
+      if (!page) return;
+      const labels = gsap.utils.toArray<HTMLElement>(SIDEBAR_LABEL_SELECTOR, page);
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!sidebarReadyRef.current || skipSidebarAnimationRef.current) {
+        sidebarReadyRef.current = true;
+        skipSidebarAnimationRef.current = false;
+        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
+        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
+        return;
+      }
+
+      gsap.killTweensOf(labels);
+      if (reduced) {
+        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
+        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
+        return;
+      }
+
+      if (sidebarCollapsed) {
+        gsap
+          .timeline()
+          .to(labels, {
+            autoAlpha: 0,
+            x: -8,
+            duration: 0.32,
+            stagger: 0.025,
+            ease: "power2.inOut",
+          })
+          .add(() => page.classList.add("is-sidebar-collapsed"), 0.18);
+      } else {
+        page.classList.remove("is-sidebar-collapsed");
+        gsap.set(labels, { autoAlpha: 0, x: -8 });
+        gsap.to(labels, {
+          autoAlpha: 1,
+          x: 0,
+          duration: 0.24,
+          stagger: 0.03,
+          ease: "power2.out",
+          delay: 0.06,
+        });
+      }
+    },
+    { scope: pageRef, dependencies: [sidebarCollapsed], revertOnUpdate: false }
+  );
+
   function toggleSidebarCollapsed() {
+    setNavTooltip(null);
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -198,15 +312,89 @@ export default function DashboardHome() {
     });
   }
 
+  function showNavTooltip(label: string, event: { currentTarget: HTMLAnchorElement }) {
+    if (!sidebarCollapsed || window.innerWidth <= 1180) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setNavTooltip({ label, top: rect.top + rect.height / 2 });
+  }
+
   useEffect(() => {
     function handlePointerDownOutside(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpenMenuInvoiceId(null);
       }
+      if (
+        statusDropdownRef.current &&
+        !statusDropdownRef.current.contains(e.target as Node)
+      ) {
+        setStatusDropdownOpen(false);
+      }
+      if (
+        rowStatusRef.current &&
+        !rowStatusRef.current.contains(e.target as Node)
+      ) {
+        setOpenRowStatusId(null);
+      }
     }
     document.addEventListener("mousedown", handlePointerDownOutside);
     return () => document.removeEventListener("mousedown", handlePointerDownOutside);
   }, []);
+
+  async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
+    setOpenRowStatusId(null);
+    const currentStatus = invoices.find((inv) => inv.id === invoiceId)?.status;
+    if (!currentStatus || currentStatus === newStatus) return;
+    if (!manualStatusTransitions[currentStatus].includes(newStatus)) return;
+
+    let previousLocalInvoices: InvoiceSummary[] | null = null;
+    try {
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      if (raw) previousLocalInvoices = JSON.parse(raw);
+    } catch {}
+
+    // Optimistically update local state immediately
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === invoiceId ? { ...inv, status: newStatus } : inv
+      )
+    );
+
+    // Update localStorage fallback
+    try {
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      if (raw) {
+        const list = JSON.parse(raw);
+        const updated = list.map((inv: InvoiceSummary) =>
+          inv.id === invoiceId ? { ...inv, status: newStatus } : inv
+        );
+        localStorage.setItem("invoicestudio_local_invoices", JSON.stringify(updated));
+      }
+    } catch {}
+
+    if (!getAccessToken() || previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
+      return;
+    }
+
+    // Persist to backend
+    try {
+      await updateInvoiceStatus(invoiceId, newStatus);
+    } catch (err) {
+      setInvoices((prev) =>
+        prev.map((inv) =>
+          inv.id === invoiceId ? { ...inv, status: currentStatus } : inv
+        )
+      );
+      if (previousLocalInvoices) {
+        try {
+          localStorage.setItem(
+            "invoicestudio_local_invoices",
+            JSON.stringify(previousLocalInvoices)
+          );
+        } catch {}
+      }
+      console.error("Failed to update status on server:", err);
+    }
+  }
 
   function handleDeleteInvoice(id: string) {
     if (!confirm("Are you sure you want to delete this invoice?")) return;
@@ -245,9 +433,23 @@ export default function DashboardHome() {
     restoreAuthSession()
       .then((session) => {
         if (!session) {
-          router.replace("/login");
+          let localInvoices: InvoiceSummary[] = [];
+          try {
+            const raw = localStorage.getItem("invoicestudio_local_invoices");
+            const stored: unknown = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(stored)) localInvoices = stored as InvoiceSummary[];
+          } catch {}
+          if (active && localInvoices.length > 0) {
+            setDisplayName("Guest");
+            setWorkspaceName("Local workspace");
+            setStaleInvoices(true);
+            setInvoices(localInvoices);
+          } else if (active) {
+            router.replace("/login");
+          }
           return;
         }
+        window.dispatchEvent(new Event("invoice-data-changed"));
         setDisplayName(session.user.fullName?.trim() || session.user.email.split("@")[0]);
         setUserPhotoURL(session.user.photoURL);
         void fetchUserProfile().then((profile) => {
@@ -265,6 +467,7 @@ export default function DashboardHome() {
           } catch {}
           const backendIds = new Set(backendInvoices.map((i) => i.id));
           const uniqueLocal = localInvoices.filter((i) => !backendIds.has(i.id));
+          setStaleInvoices(uniqueLocal.length > 0);
           setInvoices([...uniqueLocal, ...backendInvoices]);
         });
       })
@@ -278,6 +481,7 @@ export default function DashboardHome() {
           if (raw) localInvoices = JSON.parse(raw);
         } catch {}
         if (localInvoices.length > 0) {
+          setStaleInvoices(true);
           setInvoices(localInvoices);
           return;
         }
@@ -309,11 +513,6 @@ export default function DashboardHome() {
     function handleShortcut(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMobileNavigationOpen(false);
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
       }
     }
 
@@ -330,50 +529,30 @@ export default function DashboardHome() {
   }, [workspaceName, displayName]);
 
   const metrics = useMemo(() => {
-    const currency = invoices[0]?.currency ?? "USD";
-    const now = new Date();
-    const sum = (
-      list: InvoiceSummary[],
-      key: "totalAmount" | "balanceDue",
-    ): number =>
-      list.reduce((total, invoice) => total + Number(invoice[key] ?? 0), 0);
-
-    const receivables = invoices.filter((invoice) =>
-      ["SENT", "VIEWED", "OVERDUE"].includes(invoice.status),
-    );
-    const pending = invoices.filter((invoice) =>
-      ["SENT", "VIEWED"].includes(invoice.status),
-    );
-    const overdue = invoices.filter((invoice) => invoice.status === "OVERDUE");
-    const paidThisMonth = invoices.filter(
-      (invoice) =>
-        invoice.status === "PAID" &&
-        sameMonth(invoice.paidAt ?? invoice.issuedAt, now),
-    );
-
+    const currency = dashboardStats?.currency ?? "USD";
     return [
       {
         label: "Total receivables",
-        value: sum(receivables, "balanceDue"),
+        value: dashboardStats?.totalReceivables.amount ?? 0,
         icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
         label: "Paid this month",
-        value: sum(paidThisMonth, "totalAmount"),
+        value: dashboardStats?.paidThisMonth.amount ?? 0,
         icon: "/figma/dashboard/metric-paid.svg",
       },
       {
         label: "Pending invoices",
-        value: sum(pending, "balanceDue"),
+        value: dashboardStats?.pendingInvoices.amount ?? 0,
         icon: "/figma/dashboard/metric-pending.svg",
       },
       {
         label: "Overdue accounts",
-        value: sum(overdue, "balanceDue"),
+        value: dashboardStats?.overdueAccounts.amount ?? 0,
         icon: "/figma/dashboard/metric-overdue.svg",
       },
     ].map((metric) => ({ ...metric, currency }));
-  }, [invoices]);
+  }, [dashboardStats]);
 
   const filteredInvoices = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -396,6 +575,35 @@ export default function DashboardHome() {
     filteredInvoices.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filteredInvoices.length);
   const pages = pageNumbers(currentPage, totalPages);
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      ALL: invoices.length,
+      PENDING: 0,
+      PAID: 0,
+      OVERDUE: 0,
+      DRAFT: 0,
+      CANCELLED: 0,
+    };
+    for (const inv of invoices) {
+      if (inv.status === "PAID") {
+        counts.PAID++;
+      } else if (
+        inv.status === "SENT" ||
+        inv.status === "VIEWED" ||
+        (inv.status as string) === "PENDING"
+      ) {
+        counts.PENDING++;
+      } else if (inv.status === "OVERDUE") {
+        counts.OVERDUE++;
+      } else if (inv.status === "DRAFT") {
+        counts.DRAFT++;
+      } else if (inv.status === "CANCELLED") {
+        counts.CANCELLED++;
+      }
+    }
+    return counts;
+  }, [invoices]);
+
   const activeFilter =
     statusFilters.find((filter) => filter.value === statusFilter) ??
     statusFilters[0];
@@ -406,7 +614,16 @@ export default function DashboardHome() {
   }
 
   return (
-    <div className={`dashboard-page${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
+    <div className="dashboard-page" ref={pageRef}>
+      {sidebarCollapsed && (
+        <div
+          className={`dash-nav-tooltip${navTooltip ? " is-visible" : ""}`}
+          style={{ top: navTooltip?.top ?? 0 }}
+          role="tooltip"
+        >
+          {navTooltip?.label ?? ""}
+        </div>
+      )}
       <button
         className={`dash-scrim${mobileNavigationOpen ? " is-visible" : ""}`}
         type="button"
@@ -428,8 +645,9 @@ export default function DashboardHome() {
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={toggleSidebarCollapsed}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {sidebarCollapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="4" />
+              <path d="M9 3v18" />
             </svg>
           </button>
         </div>
@@ -441,24 +659,21 @@ export default function DashboardHome() {
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-            <span className="dash-workspace-chevron" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m7 15 5 5 5-5" />
-                <path d="m7 9 5-5 5 5" />
-              </svg>
-            </span>
           </div>
 
-          <div className="dash-nav-groups">
+          <nav className="dash-nav-groups" aria-label="Main">
             <div className="dash-nav-group">
-              <p className="dash-nav-heading">Dashboard</p>
-              <nav className="dash-nav" aria-label="Main">
+              <div className="dash-nav">
                 {navigation.map((item) => (
                   <Link
                     className={`dash-nav-link${item.active ? " is-active" : ""}`}
                     href={item.href}
                     key={item.label}
-                    title={item.label}
+                    title={sidebarCollapsed ? undefined : item.label}
+                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                    onMouseLeave={() => setNavTooltip(null)}
+                    onFocus={(event) => showNavTooltip(item.label, event)}
+                    onBlur={() => setNavTooltip(null)}
                     onClick={() => setMobileNavigationOpen(false)}
                   >
                     <img src={item.icon} alt="" />
@@ -468,30 +683,30 @@ export default function DashboardHome() {
                     )}
                   </Link>
                 ))}
-              </nav>
+              </div>
             </div>
-
             <div className="dash-nav-group">
-              <p className="dash-nav-heading">Preferences</p>
-              <nav className="dash-nav" aria-label="Preferences">
+              <div className="dash-nav">
                 {preferences.map((item) => (
                   <Link
                     className="dash-nav-link"
                     href={item.href}
                     key={item.label}
-                    title={item.label}
+                    title={sidebarCollapsed ? undefined : item.label}
+                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
+                    onMouseLeave={() => setNavTooltip(null)}
+                    onFocus={(event) => showNavTooltip(item.label, event)}
+                    onBlur={() => setNavTooltip(null)}
                     onClick={() => setMobileNavigationOpen(false)}
                   >
                     <img src={item.icon} alt="" />
                     <span>{item.label}</span>
                   </Link>
                 ))}
-              </nav>
+              </div>
             </div>
-          </div>
-        </div>
+          </nav>
 
-        <div className="dash-sidebar-bottom">
           <Link className="dash-quick-card" href="/dashboard#help">
             <span className="dash-quick-inner">
               <img
@@ -513,21 +728,27 @@ export default function DashboardHome() {
               </span>
             </span>
           </Link>
+        </div>
 
+        <div className="dash-sidebar-bottom">
           <div className="dash-sidebar-profile">
             <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
             <span className="dash-profile-copy">
-              <strong>{displayName || "—"}</strong>
-              <small>{userRole || "—"}</small>
+              <strong title={displayName}>{formatOwnerName(displayName)}</strong>
+              <small>{userRole || "Owner"}</small>
             </span>
             <button
-              className="dash-profile-menu"
+              className="dash-profile-logout"
               type="button"
               aria-label="Sign out"
               title="Sign out"
               onClick={signOut}
             >
-              <img src="/figma/dashboard/dots.svg" alt="" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -535,19 +756,16 @@ export default function DashboardHome() {
 
       <div className="dash-main">
         <header className="dash-topbar">
-          <label className="dash-topbar-search">
-            <img src="/figma/dashboard/search.svg" alt="" />
+          <label className="dash-global-search">
+            <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
-              ref={searchRef}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search anything..."
+              placeholder="Search invoices..."
               aria-label="Search invoices"
             />
-            <kbd>⌘ K</kbd>
           </label>
-
           <div className="dash-topbar-actions">
             <button
               className="dash-mobile-menu"
@@ -598,6 +816,15 @@ export default function DashboardHome() {
             </Link>
           </section>
 
+          {(staleInvoices || statsError) && (
+            <p className="dash-data-notice" role="status">
+              {staleInvoices
+                ? "Offline/stale data: saved local invoices are being shown. Dashboard cards use server data only."
+                : `Dashboard stats are unavailable: ${statsError}`}
+              {staleInvoices && statsError ? ` Dashboard cards are unavailable: ${statsError}` : ""}
+            </p>
+          )}
+
           <section className="dash-metrics" aria-label="Invoice overview">
             {metrics.map((metric) => (
               <article className="dash-metric" key={metric.label}>
@@ -609,7 +836,7 @@ export default function DashboardHome() {
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
                 <strong>
-                  {loading || error
+                  {!dashboardStats || statsError
                     ? "—"
                     : amount(metric.value, metric.currency)}
                 </strong>
@@ -635,28 +862,51 @@ export default function DashboardHome() {
                     aria-label="Search invoices"
                   />
                 </label>
-                <label className="dash-status-filter">
-                  <img src="/figma/dashboard/filter.svg" alt="" />
-                  <span>{activeFilter.label}</span>
-                  <img
-                    className="dash-status-filter-chevron"
-                    src="/figma/dashboard/filter-chevron.svg"
-                    alt=""
-                  />
-                  <select
-                    value={statusFilter}
-                    onChange={(event) =>
-                      setStatusFilter(event.target.value as StatusFilter)
-                    }
-                    aria-label="Filter invoices by status"
+                <div className="dash-status-filter-wrap" ref={statusDropdownRef}>
+                  <button
+                    type="button"
+                    className={`dash-status-filter-btn ${statusDropdownOpen ? "is-open" : ""}`}
+                    onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                    aria-haspopup="listbox"
+                    aria-expanded={statusDropdownOpen}
                   >
-                    {statusFilters.map((filter) => (
-                      <option value={filter.value} key={filter.value}>
-                        {filter.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <img src="/figma/dashboard/filter.svg" alt="" />
+                    <span>{activeFilter.label}</span>
+                    <img
+                      className={`dash-status-filter-chevron ${statusDropdownOpen ? "is-open" : ""}`}
+                      src="/figma/dashboard/filter-chevron.svg"
+                      alt=""
+                    />
+                  </button>
+
+                  {statusDropdownOpen && (
+                    <div className="dash-status-dropdown-menu" role="listbox">
+                      {statusFilters.map((filter) => {
+                        const isSelected = filter.value === statusFilter;
+                        return (
+                          <button
+                            type="button"
+                            key={filter.value}
+                            className={`dash-status-dropdown-item ${isSelected ? "is-selected" : ""}`}
+                            onClick={() => {
+                              setStatusFilter(filter.value);
+                              setStatusDropdownOpen(false);
+                            }}
+                            role="option"
+                            aria-selected={isSelected}
+                          >
+                            <span className={`dash-status-dot dash-status-dot--${filter.value.toLowerCase()}`} />
+                            <span className="dash-status-dropdown-label">{filter.label}</span>
+                            <span className="dash-status-count-badge">
+                              {statusCounts[filter.value] ?? 0}
+                            </span>
+                            {isSelected && <span className="dash-status-check">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -707,11 +957,52 @@ export default function DashboardHome() {
 
                 {!loading && !error && filteredInvoices.length === 0 && (
                   <div className="dash-empty">
-                    <img
-                      src="/figma/dashboard/nav-invoices.svg"
-                      alt=""
+                    <svg
+                      width="32"
+                      height="36"
+                      viewBox="0 0 24 28"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="dash-empty-icon"
                       aria-hidden="true"
-                    />
+                    >
+                      <rect
+                        x="2.5"
+                        y="2.5"
+                        width="19"
+                        height="23"
+                        rx="3.5"
+                        stroke="#a39582"
+                        strokeWidth="1.8"
+                      />
+                      <line
+                        x1="7"
+                        y1="8"
+                        x2="17"
+                        y2="8"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="7"
+                        y1="13"
+                        x2="15"
+                        y2="13"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1="7"
+                        y1="18"
+                        x2="12"
+                        y2="18"
+                        stroke="#a39582"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                     <strong>
                       {invoices.length === 0
                         ? "Abhi koi invoice nahi, pehla banao"
@@ -724,7 +1015,7 @@ export default function DashboardHome() {
                     </span>
                     {invoices.length === 0 && (
                       <Link className="dash-empty-link" href="/create">
-                        Create Invoice
+                        + Create New Invoice
                       </Link>
                     )}
                   </div>
@@ -757,13 +1048,67 @@ export default function DashboardHome() {
                       <strong className="dash-invoice-amount">
                         {amount(invoice.totalAmount, invoice.currency)}
                       </strong>
-                      <span
-                        className={`dash-status dash-status--${statusTone(
-                          invoice.status,
-                        )}`}
+                      <div
+                        className="dash-row-status-wrap"
+                        ref={openRowStatusId === invoice.id ? rowStatusRef : null}
                       >
-                        {statusLabel(invoice.status)}
-                      </span>
+                        <button
+                          type="button"
+                          className={`dash-status dash-status--${statusTone(
+                            invoice.status,
+                          )} dash-status--clickable`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenRowStatusId((curr) =>
+                              curr === invoice.id ? null : invoice.id,
+                            );
+                          }}
+                          title="Click to change status"
+                          aria-label={`Change status for invoice ${invoice.invoiceNumber}`}
+                        >
+                          <span>{statusLabel(invoice.status)}</span>
+                          <svg
+                            className={`dash-status-pill-chevron ${openRowStatusId === invoice.id ? "is-open" : ""}`}
+                            width="8"
+                            height="5"
+                            viewBox="0 0 8 5"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <path
+                              d="M1 1l3 3 3-3"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+
+                        {openRowStatusId === invoice.id && (
+                          <div
+                            className="dash-row-status-dropdown"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {statusOptionsFor(invoice.status).map((st) => (
+                              <button
+                                type="button"
+                                key={st}
+                                className={`dash-row-status-item ${invoice.status === st ? "is-selected" : ""}`}
+                                onClick={() => handleStatusChange(invoice.id, st)}
+                              >
+                                <span
+                                  className={`dash-status-dot dash-status-dot--${statusTone(st)}`}
+                                />
+                                <span>{statusLabel(st)}</span>
+                                {invoice.status === st && (
+                                  <span className="dash-status-check">✓</span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <div
                         className={`dash-row-menu-wrap${openMenuInvoiceId === invoice.id ? " is-active" : ""}`}
                         ref={openMenuInvoiceId === invoice.id ? menuRef : null}

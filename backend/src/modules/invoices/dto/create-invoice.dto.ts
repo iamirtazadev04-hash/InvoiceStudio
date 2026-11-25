@@ -81,6 +81,26 @@ export class CreateInvoiceDto {
   currency?: string = 'USD';
 
   @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  templateKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  fontKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[\da-fA-F]{6}$/)
+  accentColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  brandTagline?: string;
+
+  @IsOptional()
   @IsEnum(DiscountType)
   globalDiscountType?: DiscountType;
 

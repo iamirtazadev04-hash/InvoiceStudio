@@ -193,6 +193,7 @@ model Invoice {
   templateKey         String               @default("classic") @db.VarChar(32)
   fontKey             String               @default("studio") @db.VarChar(32)
   accentColor         String               @default("#F7F2E9") @db.VarChar(7)
+  brandTagline         String?              @db.VarChar(255)
   issuedAt            DateTime             @db.Timestamptz(3)
   dueAt               DateTime             @db.Timestamptz(3)
   subtotal            Decimal              @db.Decimal(19, 4)
@@ -344,6 +345,7 @@ model WorkspaceSettings {
   id              String       @id @default(uuid()) @db.Uuid
   organizationId  String       @unique @db.Uuid
   businessName    String?      @db.VarChar(255)
+  brandTagline    String?      @db.VarChar(255)
   email           String?      @db.VarChar(320)
   phone           String?      @db.VarChar(50)
   address         String?      @db.Text

@@ -1,7 +1,8 @@
-import { getAccessToken, restoreAuthSession } from "../auth/auth-api";
+import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
+import { SessionExpiredError } from "../../services/settings";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://backend-eight-rosy-54.vercel.app/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.105.123.95:4000/api/v1"
 ).replace(/\/+$/, "");
 
 export interface UserProfile {
@@ -18,45 +19,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function getResponseMessage(payload: unknown): string | undefined {
-  if (!isRecord(payload)) return undefined;
-  const message = payload.message;
-  if (typeof message === "string") return message;
-  if (Array.isArray(message) && message.every((item) => typeof item === "string")) {
-    return message.join(" ");
+function getResponseMessage(payload: unknown, status: number): string {
+  if (isRecord(payload)) {
+    const message = payload.message;
+    if (typeof message === "string" && message.trim()) return message;
+    if (Array.isArray(message) && message.every((item) => typeof item === "string")) {
+      return message.join(" ");
+    }
   }
-  return undefined;
+  if (status === 403) return "You do not have permission to change the workspace name.";
+  return `Workspace request failed (${status}).`;
 }
-
-export interface WorkspaceSettings {
-  fullName: string;
-  businessEmail: string;
-  country: string;
-  phoneNumber: string;
-  timeZone: string;
-  dateFormat: string;
-  currency: string;
-  paymentTerms: string;
-  invoicePrefix: string;
-  defaultTemplate: string;
-  automaticReminders: boolean;
-}
-
-const SETTINGS_STORAGE_KEY = "invoicestudio_workspace_settings";
-
-export const DEFAULT_SETTINGS: WorkspaceSettings = {
-  fullName: "",
-  businessEmail: "",
-  country: "",
-  phoneNumber: "",
-  timeZone: "",
-  dateFormat: "",
-  currency: "",
-  paymentTerms: "",
-  invoicePrefix: "",
-  defaultTemplate: "",
-  automaticReminders: false,
-};
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {
   try {
@@ -83,22 +56,18 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
             const organization = currentMembership.organization;
             const role = currentMembership.role;
             if (isRecord(organization)) {
-              if (typeof organization.id === "string") {
-                organizationId = organization.id;
-              }
-              if (typeof organization.name === "string") {
-                orgName = organization.name;
-              }
+              if (typeof organization.id === "string") organizationId = organization.id;
+              if (typeof organization.name === "string") orgName = organization.name;
             }
             if (isRecord(role)) {
-              if (typeof role.name === "string") organizationRole = role.name;
-              else if (typeof role.code === "string") organizationRole = role.code;
+              if (typeof role.code === "string") organizationRole = role.code;
+              else if (typeof role.name === "string") organizationRole = role.name;
             }
           }
         }
       }
     } catch {
-      // fallback
+      orgName = undefined;
     }
 
     return {
@@ -119,12 +88,15 @@ export async function updateOrganizationName(
   organizationId: string,
   name: string,
 ): Promise<string> {
-  const token = getAccessToken();
-  if (!token) throw new Error("Sign in to update workspace branding.");
+  const session = await restoreAuthSession();
+  if (!session) {
+    clearAuthSession();
+    throw new SessionExpiredError();
+  }
 
   const normalizedName = name.trim();
   if (!normalizedName || normalizedName.length > 160) {
-    throw new Error("Workspace name must be between 1 and 160 characters.");
+    throw new Error("Business name must be between 1 and 160 characters.");
   }
 
   let response: Response;
@@ -134,7 +106,7 @@ export async function updateOrganizationName(
       {
         method: "PATCH",
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${session.accessToken}`,
           "Content-Type": "application/json",
         },
         credentials: "include",
@@ -153,9 +125,11 @@ export async function updateOrganizationName(
   }
 
   if (!response.ok) {
-    throw new Error(
-      getResponseMessage(payload) ?? `Workspace update failed (${response.status}).`,
-    );
+    if (response.status === 401) {
+      clearAuthSession();
+      throw new SessionExpiredError();
+    }
+    throw new Error(getResponseMessage(payload, response.status));
   }
   if (!isRecord(payload) || typeof payload.name !== "string") {
     throw new Error("The workspace service returned an unexpected response.");
@@ -163,5 +137,58 @@ export async function updateOrganizationName(
   return payload.name;
 }
 
-export { getSettings, updateSettings, type WorkspaceSettingsData } from "../../services/settings";
+export async function updateWorkspaceBranding(
+  organizationId: string,
+  name: string,
+  brandTagline: string,
+): Promise<{ businessName: string; brandTagline: string }> {
+  const session = await restoreAuthSession();
+  if (!session) {
+    clearAuthSession();
+    throw new SessionExpiredError();
+  }
 
+  const normalizedName = name.trim();
+  const normalizedTagline = brandTagline.trim();
+  if (!normalizedName || normalizedName.length > 160) {
+    throw new Error("Business name must be between 1 and 160 characters.");
+  }
+  if (normalizedTagline.length > 255) {
+    throw new Error("Brand tagline must be 255 characters or fewer.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/organizations/branding`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${session.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({ name: normalizedName, brandTagline: normalizedTagline }),
+    });
+  } catch {
+    throw new Error("Could not reach the workspace service. Check your connection and try again.");
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthSession();
+      throw new SessionExpiredError();
+    }
+    throw new Error(getResponseMessage(payload, response.status));
+  }
+  if (
+    !isRecord(payload) ||
+    typeof payload.businessName !== "string" ||
+    typeof payload.brandTagline !== "string" ||
+    (organizationId && payload.organizationId !== organizationId)
+  ) {
+    throw new Error("The workspace service returned an unexpected response.");
+  }
+  return { businessName: payload.businessName, brandTagline: payload.brandTagline };
+}
+
+export { getSettings, updateSettings, type WorkspaceSettingsData } from "../../services/settings";

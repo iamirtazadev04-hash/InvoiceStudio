@@ -4,39 +4,74 @@ import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 
+export interface WorkspaceSettingsResponse {
+  businessName: string | null;
+  brandTagline: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  taxId: string | null;
+  logoUrl: string | null;
+  defaultCurrency: string | null;
+  defaultTaxRate: number | null;
+  invoicePrefix: string | null;
+  defaultNotes: string | null;
+}
+
+type SettingsRecord = {
+  businessName?: string | null;
+  brandTagline?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  taxId?: string | null;
+  logoUrl?: string | null;
+  defaultCurrency?: string | null;
+  defaultTaxRate?: Prisma.Decimal | number | null;
+  invoicePrefix?: string | null;
+  defaultNotes?: string | null;
+};
+
+function toTaxRateNumber(value: SettingsRecord['defaultTaxRate']): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') return value;
+  if (value instanceof Prisma.Decimal) return value.toNumber();
+  const decimal = new Prisma.Decimal(value);
+  return decimal.isZero() ? 0 : decimal.toNumber();
+}
+
+function toResponse(settings: SettingsRecord | null): WorkspaceSettingsResponse {
+  return {
+    businessName: settings?.businessName ?? null,
+    brandTagline: settings?.brandTagline ?? null,
+    email: settings?.email ?? null,
+    phone: settings?.phone ?? null,
+    address: settings?.address ?? null,
+    taxId: settings?.taxId ?? null,
+    logoUrl: settings?.logoUrl ?? null,
+    defaultCurrency: settings?.defaultCurrency ?? null,
+    defaultTaxRate: toTaxRateNumber(settings?.defaultTaxRate),
+    invoicePrefix: settings?.invoicePrefix ?? null,
+    defaultNotes: settings?.defaultNotes ?? null,
+  };
+}
+
 @Injectable()
 export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSettings(user: AuthenticatedUser) {
+  async getSettings(user: AuthenticatedUser): Promise<WorkspaceSettingsResponse> {
     const settings = await this.prisma.workspaceSettings.findUnique({
       where: { organizationId: user.organizationId },
     });
 
-    if (!settings) {
-      return {
-        businessName: null,
-        email: null,
-        phone: null,
-        address: null,
-        taxId: null,
-        logoUrl: null,
-        defaultCurrency: null,
-        defaultTaxRate: null,
-        invoicePrefix: null,
-        defaultNotes: null,
-      };
-    }
-
-    return {
-      ...settings,
-      defaultTaxRate: settings.defaultTaxRate
-        ? settings.defaultTaxRate.toNumber()
-        : null,
-    };
+    return toResponse(settings);
   }
 
-  async updateSettings(user: AuthenticatedUser, dto: UpdateSettingsDto) {
+  async updateSettings(
+    user: AuthenticatedUser,
+    dto: UpdateSettingsDto,
+  ): Promise<WorkspaceSettingsResponse> {
     const data: Prisma.WorkspaceSettingsCreateInput = {
       organization: { connect: { id: user.organizationId } },
       businessName: dto.businessName ?? null,
@@ -76,11 +111,6 @@ export class SettingsService {
       update: updateData,
     });
 
-    return {
-      ...settings,
-      defaultTaxRate: settings.defaultTaxRate
-        ? settings.defaultTaxRate.toNumber()
-        : null,
-    };
+    return toResponse(settings);
   }
 }

@@ -26,3 +26,13 @@ export function formatWorkspaceDisplay(
 
   return { name, initials };
 }
+
+export function formatOwnerName(name?: string | null): string {
+  if (!name) return "—";
+  const trimmed = name.trim();
+  // If name fits comfortably (up to 18 chars), show full name. If too long, show first name.
+  if (trimmed.length > 18 && trimmed.includes(" ")) {
+    return trimmed.split(/\s+/)[0];
+  }
+  return trimmed;
+}

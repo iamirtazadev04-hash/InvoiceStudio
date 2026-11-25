@@ -18,6 +18,7 @@ import { PERMISSIONS } from '../../common/constants/permissions.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { ClientsService } from './clients.service';
 import { CreateClientDto } from './dto/create-client.dto';
+import { ListClientsQueryDto } from './dto/list-clients.query.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 
 @ApiTags('Clients')
@@ -28,8 +29,11 @@ export class ClientsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.CLIENTS_READ)
-  list(@CurrentUser() user: AuthenticatedUser, @Query('search') search?: string) {
-    return this.clients.list(user, search);
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListClientsQueryDto,
+  ) {
+    return this.clients.list(user, query);
   }
 
   @Post()

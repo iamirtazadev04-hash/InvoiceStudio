@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fetchUserProfile, updateOrganizationName } from "../../lib/api/settings";
-import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
+import { logoutAuthUser } from "../../lib/auth/auth-api";
+import { fetchUserProfile, updateWorkspaceBranding } from "../../lib/api/settings";
+import { getSettings } from "../../services/settings";
+import { listInvoices } from "../../lib/api/invoices";
+import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
@@ -60,12 +63,33 @@ const TEMPLATES: TemplateItem[] = [
 
 export default function TemplatesDashboard() {
   const router = useRouter();
-  const searchInputId = useId();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string>();
   const [userRole, setUserRole] = useState("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
   const [showBrandingModal, setShowBrandingModal] = useState(false);
@@ -76,12 +100,20 @@ export default function TemplatesDashboard() {
   const [isBrandingLoading, setIsBrandingLoading] = useState(true);
   const [isBrandingSaving, setIsBrandingSaving] = useState(false);
   const [brandingError, setBrandingError] = useState<string>();
+  const [savedBrandTagline, setSavedBrandTagline] = useState("");
+  const [recentTemplates, setRecentTemplates] = useState<TemplateItem[]>([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState<string>();
 
   useEffect(() => {
     let active = true;
-    fetchUserProfile()
-      .then((profile) => {
+    Promise.allSettled([fetchUserProfile(), getSettings()])
+      .then(([profileResult, settingsResult]) => {
         if (!active) return;
+        const settings = settingsResult.status === "fulfilled" ? settingsResult.value : null;
+        setBrandTagline(settings?.brandTagline ?? "");
+        setSavedBrandTagline(settings?.brandTagline ?? "");
+        const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
         if (!profile) {
           setBrandingError("Sign in to edit workspace branding.");
           return;
@@ -98,7 +130,7 @@ export default function TemplatesDashboard() {
         const canEdit = role.includes("owner") || role.includes("admin");
         setCanEditBrandName(canEdit);
         if (!canEdit) {
-          setBrandingError("Your account does not have permission to edit this workspace name.");
+          setBrandingError("Your account does not have permission to edit workspace branding.");
         }
       })
       .catch((error: unknown) => {
@@ -117,6 +149,40 @@ export default function TemplatesDashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    listInvoices(controller.signal)
+      .then((invoices) => {
+        const byId = new Map(TEMPLATES.map((template) => [template.id, template]));
+        const used: TemplateItem[] = [];
+        const seen = new Set<string>();
+        const mostRecentInvoices = [...invoices].sort((left, right) => {
+          const leftCreated = left.createdAt ? Date.parse(left.createdAt) : 0;
+          const rightCreated = right.createdAt ? Date.parse(right.createdAt) : 0;
+          return rightCreated - leftCreated;
+        });
+        for (const invoice of mostRecentInvoices) {
+          const key = invoice.templateKey || "classic";
+          const template = byId.get(key);
+          if (template && !seen.has(key)) {
+            seen.add(key);
+            used.push(template);
+            if (used.length === 3) break;
+          }
+        }
+        setRecentTemplates(used);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setRecentError(error instanceof Error ? error.message : "Could not load recently used templates.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecentLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
   async function handleSaveBrandName() {
     if (isBrandingSaving) return;
     if (!organizationId || !canEditBrandName) {
@@ -127,9 +193,11 @@ export default function TemplatesDashboard() {
     setIsBrandingSaving(true);
     setBrandingError(undefined);
     try {
-      const savedName = await updateOrganizationName(organizationId, brandNameDraft);
-      setWorkspaceName(savedName);
-      setBrandNameDraft(savedName);
+      const saved = await updateWorkspaceBranding(organizationId, brandNameDraft, brandTagline);
+      setWorkspaceName(saved.businessName);
+      setBrandNameDraft(saved.businessName);
+      setBrandTagline(saved.brandTagline);
+      setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
     } catch (error: unknown) {
       setBrandingError(
@@ -142,23 +210,44 @@ export default function TemplatesDashboard() {
 
   function handleCancelBranding() {
     setBrandNameDraft(workspaceName);
+    setBrandTagline(savedBrandTagline);
     setBrandingError(undefined);
     setShowBrandingModal(false);
   }
 
-  const displayedTemplates =
-    activeTab === "all" ? TEMPLATES : TEMPLATES.slice(0, 3);
+  const displayedTemplates = activeTab === "all" ? TEMPLATES : recentTemplates;
 
   const workspaceInfo = useMemo(() => {
     return formatWorkspaceDisplay(workspaceName, userName);
   }, [workspaceName, userName]);
 
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
       {/* Sidebar */}
-      <aside className={styles.sidebar}>
+      <button
+        className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
+        type="button"
+        aria-label="Close workspace navigation"
+        tabIndex={mobileNavigationOpen ? 0 : -1}
+        onClick={() => setMobileNavigationOpen(false)}
+      />
+      <aside className={`${styles.sidebar}${mobileNavigationOpen ? ` ${styles.sidebarOpen}` : ""}`}>
         <div className={styles.sidebarMain}>
-          <BrandLogo href="/dashboard" />
+          <div className={styles.sidebarHeader}>
+            <BrandLogo href="/dashboard" />
+            <button
+              type="button"
+              className={styles.sidebarToggle}
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="4" />
+                <path d="M9 3v18" />
+              </svg>
+            </button>
+          </div>
 
           {/* Workspace Switcher */}
           <button type="button" className={styles.workspaceCard}>
@@ -169,36 +258,17 @@ export default function TemplatesDashboard() {
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-            <span className={styles.chevronUpDown} aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m7 15 5 5 5-5" />
-                <path d="m7 9 5-5 5 5" />
-              </svg>
-            </span>
           </button>
 
           {/* Nav Groups */}
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>DASHBOARD</p>
               <div className={styles.navList}>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Overview</span>
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/dashboard" className={styles.navLink} title="Dashboard">
+                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
+                  <span>Dashboard</span>
                 </Link>
-                <Link href="/dashboard" className={styles.navLink}>
-                  <img
-                    src="/figma/dashboard/nav-invoices.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Invoices</span>
-                </Link>
-                <Link href="/create" className={styles.navLink}>
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/create" className={styles.navLink} title="Create Invoice">
                   <img
                     src="/figma/dashboard/nav-create.svg"
                     alt=""
@@ -206,7 +276,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Create Invoice</span>
                 </Link>
-                <Link href="/clients" className={styles.navLink}>
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
                   <img
                     src="/figma/dashboard/nav-clients.svg"
                     alt=""
@@ -214,9 +284,10 @@ export default function TemplatesDashboard() {
                   />
                   <span>Clients</span>
                 </Link>
-                <Link
+                <Link onClick={() => setMobileNavigationOpen(false)}
                   href="/templates"
                   className={`${styles.navLink} ${styles.navLinkActive}`}
+                  title="Templates"
                 >
                   <img
                     src="/figma/dashboard/nav-templates.svg"
@@ -229,9 +300,8 @@ export default function TemplatesDashboard() {
             </div>
 
             <div className={styles.navGroup}>
-              <p className={styles.navHeading}>PREFERENCES</p>
               <div className={styles.navList}>
-                <Link href="/settings" className={styles.navLink}>
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={styles.navLink} title="Settings">
                   <img
                     src="/figma/dashboard/nav-settings.svg"
                     alt=""
@@ -239,7 +309,7 @@ export default function TemplatesDashboard() {
                   />
                   <span>Settings</span>
                 </Link>
-                <Link href="/help" className={styles.navLink}>
+                <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
                   <img
                     src="/figma/dashboard/nav-help.svg"
                     alt=""
@@ -250,9 +320,7 @@ export default function TemplatesDashboard() {
               </div>
             </div>
           </div>
-        </div>
 
-        <div className={styles.sidebarBottom}>
           {/* Quick Start Guide Card */}
           <div className={styles.quickGuideCard}>
             <img
@@ -260,32 +328,42 @@ export default function TemplatesDashboard() {
               alt=""
               className={styles.quickGuideIcon}
             />
-            <h4>Quick Start Guide</h4>
-            <p>Learn how to send your first invoice in a few minutes.</p>
+            <h4>Quick start guide</h4>
+            <p>Learn how to send your first invoice in a few minutes</p>
             <button
               type="button"
               className={styles.quickGuideBtn}
               onClick={() => router.push("/dashboard")}
             >
-              <span>Open Guide</span>
-              <span className={styles.quickGuideBtnArrow}>➔</span>
+              <span>Open guide</span>
+              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
             </button>
           </div>
+        </div>
 
+        <div className={styles.sidebarBottom}>
           {/* Profile Row */}
           <div className={styles.profileRow}>
             <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
             <div className={styles.profileCopy}>
-              <strong>{userName || "—"}</strong>
-              <small>{userRole || "—"}</small>
+              <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
+              <small>{userRole || "Owner"}</small>
             </div>
             <button
               type="button"
-              className={styles.profileDotsBtn}
-              aria-label="User menu"
-              onClick={() => router.push("/login")}
+              className={styles.profileLogoutBtn}
+              aria-label="Logout"
+              title="Logout"
+              onClick={async () => {
+                await logoutAuthUser();
+                router.replace("/login");
+              }}
             >
-              <img src="/figma/dashboard/dots.svg" alt="" width="16" height="16" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -295,22 +373,18 @@ export default function TemplatesDashboard() {
       <main className={styles.main}>
         {/* Topbar */}
         <header className={styles.topbar}>
-          <div className={styles.searchWrap}>
-            <img
-              src="/figma/dashboard/search.svg"
-              alt=""
-              className={styles.searchIcon}
-            />
-            <input
-              id={searchInputId}
-              type="search"
-              placeholder="Search anything..."
-              className={styles.searchInput}
-            />
-            <kbd className={styles.searchKbd}>⌘K</kbd>
-          </div>
-
           <div className={styles.topbarActions}>
+            <button
+              type="button"
+              className={styles.mobileMenu}
+              aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
+              aria-expanded={mobileNavigationOpen}
+              onClick={() => setMobileNavigationOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
             <button
               type="button"
@@ -378,7 +452,11 @@ export default function TemplatesDashboard() {
           </div>
 
           {/* Templates Grid (2 rows x 3 columns) */}
-          <div className={styles.templatesGrid}>
+          {activeTab === "recent" && recentLoading ? (
+            <p role="status">Loading recently used templates…</p>
+          ) : activeTab === "recent" && recentTemplates.length === 0 ? (
+            <p role="status">{recentError ? `Could not load recent templates: ${recentError}` : "No recently used templates yet."}</p>
+          ) : <div className={styles.templatesGrid}>
             {displayedTemplates.map((template) => (
               <div
                 key={template.id}
@@ -443,6 +521,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperMinimal}`}>
                       <div>
                         <div className={styles.minimalBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.minimalTitle}>Invoice.</div>
                         <div className={styles.minimalDates}>
                           <span>INV # · —</span>
@@ -471,6 +550,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperBold}`}>
                       <div>
                         <div className={styles.boldBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.boldTitle}>Invoice.</div>
                         <div className={styles.boldMeta}>
                           <span>INV # · —</span>
@@ -507,6 +587,7 @@ export default function TemplatesDashboard() {
                           </div>
                           <div className={styles.studioTitle}>INVOICE</div>
                         </div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.studioLine} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e" }}>
                           <span>BILL TO: Client</span>
@@ -535,6 +616,7 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperEssential}`}>
                       <div>
                         <div className={styles.essentialBrand}>{workspaceName || "—"}</div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.essentialTitle}>INVOICE</div>
                         <div className={styles.essentialDivider} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#78716c", marginBottom: "6px" }}>
@@ -567,6 +649,7 @@ export default function TemplatesDashboard() {
                           <div className={styles.executiveTitle}>INVOICE</div>
                           <div className={styles.executiveBrand}>{workspaceName || "—"}</div>
                         </div>
+                        {brandTagline ? <p>{brandTagline}</p> : null}
                         <div className={styles.executiveRule} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e", marginBottom: "6px" }}>
                           <span>BILL TO: Client</span>
@@ -608,7 +691,7 @@ export default function TemplatesDashboard() {
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </main>
 
@@ -675,9 +758,12 @@ export default function TemplatesDashboard() {
                   Brand Tagline
                 </label>
                 <input
+                  aria-label="Brand tagline"
                   type="text"
                   value={brandTagline}
                   onChange={(e) => setBrandTagline(e.target.value)}
+                  maxLength={255}
+                  disabled={!canEditBrandName || isBrandingLoading || isBrandingSaving}
                   style={{
                     width: "100%",
                     height: "40px",
@@ -685,7 +771,8 @@ export default function TemplatesDashboard() {
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
-                    color: "#fff",
+                    color: canEditBrandName ? "#fff" : "var(--dash-muted)",
+                    opacity: canEditBrandName ? 1 : 0.8,
                   }}
                 />
               </div>

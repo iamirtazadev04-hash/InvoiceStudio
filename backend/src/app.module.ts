@@ -9,6 +9,7 @@ import { AppConfig, validateEnvironment } from './config/configuration';
 import { ConfigurationModule } from './config/configuration.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClientsModule } from './modules/clients/clients.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { HealthModule } from './modules/health/health.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -42,6 +43,7 @@ import { PrismaModule } from './database/prisma.module';
     PrismaModule,
     AuthModule,
     ClientsModule,
+    DashboardModule,
     InvoicesModule,
     NotificationsModule,
     OrganizationsModule,

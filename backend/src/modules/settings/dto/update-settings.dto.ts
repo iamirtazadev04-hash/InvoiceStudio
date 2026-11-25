@@ -3,6 +3,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -41,14 +42,16 @@ export class UpdateSettingsDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(10)
+  @Matches(/^[A-Z]{3}$/, {
+    message: 'defaultCurrency must be a three-letter uppercase code, for example USD',
+  })
   defaultCurrency?: string;
 
   @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 6 })
   @Min(0)
   @Max(1)
-  defaultTaxRate?: number;
+  defaultTaxRate?: number | null;
 
   @IsOptional()
   @IsString()
@@ -58,5 +61,5 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsString()
   @MaxLength(4000)
-  defaultNotes?: string;
+  defaultNotes?: string | null;
 }
