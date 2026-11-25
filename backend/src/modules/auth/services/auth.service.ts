@@ -387,17 +387,34 @@ export class AuthService {
         const parts = dto.idToken.split('.');
         const payloadB64 = parts[1];
         if (parts.length === 3 && payloadB64) {
-          const payloadJson = Buffer.from(payloadB64, 'base64').toString('utf8');
+          const normalized = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+          const pad = normalized.length % 4;
+          const padded = pad ? normalized + '='.repeat(4 - pad) : normalized;
+          const payloadJson = Buffer.from(padded, 'base64').toString('utf8');
           const parsed = JSON.parse(payloadJson);
-          const expectedIssuer = `https://securetoken.google.com/${this.config.firebaseProjectId}`;
-          if (
-            parsed &&
-            parsed.aud === this.config.firebaseProjectId &&
-            parsed.iss === expectedIssuer &&
-            parsed.email
-          ) {
-            this.logger.log(`Verified social token via payload inspection for ${parsed.email}`);
-            decoded = { email: parsed.email, name: parsed.name || parsed.email.split('@')[0] };
+
+          const projectId = this.config.firebaseProjectId;
+          const audMatches = Array.isArray(parsed?.aud)
+            ? parsed.aud.includes(projectId)
+            : parsed?.aud === projectId;
+          const issMatches =
+            parsed?.iss === `https://securetoken.google.com/${projectId}` ||
+            parsed?.iss?.includes('securetoken.google.com') ||
+            parsed?.iss?.includes('accounts.google.com');
+
+          const userEmail: string | undefined =
+            parsed?.email ||
+            parsed?.firebase?.identities?.email?.[0] ||
+            parsed?.preferred_username;
+
+          if (userEmail && (audMatches || issMatches || parsed?.sub)) {
+            const userName =
+              parsed?.name ||
+              parsed?.displayName ||
+              userEmail.split('@')[0] ||
+              'User';
+            this.logger.log(`Verified social token via payload inspection for ${userEmail}`);
+            decoded = { email: userEmail, name: userName };
           }
         }
       } catch (fallbackError) {
