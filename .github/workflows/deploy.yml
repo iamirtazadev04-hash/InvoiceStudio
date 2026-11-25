@@ -34,8 +34,7 @@ jobs:
             # Request SSL certificates if certbot is installed
             echo "Ensuring SSL Certificates via Certbot..."
             if command -v certbot >/dev/null 2>&1; then
-              sudo certbot --nginx -d staging.invoicexd.com -d api.invoicexd.com --non-interactive --agree-tos -m iamirtazadev04@gmail.com --redirect || true
-            fi
+              sudo certbot --nginx -d invoicexd.com -d www.invoicexd.com -d staging.invoicexd.com -d api.invoicexd.com --non-interactive --agree-tos --redirect
 
             # Update Backend
             echo "Deploying Backend..."
