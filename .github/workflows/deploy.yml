@@ -19,6 +19,7 @@ jobs:
             set -e
             echo "Pulling latest code from origin/staging..."
             cd ~/InvoiceStudio
+            git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
             git fetch origin staging
             git reset --hard origin/staging
             git clean -fd
@@ -34,8 +35,7 @@ jobs:
             # Request SSL certificates if certbot is installed
             echo "Ensuring SSL Certificates via Certbot..."
             if command -v certbot >/dev/null 2>&1; then
-              sudo certbot --nginx -d invoicexd.com -d www.invoicexd.com -d staging.invoicexd.com -d api.invoicexd.com --non-interactive --agree-tos --redirect
-
+              sudo certbot --nginx -d invoicexd.com -d www.invoicexd.com -d staging.invoicexd.com -d api.invoicexd.com --non-interactive --agree-tos -m iamirtazadev04@gmail.com --redirect
             # Update Backend
             echo "Deploying Backend..."
             cd ~/InvoiceStudio/backend
