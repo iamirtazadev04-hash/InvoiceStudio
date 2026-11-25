@@ -79,7 +79,7 @@ export class AppConfig {
   }
 
   get firebaseProjectId(): string {
-    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-decb1');
+    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-b9ca9');
   }
 
   get isProduction(): boolean {

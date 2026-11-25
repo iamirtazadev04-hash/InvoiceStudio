@@ -13,22 +13,22 @@ import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
 const firebaseConfig = {
   apiKey:
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    "AIzaSyDDEV-om3SZXQO-bZUUFWZjsKxG_rhd6mw",
+    "AIzaSyC_czxRjENIk6QF-5BGHjCGtqaTmXZF_Qk",
   authDomain:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    "invoicestudio-decb1.firebaseapp.com",
+    "invoicestudio-b9ca9.firebaseapp.com",
   projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "invoicestudio-decb1",
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "invoicestudio-b9ca9",
   storageBucket:
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    "invoicestudio-decb1.firebasestorage.app",
+    "invoicestudio-b9ca9.firebasestorage.app",
   messagingSenderId:
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "363066663444",
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "137212116937",
   appId:
     process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    "1:363066663444:web:3c0361ad97b6215bf67d01",
+    "1:137212116937:web:65216648bf26739cedb218",
   measurementId:
-    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-NT9HT5CRBK",
+    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-V11QWBZDVE",
 };
 
 // Initialize Firebase only once

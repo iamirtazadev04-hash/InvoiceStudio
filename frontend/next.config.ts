@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/__/auth/:path*",
-        destination: "https://invoicestudio-decb1.firebaseapp.com/__/auth/:path*",
+        destination: "https://invoicestudio-b9ca9.firebaseapp.com/__/auth/:path*",
       },
     ];
   },
