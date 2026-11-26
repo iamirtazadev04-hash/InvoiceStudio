@@ -71,7 +71,7 @@ export default function InvoiceShareActions({
           });
           handedOff = true;
           setShareState("handedOff");
-          setShareMessage("Handed off to WhatsApp. Check there for its status.");
+          setShareMessage("Share sheet opened. Confirm sending in WhatsApp to deliver the PDF.");
           return;
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === "AbortError") {
@@ -103,7 +103,7 @@ export default function InvoiceShareActions({
         window.open(`https://wa.me/?text=${pdfMessage}`, "_blank");
 
         setShareState("opened");
-        setShareMessage("WhatsApp opened. Attach the downloaded PDF and send it yourself.");
+        setShareMessage("WhatsApp opened with a message draft. Attach the downloaded PDF and confirm sending in WhatsApp.");
       }
     } catch (err) {
       setShareState("error");
@@ -141,7 +141,7 @@ export default function InvoiceShareActions({
             files: [file],
           });
           setShareState("handedOff");
-          setShareMessage("Handed off to your email app. Send the draft there to deliver it.");
+          setShareMessage("Share sheet opened. Confirm sending in your email app to deliver the PDF.");
           return;
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === "AbortError") {
@@ -168,7 +168,7 @@ export default function InvoiceShareActions({
       window.location.href = emailUrl;
 
       setShareState("opened");
-      setShareMessage("Email draft opened. Attach the downloaded PDF and send it yourself.");
+      setShareMessage("Email draft opened. Attach the downloaded PDF and confirm sending in your email app.");
     } catch (err) {
       setShareState("error");
       setShareMessage(
@@ -209,7 +209,7 @@ export default function InvoiceShareActions({
         setShareMessage("Sharing canceled.");
       } else {
         setShareState("handedOff");
-        setShareMessage("Handed off to your selected app. Check there for its status.");
+        setShareMessage("Share sheet opened. Confirm sending in your selected app to deliver the PDF.");
       }
     } catch (error) {
       setShareState("error");

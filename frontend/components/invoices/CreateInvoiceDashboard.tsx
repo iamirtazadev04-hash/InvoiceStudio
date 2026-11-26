@@ -1148,10 +1148,6 @@ export default function CreateInvoiceDashboard() {
       })
     );
   }
-        return { ...item, [field]: value };
-      }),
-    );
-  }
 
   function handleItemBlur(id: string) {
     setTouchedItems((current) => ({ ...current, [id]: true }));
