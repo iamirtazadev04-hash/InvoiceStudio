@@ -1631,7 +1631,7 @@ button:focus-visible {
   height: auto;
   min-height: 0;
   grid-template-columns: minmax(0, 374px) minmax(0, 1fr);
-  gap: 48px;
+  gap: clamp(48px, 6vw, 110px);
   align-items: start;
   margin: 80px auto 0;
   padding-top: 24px;
@@ -1651,6 +1651,7 @@ button:focus-visible {
 .footer-brand {
   position: relative;
   min-width: 0;
+  margin-top: -3px;
 }
 
 .footer-logo {
@@ -1774,10 +1775,13 @@ button:focus-visible {
 .footer-links {
   position: relative;
   display: grid;
+  width: 100%;
   min-width: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
   align-items: start;
-  gap: 24px;
+  gap: 32px;
+  padding-top: 0;
 }
 
 .footer-link-group {
@@ -1906,9 +1910,11 @@ button:focus-visible {
   .footer-links {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 32px;
     margin-top: 48px;
+    padding-top: 0;
   }
 
   .footer-link-group {
@@ -2010,7 +2016,7 @@ button:focus-visible {
 
   .landing-footer {
     grid-template-columns: minmax(0, 374px) minmax(0, 1fr);
-    gap: 48px;
+    gap: clamp(48px, 6vw, 96px);
   }
 
   .footer-brand {
@@ -2024,6 +2030,7 @@ button:focus-visible {
 
   .footer-links {
     margin-top: 0;
+    padding-top: 0;
   }
 
   .footer-social-links {
@@ -2905,7 +2912,7 @@ button:focus-visible {
   }
 
   .footer-social-group {
-    margin-top: 28px;
+    margin-top: 0;
   }
 
   .footer-social-links {
