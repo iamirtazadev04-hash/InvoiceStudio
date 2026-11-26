@@ -180,6 +180,11 @@
   box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
 }
 
+.auth-password-wrap:focus-within input {
+  border-color: rgba(214, 197, 167, 0.8);
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
+}
+
 .auth-input-wrap,
 .auth-password-wrap {
   position: relative;

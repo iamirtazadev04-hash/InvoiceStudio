@@ -16,8 +16,16 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
+  const loginFormRef = useRef<HTMLFormElement>(null);
   const oauthPopupPendingRef = useRef(false);
   const popupFocusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const clearLoginFields = () => loginFormRef.current?.reset();
+    clearLoginFields();
+    window.addEventListener("pageshow", clearLoginFields);
+    return () => window.removeEventListener("pageshow", clearLoginFields);
+  }, []);
 
   useEffect(() => {
     function handleWindowFocus() {
@@ -104,7 +112,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit}>
+    <form ref={loginFormRef} className="auth-form" onSubmit={handleSubmit}>
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <label className="auth-field" htmlFor="login-email">
         <span>Email Address</span>
