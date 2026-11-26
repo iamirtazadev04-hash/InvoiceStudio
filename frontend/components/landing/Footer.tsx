@@ -29,15 +29,14 @@ export default function Footer() {
         alt=""
       />
       <div className="footer-brand">
-        <a className="footer-logo" href="#top">
+        <a className="footer-logo" href="#top" aria-label="Invoice XD Home">
           <img
             src="/logo.png"
             alt="Invoice XD Logo"
-            width="34"
-            height="34"
+            width="42"
+            height="42"
             style={{ objectFit: "contain", flexShrink: 0 }}
           />
-          <span>Invoice XD</span>
         </a>
         <p className="footer-description">
           Simple invoicing. Smarter sending.

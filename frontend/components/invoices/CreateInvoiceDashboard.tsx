@@ -345,7 +345,7 @@ const ACCENT_COLORS = [
   { label: "Soft Lavender", value: "#EBD8F8", bg: "#EBD8F8", border: "#DDC0F5" },
 ];
 
-type ItemValidation = { description?: string; quantity?: string; rate?: string };
+type ItemValidation = { description?: string; quantity?: string; rate?: string; discountValue?: string };
 
 function clampMoney(value: number, max = 1_000_000_000): number {
   if (!Number.isFinite(value)) return 0;
@@ -407,9 +407,11 @@ function formatDisplayMoney(value: number, currencySymbol: string): string {
 
 function validateItem(item: ItemRow): ItemValidation {
   const errors: ItemValidation = {};
-  if (!item.description.trim()) errors.description = "Item Name";
-  if (item.quantity < 1 || item.quantity > MAX_QUANTITY) errors.quantity = `Qty must be 1–${MAX_QUANTITY}`;
+  if (!item.description.trim()) errors.description = "Item name is required";
+  if (item.quantity < 1 || item.quantity > MAX_QUANTITY) errors.quantity = `Qty must be 1-${MAX_QUANTITY}`;
   if (item.rate < 0) errors.rate = "Rate cannot be negative";
+  const discountValue = item.discountValue ?? 0;
+  if (discountValue < 0) errors.discountValue = "Discount cannot be negative";
   return errors;
 }
 
@@ -575,7 +577,7 @@ export default function CreateInvoiceDashboard() {
   const [newClientCountry, setNewClientCountry] = useState("");
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const countryContainerRef = useRef<HTMLDivElement>(null);
-  const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
+  const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string; phone?: string; address?: string }>({});
   const [clientCreationError, setClientCreationError] = useState("");
   const [isCreatingClient, setIsCreatingClient] = useState(false);
   const clientFormHasChanges = Boolean(
@@ -835,14 +837,14 @@ export default function CreateInvoiceDashboard() {
 
   async function handleCreateClient(e: React.FormEvent) {
     e.preventDefault();
-    const errors: { name?: string; email?: string; phone?: string } = {};
+    const errors: { name?: string; email?: string; phone?: string; address?: string } = {};
     setClientCreationError("");
 
     const trimmedName = newClientName.trim();
     const trimmedEmail = newClientEmail.trim().toLowerCase();
-    const trimmedPhone = newClientPhone.trim();
+    const normalizedPhone = newClientPhone.trim().replace(/[\s()-]/g, "");
     const trimmedCountry = newClientCountry.trim();
-    const selectedCountry = COUNTRIES.find((country) => country.name === trimmedCountry);
+    const selectedCountry = COUNTRIES.find((country) => country.name.toLowerCase() === trimmedCountry.toLowerCase());
 
     if (!trimmedName) errors.name = "Client / Company Name is required.";
     else if (clientOptions.some((client) => client.name.trim().toLowerCase() === trimmedName.toLowerCase())) {
@@ -854,10 +856,18 @@ export default function CreateInvoiceDashboard() {
       errors.email = "A client with this email already exists.";
     }
 
-    if (trimmedPhone && !/^\+[1-9]\d{1,14}$/.test(trimmedPhone)) {
-      errors.phone = selectedCountry
-        ? "Enter a valid number after the selected country code."
-        : "Select a country or use +country code.";
+    if (newClientAddress.trim().length > 255) {
+      errors.address = "Address must be 255 characters or fewer.";
+    }
+
+    if (normalizedPhone) {
+      if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
+        errors.phone = selectedCountry
+          ? `Enter a valid phone number starting with +${selectedCountry.dialCode}.`
+          : "Select a country or use +country code.";
+      } else if (selectedCountry && !normalizedPhone.startsWith(`+${selectedCountry.dialCode}`)) {
+        errors.phone = `Phone number must match selected country code +${selectedCountry.dialCode}.`;
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -883,7 +893,7 @@ export default function CreateInvoiceDashboard() {
           const created = await createClient({
             name: trimmedName,
             email: trimmedEmail || undefined,
-            phone: trimmedPhone || undefined,
+            phone: normalizedPhone || undefined,
             address: formattedAddress,
           });
           createdId = created.id;
@@ -898,7 +908,7 @@ export default function CreateInvoiceDashboard() {
         name: trimmedName,
         email: trimmedEmail,
         address: formattedAddress,
-        phone: trimmedPhone,
+        phone: normalizedPhone,
         country: trimmedCountry || undefined,
         initials,
       };
@@ -1875,7 +1885,7 @@ export default function CreateInvoiceDashboard() {
                             max={MAX_QUANTITY}
                             style={{ textAlign: "center" }}
                             placeholder={defaultQtyPlaceholder}
-                            className={styles.textInput}
+                            className={`${styles.textInput} ${styles.qtyInput}`}
                             value={item.quantity === 0 ? "" : item.quantity}
                             onChange={(e) =>
                               handleUpdateItem(
@@ -1905,7 +1915,7 @@ export default function CreateInvoiceDashboard() {
                             />
                           </div>
                           <span className={isRowEmpty ? styles.itemAmountPlaceholder : styles.itemAmount}>
-                            {isRowEmpty ? defaultAmountDisplay : `${currencySymbol}${rowTotal.toFixed(2)}`}
+                            {isRowEmpty ? defaultAmountDisplay : displayMoney(rowTotal)}
                           </span>
                           <button
                             type="button"
@@ -1995,11 +2005,11 @@ export default function CreateInvoiceDashboard() {
                         id="discount-fixed-input"
                         type="number"
                         min="0"
-                        step="0.01"
-                        className={styles.textInput}
+                        step="any"
+                        className={`${styles.textInput} ${styles.discountInputField}`}
                         aria-label="Fixed discount amount"
-                        value={discountPercent}
-                        onChange={(event) => setDiscountPercent(Math.max(0, Number(event.target.value)))}
+                        value={discountPercent === 0 ? "" : discountPercent}
+                        onChange={(event) => setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0))}
                       />
                     )}
                   </div>
@@ -2073,11 +2083,15 @@ export default function CreateInvoiceDashboard() {
                   <label htmlFor="notes-textarea" className={styles.fieldLabel}>Note to client</label>
                   <textarea
                     id="notes-textarea"
-                    rows={2}
+                    rows={3}
+                    maxLength={500}
                     placeholder="Add a note for your client"
                     className={styles.textareaInput}
                     value={noteToClient}
-                    onChange={(e) => setNoteToClient(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value.slice(0, 500).replace(/\n{3,}/g, "\n\n");
+                      setNoteToClient(next);
+                    }}
                   />
                 </div>
               </section>
@@ -2122,7 +2136,10 @@ export default function CreateInvoiceDashboard() {
                     <div>
                       <div className={styles.paperMetaLabel}>BILL TO</div>
                       <div className={styles.paperMetaVal}>{selectedClient.name}</div>
-                      <div className={styles.paperMetaSub}>{selectedClient.email}</div>
+                      {selectedClient.company ? <div className={styles.paperMetaSub}>{selectedClient.company}</div> : null}
+                      {selectedClient.email ? <div className={styles.paperMetaSub}>{selectedClient.email}</div> : null}
+                      {selectedClient.phone ? <div className={styles.paperMetaSub}>{selectedClient.phone}</div> : null}
+                      {clientAddressWithCountry ? <div className={styles.paperMetaSub}>{clientAddressWithCountry}</div> : null}
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div className={styles.paperMetaVal}>
@@ -2151,7 +2168,7 @@ export default function CreateInvoiceDashboard() {
                           <span className={!it.description.trim() ? styles.paperItemEmpty : undefined}>
                             {it.description.trim() || "⚠ Item name required"}
                           </span>
-                          <strong>{currencySymbol}{rowTotal.toFixed(2)}</strong>
+                          <strong>{displayMoney(rowTotal)}</strong>
                         </div>
                       );
                     })}
@@ -2162,18 +2179,18 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.paperBreakdown}>
                       <div className={styles.paperBreakdownRow}>
                         <span>Subtotal</span>
-                        <span>{currencySymbol}{subtotal.toFixed(2)}</span>
+                        <span>{displayMoney(subtotal)}</span>
                       </div>
                       {discountPercent > 0 && (
                         <div className={styles.paperBreakdownRow}>
-                          <span>Discount ({discountType === "FIXED" ? `${currencySymbol}${discountPercent.toFixed(2)}` : `${discountPercent}%`})</span>
-                          <span>−{currencySymbol}{discountAmount.toFixed(2)}</span>
+                          <span>Discount ({discountType === "FIXED" ? displayMoney(discountPercent) : `${discountPercent}%`})</span>
+                          <span>−{displayMoney(discountAmount)}</span>
                         </div>
                       )}
                       {taxPercent > 0 && (
                         <div className={styles.paperBreakdownRow}>
-                          <span>Tax ({taxPercent}%)</span>
-                          <span>+{currencySymbol}{taxAmount.toFixed(2)}</span>
+                          <span>{taxLabel.trim() || "Tax"} ({taxPercent}%)</span>
+                          <span>+{displayMoney(taxAmount)}</span>
                         </div>
                       )}
                     </div>
@@ -2183,13 +2200,16 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.paperTotalRow}>
                     <span className={styles.paperTotalLabel}>Total due</span>
                     <span className={styles.paperTotalValue}>
-                      {currencySymbol}{totalDue.toFixed(2)}
+                      {displayMoney(totalDue)}
                     </span>
                   </div>
 
                   {/* Footer note */}
                   <div className={styles.paperFooterNote}>
-                    {noteToClient}
+                    <div className={styles.paperNotes}>
+                      <p className={styles.paperNotesLabel}>Note to client</p>
+                      <p className={styles.paperNotesBody}>{noteToClient.trim() ? noteToClient.replace(/\n{3,}/g, "\n\n") : "—"}</p>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -2361,10 +2381,14 @@ export default function CreateInvoiceDashboard() {
                   type="text"
                   maxLength={255}
                   placeholder="Street address"
-                  className={styles.textInput}
+                  className={`${styles.textInput} ${clientErrors.address ? styles.inputError : ""}`}
                   value={newClientAddress}
-                  onChange={(event) => setNewClientAddress(event.target.value)}
+                  onChange={(event) => {
+                    setNewClientAddress(event.target.value.slice(0, 255));
+                    if (clientErrors.address) setClientErrors((prev) => ({ ...prev, address: undefined }));
+                  }}
                 />
+                {clientErrors.address ? <span className={styles.fieldErrorMessage}>{clientErrors.address}</span> : null}
               </div>
 
               <div className={styles.fieldGroup}>
@@ -2372,12 +2396,24 @@ export default function CreateInvoiceDashboard() {
                 <input
                   type="tel"
                   maxLength={20}
+                  inputMode="tel"
                   placeholder="+1234567890"
-                  className={styles.textInput}
+                  className={`${styles.textInput} ${clientErrors.phone ? styles.inputError : ""}`}
                   value={newClientPhone}
                   onChange={(event) => {
-                    setNewClientPhone(event.target.value);
+                    const sanitized = event.target.value.replace(/[^\d+\s()-]/g, "").slice(0, 20);
+                    setNewClientPhone(sanitized);
                     if (clientErrors.phone) setClientErrors((prev) => ({ ...prev, phone: undefined }));
+                  }}
+                  onBlur={() => {
+                    const normalized = newClientPhone.trim().replace(/[\s()-]/g, "");
+                    if (!normalized) return;
+                    const country = COUNTRIES.find((c) => c.name.toLowerCase() === newClientCountry.trim().toLowerCase());
+                    if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
+                      setClientErrors((prev) => ({ ...prev, phone: country ? `Enter a valid phone number starting with +${country.dialCode}.` : "Select a country or use +country code." }));
+                    } else if (country && !normalized.startsWith(`+${country.dialCode}`)) {
+                      setClientErrors((prev) => ({ ...prev, phone: `Phone number must match selected country code +${country.dialCode}.` }));
+                    }
                   }}
                 />
                 {clientErrors.phone && (

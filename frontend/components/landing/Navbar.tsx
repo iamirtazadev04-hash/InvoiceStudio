@@ -16,14 +16,14 @@ export default function Navbar() {
   return (
     <header className="landing-header">
       <nav className="landing-nav" aria-label="Main navigation">
-        <a className="nav-logo" href="#top">
+        <a className="nav-logo" href="#top" aria-label="Invoice XD Home">
           <img
             src="/logo.png"
-            alt=""
-            width="40"
-            height="40"
+            alt="Invoice XD Logo"
+            width="46"
+            height="46"
+            style={{ objectFit: "contain" }}
           />
-          <span className="nav-logo-text">Invoice XD</span>
         </a>
         <button
           className="nav-toggle"

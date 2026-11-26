@@ -1123,40 +1123,63 @@
 
 /* Rate input with currency symbol prefix */
 .rateInputWrap {
-  position: relative;
   display: flex;
   align-items: center;
+  height: 42px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  overflow: hidden;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.rateInputWrap:focus-within {
+  border-color: var(--dash-gold);
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
 }
 
 .rateSymbol {
-  position: absolute;
-  left: 10px;
+  flex: 0 0 auto;
+  padding-left: 10px;
+  padding-right: 4px;
   color: var(--dash-muted);
   font-size: 13px;
   pointer-events: none;
-  z-index: 1;
+  white-space: nowrap;
 }
 
 .rateInput {
   width: 100%;
-  height: 42px;
-  padding: 0 8px 0 26px;
-  border: 1px solid var(--dash-line);
-  border-radius: 8px;
-  background: var(--dash-shell);
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 0;
+  border: none;
+  background: transparent;
   color: var(--dash-ink);
   font-size: 13.5px;
   -moz-appearance: textfield;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .rateInput::-webkit-outer-spin-button,
-.rateInput::-webkit-inner-spin-button {
+.rateInput::-webkit-inner-spin-button,
+.qtyInput::-webkit-outer-spin-button,
+.qtyInput::-webkit-inner-spin-button,
+.discountInputField::-webkit-outer-spin-button,
+.discountInputField::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 
-.rateInput:focus,
+.qtyInput,
+.discountInputField {
+  -moz-appearance: textfield;
+}
+
+.rateInput:focus {
+  outline: none;
+  box-shadow: none;
+}
+
 .textInput:focus,
 .selectInput:focus,
 .textareaInput:focus,
@@ -1291,7 +1314,8 @@
 
 .textareaInput {
   width: 100%;
-  min-height: 72px;
+  min-height: 88px;
+  max-height: 160px;
   padding: 10px 14px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
@@ -1300,6 +1324,7 @@
   font-size: 13.5px;
   font-family: inherit;
   resize: vertical;
+  overflow-y: auto;
 }
 
 /* Right Column (Live Preview + Customizer) */
@@ -1427,6 +1452,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.paperNotes {
+  margin-top: 10px;
+  border-top: 1px solid rgba(182, 155, 115, 0.2);
+  padding-top: 8px;
+}
+
+.paperNotesLabel {
+  margin: 0 0 2px;
+  color: #8b806f;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.paperNotesBody {
+  font-size: 7.5px;
+  color: #57534e;
+  margin: 0;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .paperTable {
