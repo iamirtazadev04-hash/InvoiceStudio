@@ -7,6 +7,7 @@ import { loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
 import {
   signInWithGooglePopup,
   signInWithGithubPopup,
+  formatFirebaseAuthError,
 } from "../../lib/auth/firebase";
 
 export default function LoginForm() {
@@ -76,13 +77,8 @@ export default function LoginForm() {
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "Google sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");
+      if (msg) setError(msg);
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -99,13 +95,8 @@ export default function LoginForm() {
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "GitHub sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      const msg = formatFirebaseAuthError(submitError, "GitHub sign-in failed.");
+      if (msg) setError(msg);
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);

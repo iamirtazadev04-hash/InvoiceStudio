@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   title: "Free Online Invoice Maker | Invoice XD",
   description: siteDescription,
   icons: {
-    icon: "/favicon.png",
-    apple: "/logo.png",
+    icon: [{ url: "/favicon.png", sizes: "64x64", type: "image/png" }],
+    apple: "/apple-touch-icon.png",
   },
   alternates: publicSiteOrigin ? { canonical: publicSiteOrigin } : undefined,
   openGraph: {

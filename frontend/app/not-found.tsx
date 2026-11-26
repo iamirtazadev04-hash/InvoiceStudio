@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandLogo from "../components/ui/BrandLogo";
 
 export default function NotFound() {
   return (
@@ -15,6 +16,9 @@ export default function NotFound() {
       }}
     >
       <div>
+        <div style={{ marginBottom: "20px", display: "flex", justifyContent: "center" }}>
+          <BrandLogo href="/" />
+        </div>
         <p style={{ margin: "0 0 12px", color: "#d6c5a7", fontSize: "14px" }}>
           404
         </p>

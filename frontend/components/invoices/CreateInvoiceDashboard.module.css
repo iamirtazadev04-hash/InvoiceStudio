@@ -919,9 +919,9 @@
 }
 
 .fieldError {
-  color: #ef4444;
+  color: #f0a496;
   font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.35;
   margin-top: 4px;
   display: block;
 }
@@ -1156,7 +1156,11 @@
   margin: 0;
 }
 
-.rateInput:focus {
+.rateInput:focus,
+.textInput:focus,
+.selectInput:focus,
+.textareaInput:focus,
+.datePickerTrigger:focus-visible {
   border-color: var(--dash-gold);
   outline: none;
   box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
@@ -1646,13 +1650,13 @@
 }
 
 .inputError {
-  border-color: #ef4444 !important;
-  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2) !important;
+  border-color: #d8897f !important;
+  box-shadow: 0 0 0 2px rgba(216, 137, 127, 0.16) !important;
 }
 
 .fieldErrorMessage {
   font-size: 11.5px;
-  color: #ef4444;
+  color: #f0a496;
   margin-top: 2px;
   display: block;
 }

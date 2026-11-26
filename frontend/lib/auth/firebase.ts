@@ -41,6 +41,8 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 export const githubProvider = new GithubAuthProvider();
+githubProvider.addScope("user:email");
+githubProvider.setCustomParameters({ allow_signup: "true" });
 
 // Explicitly use local storage persistence to prevent missing initial state errors
 if (typeof window !== "undefined") {
@@ -75,4 +77,24 @@ export async function signInWithGithubPopup(): Promise<string> {
   }
   const result = await signInWithPopup(firebaseAuth, githubProvider);
   return result.user.getIdToken();
+}
+
+export function formatFirebaseAuthError(error: unknown, fallback: string): string | null {
+  const msg = error instanceof Error ? error.message : fallback;
+  if (
+    msg.includes("popup-closed-by-user") ||
+    msg.includes("cancelled-popup-request")
+  ) {
+    return null;
+  }
+  if (msg.includes("account-exists-with-different-credential")) {
+    return "An account already exists with this email using a different sign-in method (such as Google or email/password). Please log in with that method.";
+  }
+  if (msg.includes("unauthorized-domain")) {
+    return "This domain is not authorized for OAuth sign-in. Please add it to Firebase Authorized Domains.";
+  }
+  if (msg.includes("operation-not-allowed")) {
+    return "This sign-in provider is not enabled in Firebase Authentication yet.";
+  }
+  return msg;
 }

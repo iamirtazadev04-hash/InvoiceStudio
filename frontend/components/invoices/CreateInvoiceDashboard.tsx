@@ -1016,8 +1016,27 @@ export default function CreateInvoiceDashboard() {
       event.preventDefault();
       event.returnValue = "";
     };
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+      if (!confirmDiscard()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
   }, [hasUnsavedChanges]);
 
   function confirmDiscard(message = "Discard unsaved invoice changes?"): boolean {
@@ -1122,12 +1141,13 @@ export default function CreateInvoiceDashboard() {
         if (item.id !== id) return item;
         if (field === "description") return { ...item, description: String(value).slice(0, MAX_ITEM_NAME_LENGTH) };
         if (field === "subDescription") return { ...item, subDescription: String(value).slice(0, MAX_SUBDESCRIPTION_LENGTH) };
-        if (field === "quantity") return { ...item, quantity: normalizeQuantityInput(String(value)) };
-        if (field === "rate") return { ...item, rate: normalizeMoneyInput(String(value)) };
-        if (field === "discountValue") {
-          const max = item.discountType === "PERCENTAGE" ? 100 : 1_000_000_000;
-          return { ...item, discountValue: normalizeMoneyInput(String(value), max) };
-        }
+        if (field === "quantity") return { ...item, quantity: Math.min(MAX_QUANTITY, Math.max(1, Number(value) || 0)) };
+        if (field === "rate") return { ...item, rate: Math.max(0, Number(value) || 0) };
+        if (field === "discountValue") return { ...item, discountValue: Math.max(0, Number(value) || 0) };
+        return { ...item, [field]: value };
+      })
+    );
+  }
         return { ...item, [field]: value };
       }),
     );
@@ -1284,8 +1304,6 @@ export default function CreateInvoiceDashboard() {
         depositPaid,
         bankDetails,
         paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · ") || undefined,
-        paymentMethod,
-        taxName: taxLabel.trim() || undefined,
         notes: normalizeNotes(noteToClient) || undefined,
         templateKey,
         fontKey: fontPreset,
@@ -1567,7 +1585,9 @@ export default function CreateInvoiceDashboard() {
                   <button
                     type="button"
                     className={styles.btnCancel}
-                    onClick={() => router.push("/dashboard")}
+                    onClick={() => {
+                      if (confirmDiscard()) router.push("/dashboard");
+                    }}
                   >
                     Cancel
                   </button>
@@ -1647,12 +1667,12 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="client-select"
-                        className={`${styles.selectInput} ${errors.clientId ? styles.inputError : ""}`}
+                        className={`${styles.selectInput} ${shouldShowFormError("clientId") ? styles.inputError : ""}`}
                         value={selectedClientId}
                         onChange={(e) => {
                           const val = e.target.value;
                           setSelectedClientId(val);
-                          setValue("clientId", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                          setValue("clientId", val, { shouldValidate: isSubmitted || touchedFields.clientId, shouldDirty: true, shouldTouch: true });
                         }}
                         onBlur={() => trigger("clientId")}
                       >
@@ -1682,8 +1702,8 @@ export default function CreateInvoiceDashboard() {
                       <span>New client</span>
                     </button>
                   </div>
-                  {errors.clientId && (
-                    <span className={styles.fieldError}>{errors.clientId.message}</span>
+                  {shouldShowFormError("clientId") && (
+                    <span className={styles.fieldError} role="alert">{errors.clientId?.message}</span>
                   )}
                 </div>
 
@@ -1706,12 +1726,12 @@ export default function CreateInvoiceDashboard() {
                       placeholder="Invoice number"
                       autoComplete="off"
                       maxLength={20}
-                      className={`${styles.textInput} ${errors.invoiceNumber ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
                       value={invoiceNumber}
                       onChange={(e) => {
                         const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
                         setInvoiceNumber(sanitized);
-                        setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        setValue("invoiceNumber", sanitized, { shouldValidate: isSubmitted || touchedFields.invoiceNumber, shouldDirty: true, shouldTouch: true });
                       }}
                       onBlur={() => {
                         const trimmed = invoiceNumber.trim();
@@ -1720,8 +1740,8 @@ export default function CreateInvoiceDashboard() {
                         trigger("invoiceNumber");
                       }}
                     />
-                    {errors.invoiceNumber && (
-                      <span className={styles.fieldError}>{errors.invoiceNumber.message}</span>
+                    {shouldShowFormError("invoiceNumber") && (
+                      <span className={styles.fieldError} role="alert">{errors.invoiceNumber?.message}</span>
                     )}
                   </div>
 
@@ -1733,8 +1753,8 @@ export default function CreateInvoiceDashboard() {
                       displayValue={issueDate ? formatDate(issueDate) : "Today"}
                       onChange={(val) => {
                         setIssueDate(val);
-                        setValue("issueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                        trigger(["issueDate", "dueDate"]);
+                        setValue("issueDate", val, { shouldValidate: isSubmitted || touchedFields.issueDate, shouldDirty: true, shouldTouch: true });
+                        if (isSubmitted || touchedFields.issueDate || touchedFields.dueDate) trigger(["issueDate", "dueDate"]);
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
@@ -1742,8 +1762,8 @@ export default function CreateInvoiceDashboard() {
                       placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
-                    {errors.issueDate && (
-                      <span className={styles.fieldError}>{errors.issueDate.message}</span>
+                    {shouldShowFormError("issueDate") && (
+                      <span className={styles.fieldError} role="alert">{errors.issueDate?.message}</span>
                     )}
                   </div>
 
@@ -1756,8 +1776,8 @@ export default function CreateInvoiceDashboard() {
                       minIso={issueDate || undefined}
                       onChange={(val) => {
                         setDueDate(val);
-                        setValue("dueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                        trigger("dueDate");
+                        setValue("dueDate", val, { shouldValidate: isSubmitted || touchedFields.dueDate, shouldDirty: true, shouldTouch: true });
+                        if (isSubmitted || touchedFields.dueDate) trigger("dueDate");
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
@@ -1788,8 +1808,8 @@ export default function CreateInvoiceDashboard() {
                         Net 30
                       </button>
                     </div>
-                    {errors.dueDate && (
-                      <span className={styles.fieldError}>{errors.dueDate.message}</span>
+                    {shouldShowFormError("dueDate") && (
+                      <span className={styles.fieldError} role="alert">{errors.dueDate?.message}</span>
                     )}
                   </div>
                 </div>
@@ -1856,6 +1876,7 @@ export default function CreateInvoiceDashboard() {
                             type="number"
                             aria-label="Quantity"
                             min="1"
+                            max={MAX_QUANTITY}
                             style={{ textAlign: "center" }}
                             placeholder={defaultQtyPlaceholder}
                             className={styles.textInput}
@@ -1864,7 +1885,7 @@ export default function CreateInvoiceDashboard() {
                               handleUpdateItem(
                                 item.id,
                                 "quantity",
-                                e.target.value === "" ? 0 : Math.max(1, Number(e.target.value) || 0)
+                                e.target.value === "" ? 0 : Math.max(1, Math.min(MAX_QUANTITY, Number(e.target.value) || 0))
                               )
                             }
                           />

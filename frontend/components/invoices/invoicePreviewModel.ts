@@ -47,6 +47,10 @@ export function createInvoicePreviewModel(
     client: invoice.client,
     items: invoice.items.map((item, index) => {
       const source = item as PreviewSourceItem;
+      const calculated = calculation.items[index];
+      const lineAmount = calculated
+        ? calculated.taxableAmount + calculated.discountAmount
+        : 0;
       return {
         id: source.id,
         description: source.description,
@@ -56,7 +60,7 @@ export function createInvoicePreviewModel(
             : "",
         quantity: source.quantity,
         unitPrice: source.unitPrice,
-        amount: calculation.items[index]?.taxableAmount ?? 0,
+        amount: lineAmount,
       };
     }),
     subtotal: calculation.subtotal,

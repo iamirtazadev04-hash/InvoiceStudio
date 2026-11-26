@@ -426,11 +426,19 @@ export class AuthService {
       }
     }
 
-    if (!decoded.email) {
+    const resolvedEmail =
+      decoded.email ||
+      (
+        decoded as {
+          firebase?: { identities?: { email?: string[] } };
+        }
+      )?.firebase?.identities?.email?.[0];
+
+    if (!resolvedEmail) {
       throw new BadRequestException('Social account has no email address associated');
     }
 
-    const email = decoded.email.trim().toLowerCase();
+    const email = resolvedEmail.trim().toLowerCase();
     let user = await this.prisma.user.findUnique({
       where: { email },
       select: {

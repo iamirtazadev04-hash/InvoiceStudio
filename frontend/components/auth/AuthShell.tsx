@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
+import BrandLogo from "../ui/BrandLogo";
 
 type AuthShellProps = PropsWithChildren<{
   variant: "login" | "signup" | "reset" | "verify";
@@ -113,6 +114,7 @@ export default function AuthShell({
         aria-labelledby={hasIntro ? "auth-title" : undefined}
       >
         <div className="auth-content">
+          <BrandLogo href="/" className="auth-brand" />
           {hasIntro && (
             <div className="auth-intro">
               {title && <h1 id="auth-title">{title}</h1>}

@@ -43,6 +43,23 @@
   width: min(100%, 645px);
 }
 
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: #fff;
+  font-family: var(--display, "Aclonica", Georgia, serif);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.auth-brand .dash-brand-text {
+  color: inherit;
+}
+
 .auth-intro {
   margin-bottom: 24px;
 }
