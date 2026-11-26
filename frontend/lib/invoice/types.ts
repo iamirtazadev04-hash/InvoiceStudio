@@ -73,6 +73,7 @@ export interface Invoice {
   paidAmount?: NumericInput;
   notes?: string;
   paymentTerms?: string;
+  paymentMethod?: string;
   /** Frozen invoice branding; absent values resolve to the legacy studio theme. */
   theme?: InvoiceThemeSelection;
 }

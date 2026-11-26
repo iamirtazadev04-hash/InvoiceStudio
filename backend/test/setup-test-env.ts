@@ -71,5 +71,10 @@ if (process.env.NODE_ENV?.trim().toLowerCase() === 'production') {
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET =
-  'invoice-studio-e2e-only-signing-secret-not-for-production-use';
+  'invoice-studio-e2e-only-access-secret-not-for-production-use';
+process.env.JWT_REFRESH_SECRET =
+  'invoice-studio-e2e-only-refresh-secret-not-for-production-use';
+process.env.SMTP_ENCRYPTION_KEY = '0'.repeat(64);
+process.env.FIREBASE_PROJECT_ID = 'invoicestudio-b9ca9';
+process.env.CORS_ORIGINS = 'http://localhost:3000';
 process.env.DATABASE_URL = requireTestDatabaseUrl();

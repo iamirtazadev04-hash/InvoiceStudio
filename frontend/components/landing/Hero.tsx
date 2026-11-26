@@ -38,15 +38,18 @@ function InvoiceCard({
   return (
     <motion.div
       className={`hero-invoice hero-invoice-${variant}`}
-      initial={reduceMotion ? false : { y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.58, delay, ease: [0.22, 1, 0.36, 1] }}
-      style={{ rotateX, rotateY, transformPerspective: 1000 }}
+      style={{
+        rotateX,
+        rotateY,
+        transformPerspective: 1000,
+        animationDelay: `${-delay}s`,
+        animationPlayState: reduceMotion ? "paused" : "running",
+      }}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
     >
       <div className="hero-invoice-head">
-        <strong>InvoiceStudio</strong>
+        <strong>Invoice XD</strong>
         {variant === "cream" && <span>INV #</span>}
         <small>YOUR BUSINESS</small>
       </div>
@@ -94,9 +97,10 @@ function DeliveryCard({
   return (
     <motion.div
       className={`hero-delivery hero-delivery-${type}`}
-      initial={reduceMotion ? false : { opacity: 1, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        animationDelay: `${-delay}s`,
+        animationPlayState: reduceMotion ? "paused" : "running",
+      }}
     >
       <strong>Invoice delivery</strong>
       <div className="hero-delivery-detail">
@@ -186,7 +190,7 @@ export default function Hero() {
 
         <motion.div
           className="hero-copy"
-          initial={reduceMotion ? false : "hidden"}
+          initial={false}
           animate="visible"
           variants={heroStaggerVariants}
         >
@@ -203,7 +207,10 @@ export default function Hero() {
             Polish in every document.
           </motion.p>
           <motion.div className="hero-buttons" variants={revealItemVariants}>
-            <a className="button-gold hero-primary" href="/create?template=executive">
+            <a
+              className="button-gold hero-primary button-arrow"
+              href="/create?template=executive"
+            >
               <span>Create Your First Invoice Free</span>
               <img
                 src="/figma/arrow-button.svg"
@@ -212,8 +219,14 @@ export default function Hero() {
                 alt=""
               />
             </a>
-            <a className="hero-secondary" href="#templates">
-              View Templates
+            <a className="hero-secondary button-arrow" href="#templates">
+              <span>View Templates</span>
+              <img
+                src="/figma/arrow-button.svg"
+                width="18"
+                height="18"
+                alt=""
+              />
             </a>
           </motion.div>
         </motion.div>

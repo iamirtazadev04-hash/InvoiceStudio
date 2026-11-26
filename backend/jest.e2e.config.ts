@@ -5,8 +5,10 @@ const config: Config = {
   rootDir: '.',
   testRegex: '.*\\.e2e-spec\\.ts$',
   transform: {
-    '^.+\\.(t|j)s$': ['ts-jest', { tsconfig: 'tsconfig.spec.json' }],
+    '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.spec.json' }],
+    '^.+\\.js$': '<rootDir>/test/esm-js-transformer.cjs',
   },
+  transformIgnorePatterns: ['node_modules[/\\\\](?!(@nestjs|load-esm|file-type|jose)[/\\\\])'],
   setupFiles: ['<rootDir>/test/setup-test-env.ts'],
   testEnvironment: 'node',
 };

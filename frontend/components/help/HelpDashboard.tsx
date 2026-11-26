@@ -7,12 +7,14 @@ import styles from "./HelpDashboard.module.css";
 import { fetchClientDirectory } from "../../lib/api/clients";
 import { listInvoices } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { clearAuthSession, logoutAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import { getSettings } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+import AppProfileMenu from "../layout/AppProfileMenu";
+import SignOutButton from "../layout/SignOutButton";
 
 type FaqTopic = "invoices" | "clients" | "templates" | "account";
 
@@ -143,7 +145,13 @@ export default function HelpDashboard() {
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
-  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
+  useEffect(() => {
+    const cached = getCachedAuthUser();
+    if (!cached) return;
+    if (cached.fullName) setUserName(cached.fullName);
+    if (cached.photoURL) setUserPhotoURL(cached.photoURL);
+  }, []);
   const [userRole, setUserRole] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -211,8 +219,8 @@ export default function HelpDashboard() {
       }
 
       if (profileRes.status === "fulfilled" && profileRes.value) {
-        setUserName(profileRes.value.name ?? "");
-        setUserPhotoURL(profileRes.value.photoURL);
+        if (profileRes.value.name) setUserName(profileRes.value.name);
+        if (profileRes.value.photoURL) setUserPhotoURL(profileRes.value.photoURL);
         setWorkspaceName(profileRes.value.organizationName ?? "");
         setUserRole(profileRes.value.organizationRole ?? "");
       }
@@ -306,11 +314,11 @@ export default function HelpDashboard() {
       message,
       "",
       "---",
-      `From: ${userName || "InvoiceStudio user"}`,
+      `From: ${userName || "Invoice XD user"}`,
       `Workspace: ${workspaceName || "—"}`,
     ].join("\n");
     const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-      `[InvoiceStudio] ${subject}`,
+      `[Invoice XD] ${subject}`,
     )}&body=${encodeURIComponent(body)}`;
 
     window.location.href = mailto;
@@ -347,13 +355,13 @@ export default function HelpDashboard() {
             </button>
           </div>
 
-          <button type="button" className={styles.workspaceCard}>
+          <div className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-          </button>
+          </div>
 
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
@@ -397,7 +405,7 @@ export default function HelpDashboard() {
 
           <div className={styles.quickGuideCard}>
             <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
-            <h4>Quick start guide</h4>
+            <h4>Quick Start Guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
             <button
               type="button"
@@ -405,7 +413,10 @@ export default function HelpDashboard() {
               onClick={() => router.push(guideHref)}
             >
               <span>Open guide</span>
-              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
+              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -417,22 +428,7 @@ export default function HelpDashboard() {
               <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
               <small>{userRole || "Owner"}</small>
             </div>
-            <button
-              type="button"
-              className={styles.profileLogoutBtn}
-              aria-label="Logout"
-              title="Logout"
-              onClick={async () => {
-                await logoutAuthUser();
-                router.replace("/login");
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
+            <SignOutButton className={styles.profileLogoutBtn} />
           </div>
         </div>
       </aside>
@@ -452,11 +448,12 @@ export default function HelpDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
-              <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName || "—"}</span>
-              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
-            </button>
+            <AppProfileMenu
+              triggerClassName={styles.profileMenu}
+              avatarClassName={styles.profileMenuAvatar}
+              name={userName || "—"}
+              photoURL={userPhotoURL}
+            />
           </div>
         </header>
 
@@ -578,7 +575,11 @@ export default function HelpDashboard() {
                 <h3>Get started with confidence</h3>
                 <p>A short walkthrough of your invoicing workspace.</p>
                 {checklistLoading ? (
-                  <p className={styles.faqEmpty}>Loading progress...</p>
+                  <div className={styles.skeletonWrap} role="status" aria-label="Loading progress">
+                    <span className={styles.skeletonLine} style={{ width: "78%" }} />
+                    <span className={styles.skeletonLine} style={{ width: "64%" }} />
+                    <span className={styles.skeletonLine} style={{ width: "70%" }} />
+                  </div>
                 ) : (
                   <div className={styles.walkthroughList}>
                     {checklist.map((step) => (

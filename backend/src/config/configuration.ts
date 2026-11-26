@@ -75,11 +75,11 @@ export class AppConfig {
   }
 
   get mailFrom(): string {
-    return 'InvoiceStudio <irtazafiaz02@gmail.com>';
+    return 'Invoice XD <irtazafiaz02@gmail.com>';
   }
 
   get firebaseProjectId(): string {
-    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-decb1');
+    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-b9ca9');
   }
 
   get isProduction(): boolean {

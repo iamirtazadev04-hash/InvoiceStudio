@@ -18,11 +18,11 @@ export default function BrandLogo({
       <img
         src="/logo.png"
         alt="Invoice XD Logo"
-        width="28"
-        height="28"
+        width="40"
+        height="40"
         style={{ objectFit: "contain", flexShrink: 0 }}
       />
-      <span className="dash-brand-text">Invoice XD</span>
+      <span className="nav-logo-text dash-brand-text">Invoice XD</span>
     </Link>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
 import {
@@ -10,7 +10,15 @@ import {
 } from "./invoiceSharing";
 import styles from "./InvoiceShareActions.module.css";
 
-type ShareState = "idle" | "preparing" | "sharing" | "success" | "canceled" | "unsupported" | "error";
+type ShareState =
+  | "idle"
+  | "preparing"
+  | "sharing"
+  | "opened"
+  | "handedOff"
+  | "canceled"
+  | "unsupported"
+  | "error";
 
 type InvoiceShareActionsProps = {
   invoice: Invoice;
@@ -31,10 +39,24 @@ export default function InvoiceShareActions({
   const emailUrl = createEmailShareUrl(invoice, calculation);
   const isBusy = shareState === "preparing" || shareState === "sharing";
 
+  useEffect(() => {
+    if (shareState === "idle" || isBusy) return;
+    const timeout = window.setTimeout(() => {
+      setShareState("idle");
+      setShareMessage("");
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [isBusy, shareState]);
+
+  function resetShareStatus() {
+    setShareState("idle");
+    setShareMessage("");
+  }
+
   async function handleWhatsAppShare() {
     if (isBusy) return;
+    resetShareStatus();
 
-    // Check if device supports sharing files directly (mobile / tablet)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.share === "function" &&
@@ -45,35 +67,32 @@ export default function InvoiceShareActions({
 
     try {
       const file = await createPdfFile();
-      let sharedDirectly = false;
+      let handedOff = false;
 
       if (canShareFiles && navigator.canShare({ files: [file] })) {
         try {
           setShareState("sharing");
-          setShareMessage("Opening WhatsApp with your invoice PDF attached…");
+          setShareMessage("Handing off to WhatsApp…");
           await navigator.share({
             title: shareContent.subject,
             text: `Invoice ${invoice.invoiceNumber || "Draft"} for ${invoice.client.name}: ${shareContent.message.slice(0, 160)}...`,
             files: [file],
           });
-          sharedDirectly = true;
-          setShareState("success");
-          setShareMessage("Invoice PDF sent to WhatsApp!");
+          handedOff = true;
+          setShareState("handedOff");
+          setShareMessage("Share sheet opened. Confirm sending in WhatsApp to deliver the PDF.");
           return;
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === "AbortError") {
             setShareState("canceled");
-            setShareMessage("Sharing canceled.");
+            setShareMessage("WhatsApp handoff canceled.");
             return;
           }
-          // Fallback to desktop workflow if navigator.share fails
-          sharedDirectly = false;
+          handedOff = false;
         }
       }
 
-      if (!sharedDirectly) {
-        // Desktop workflow:
-        // 1. Download the actual PDF file directly
+      if (!handedOff) {
         if (onDownloadPdf) {
           await onDownloadPdf();
         } else {
@@ -87,37 +106,34 @@ export default function InvoiceShareActions({
           URL.revokeObjectURL(url);
         }
 
-        // 2. Open WhatsApp with pre-filled message asking client to check attached PDF
         const pdfMessage = encodeURIComponent(
           `Hello ${invoice.client.name},\n\nPlease find attached invoice *${invoice.invoiceNumber || "Draft"}* in PDF format.\n\nThank you!`
         );
         window.open(`https://wa.me/?text=${pdfMessage}`, "_blank");
 
-        setShareState("success");
-        setShareMessage(
-          "Invoice PDF downloaded! Attach it directly in the opened WhatsApp chat."
-        );
+        setShareState("opened");
+        setShareMessage("WhatsApp opened with a message draft. Attach the downloaded PDF and confirm sending in WhatsApp.");
       }
     } catch (err) {
       setShareState("error");
       setShareMessage(
         err instanceof Error
           ? err.message
-          : "Could not prepare WhatsApp PDF share. Please try again."
+          : "Could not open WhatsApp with your invoice PDF. Please try again."
       );
     }
   }
 
   async function handleEmailShareWithPdf() {
     if (isBusy) return;
+    resetShareStatus();
 
     setShareState("preparing");
-    setShareMessage("Preparing your invoice PDF for Email…");
+    setShareMessage("Preparing your invoice PDF for email…");
 
     try {
       const file = await createPdfFile();
 
-      // Check if device supports sharing files directly to email app
       const canShareFiles =
         typeof navigator !== "undefined" &&
         typeof navigator.share === "function" &&
@@ -127,25 +143,24 @@ export default function InvoiceShareActions({
       if (canShareFiles) {
         try {
           setShareState("sharing");
-          setShareMessage("Opening email app with invoice PDF attached…");
+          setShareMessage("Handing off to your email app…");
           await navigator.share({
             title: shareContent.subject,
             text: shareContent.message,
             files: [file],
           });
-          setShareState("success");
-          setShareMessage("Invoice PDF shared to email!");
+          setShareState("handedOff");
+          setShareMessage("Share sheet opened. Confirm sending in your email app to deliver the PDF.");
           return;
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === "AbortError") {
             setShareState("canceled");
-            setShareMessage("Email sharing canceled.");
+            setShareMessage("Email handoff canceled.");
             return;
           }
         }
       }
 
-      // Desktop fallback: Download PDF and open mail client
       if (onDownloadPdf) {
         await onDownloadPdf();
       } else {
@@ -161,22 +176,21 @@ export default function InvoiceShareActions({
 
       window.location.href = emailUrl;
 
-      setShareState("success");
-      setShareMessage(
-        "Invoice PDF downloaded! Attach it to your opened email draft."
-      );
+      setShareState("opened");
+      setShareMessage("Email draft opened. Attach the downloaded PDF and confirm sending in your email app.");
     } catch (err) {
       setShareState("error");
       setShareMessage(
         err instanceof Error
           ? err.message
-          : "Could not prepare Email PDF share. Please try again."
+          : "Could not open your email app with the invoice PDF. Please try again."
       );
     }
   }
 
   async function handleDeviceShare() {
     if (isBusy) return;
+    resetShareStatus();
     if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
       setShareState("unsupported");
       setShareMessage("Device sharing options are not available in this browser.");
@@ -193,7 +207,7 @@ export default function InvoiceShareActions({
         createPdfFile,
         () => {
           setShareState("sharing");
-          setShareMessage("Opening share options (choose WhatsApp, Email, Drive, etc.)…");
+          setShareMessage("Opening share options…");
         },
       );
       if (result === "unsupported") {
@@ -203,12 +217,8 @@ export default function InvoiceShareActions({
         setShareState("canceled");
         setShareMessage("Sharing canceled.");
       } else {
-        setShareState("success");
-        setShareMessage(
-          result === "shared-file"
-            ? "Invoice PDF sent via your selected app!"
-            : "Invoice shared successfully.",
-        );
+        setShareState("handedOff");
+        setShareMessage("Share sheet opened. Confirm sending in your selected app to deliver the PDF.");
       }
     } catch (error) {
       setShareState("error");
@@ -225,7 +235,7 @@ export default function InvoiceShareActions({
       <div className={styles.shareHeading}>
         <div>
           <h3 id="invoice-share-title">Share invoice</h3>
-          <p>Send your invoice as PDF via WhatsApp, Email, or more apps.</p>
+          <p>Open your invoice PDF in WhatsApp, Email, or other sharing apps.</p>
         </div>
       </div>
       <div className={styles.shareButtons}>
@@ -235,8 +245,8 @@ export default function InvoiceShareActions({
           onClick={handleWhatsAppShare}
           disabled={isBusy}
           aria-busy={isBusy}
-          aria-label="Send invoice as PDF to WhatsApp"
-          title="Send invoice PDF to WhatsApp"
+          aria-label="Open WhatsApp with invoice PDF"
+          title="Open WhatsApp with invoice PDF"
         >
           <span aria-hidden="true">↗</span>
           WhatsApp (PDF)
@@ -247,8 +257,8 @@ export default function InvoiceShareActions({
           onClick={handleEmailShareWithPdf}
           disabled={isBusy}
           aria-busy={isBusy}
-          aria-label="Send invoice as PDF via Email"
-          title="Send invoice PDF via Email"
+          aria-label="Open email app with invoice PDF"
+          title="Open email app with invoice PDF"
         >
           <span aria-hidden="true">✉</span>
           Email (PDF)
@@ -259,15 +269,11 @@ export default function InvoiceShareActions({
           onClick={handleDeviceShare}
           disabled={isBusy}
           aria-busy={isBusy}
-          aria-label="More PDF sharing options"
-          title="Show multiple apps to send PDF"
+          aria-label="Open more PDF sharing options"
+          title="Open more apps to share the PDF"
         >
           <span aria-hidden="true">↥</span>
-          {shareState === "preparing"
-            ? "Preparing PDF…"
-            : shareState === "sharing"
-              ? "Opening options…"
-              : "More Options (PDF)"}
+          More Options (PDF)
         </button>
       </div>
       <p

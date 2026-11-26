@@ -6,7 +6,7 @@ import { configureApp } from './app-setup';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
-  const port = process.env.PORT ?? 3000;
+  const port = process.env.PORT ?? 4000;
   await app.listen(port);
   console.log(`NestJS listening on port ${port}`);
 }

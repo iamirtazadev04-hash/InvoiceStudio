@@ -13,7 +13,7 @@ import { AppConfig } from './config/configuration';
 export function configureApp(app: INestApplication): AppConfig {
   const config = app.get(AppConfig);
 
-  app.useLogger(new Logger('InvoiceStudio'));
+  app.useLogger(new Logger('Invoice XD'));
   app.enableShutdownHooks();
   app.use(helmet());
   app.use(cookieParser());
@@ -22,20 +22,16 @@ export function configureApp(app: INestApplication): AppConfig {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
+  const allowedOrigins = config.corsOrigins.filter((origin) => origin !== '*');
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (
-        !origin ||
-        config.corsOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app') ||
-        origin.includes('localhost')
-      ) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(null, false);
       }
     },
     credentials: true,
@@ -54,8 +50,8 @@ export function configureApp(app: INestApplication): AppConfig {
 
   if (config.environment !== 'production') {
     const swagger = new DocumentBuilder()
-      .setTitle('InvoiceStudio API')
-      .setDescription('NestJS REST API for InvoiceStudio')
+      .setTitle('Invoice XD API')
+      .setDescription('NestJS REST API for Invoice XD')
       .setVersion('1.0')
       .addBearerAuth()
       .build();

@@ -20,6 +20,40 @@ function normalizeInvoicePrefix(value?: string | null): string {
   return value?.trim().replace(/[^a-zA-Z0-9-]/g, '').replace(/-+$/, '') || 'INV';
 }
 
+function parseExplicitInvoiceSequence(invoiceNumber: string, fallbackYear: number) {
+  const valueMatch = invoiceNumber.match(/-(\d+)$/);
+  if (!valueMatch) return null;
+  const value = Number(valueMatch[1]);
+  const yearMatch = invoiceNumber.match(/-(\d{4})-\d+$/);
+  const year = yearMatch ? Number(yearMatch[1]) : fallbackYear;
+  const nextValue = value + 1;
+  if (!Number.isSafeInteger(year) || !Number.isSafeInteger(nextValue)) return null;
+  return { year, nextValue };
+}
+
+async function advanceExplicitSequence(
+  transaction: Prisma.TransactionClient,
+  organizationId: string,
+  year: number,
+  nextValue: number,
+): Promise<void> {
+  const sequence = await transaction.invoiceSequence.upsert({
+    where: {
+      organizationId_year: { organizationId, year },
+    },
+    create: { organizationId, year, nextValue },
+    update: {},
+  });
+  if (sequence.nextValue < nextValue) {
+    await transaction.invoiceSequence.update({
+      where: {
+        organizationId_year: { organizationId, year },
+      },
+      data: { nextValue },
+    });
+  }
+}
+
 function toRateNumber(value?: Prisma.Decimal | number | null): number | undefined {
   if (value === null || value === undefined) return undefined;
   if (typeof value === 'number') return value;
@@ -116,12 +150,7 @@ export class InvoicesService {
     const invoiceNumber = (dto.invoiceNumber || '').trim();
     if (invoiceNumber) {
       const existing = await this.prisma.invoice.findFirst({
-        where: {
-          OR: [
-            { invoiceNumber },
-            { organizationId: user.organizationId, invoiceNumber },
-          ],
-        },
+        where: { organizationId: user.organizationId, invoiceNumber },
       });
 
       if (existing) {
@@ -146,6 +175,19 @@ export class InvoicesService {
           update: { nextValue: { increment: 1 } },
         });
         finalInvoiceNumber = `${prefix}-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
+      } else {
+        const explicitSequence = parseExplicitInvoiceSequence(
+          invoiceNumber,
+          prepared.issuedAt.getUTCFullYear(),
+        );
+        if (explicitSequence) {
+          await advanceExplicitSequence(
+            transaction,
+            user.organizationId,
+            explicitSequence.year,
+            explicitSequence.nextValue,
+          );
+        }
       }
 
       const invoice = await transaction.invoice.create({

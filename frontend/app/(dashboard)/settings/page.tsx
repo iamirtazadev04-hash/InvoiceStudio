@@ -3,7 +3,7 @@ import SettingsDashboard from "../../../components/settings/SettingsDashboard";
 import { publicSiteOrigin } from "../../../lib/seo";
 
 export const metadata: Metadata = {
-  title: "Settings | InvoiceStudio",
+  title: "Settings | Invoice XD",
   description: "Manage your profile, preferences, and invoice defaults.",
   alternates: publicSiteOrigin
     ? { canonical: new URL("/settings", publicSiteOrigin) }

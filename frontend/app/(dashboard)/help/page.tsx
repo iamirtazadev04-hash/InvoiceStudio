@@ -3,7 +3,7 @@ import HelpDashboard from "../../../components/help/HelpDashboard";
 import { publicSiteOrigin } from "../../../lib/seo";
 
 export const metadata: Metadata = {
-  title: "Help & Support | InvoiceStudio",
+  title: "Help & Support | Invoice XD",
   description: "A little guidance, whenever you need it. Browse guides, documentation, and contact support.",
   alternates: publicSiteOrigin
     ? { canonical: new URL("/help", publicSiteOrigin) }

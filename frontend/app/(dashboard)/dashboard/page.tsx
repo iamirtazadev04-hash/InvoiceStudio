@@ -3,8 +3,8 @@ import DashboardHome from "../../../components/dashboard/DashboardHome";
 import "../../../styles/dashboard.css";
 
 export const metadata: Metadata = {
-  title: "Dashboard | InvoiceStudio",
-  description: "Manage your invoices and workspace from InvoiceStudio.",
+  title: "Dashboard | Invoice XD",
+  description: "Manage your invoices and workspace from Invoice XD.",
 };
 
 export default function DashboardPage() {

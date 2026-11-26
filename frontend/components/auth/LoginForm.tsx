@@ -7,6 +7,7 @@ import { loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
 import {
   signInWithGooglePopup,
   signInWithGithubPopup,
+  formatFirebaseAuthError,
 } from "../../lib/auth/firebase";
 
 export default function LoginForm() {
@@ -15,8 +16,16 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
+  const loginFormRef = useRef<HTMLFormElement>(null);
   const oauthPopupPendingRef = useRef(false);
   const popupFocusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const clearLoginFields = () => loginFormRef.current?.reset();
+    clearLoginFields();
+    window.addEventListener("pageshow", clearLoginFields);
+    return () => window.removeEventListener("pageshow", clearLoginFields);
+  }, []);
 
   useEffect(() => {
     function handleWindowFocus() {
@@ -76,13 +85,8 @@ export default function LoginForm() {
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "Google sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");
+      if (msg) setError(msg);
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -99,13 +103,8 @@ export default function LoginForm() {
       await socialLoginAuthUser(idToken);
       router.push("/dashboard");
     } catch (submitError: unknown) {
-      const msg =
-        submitError instanceof Error
-          ? submitError.message
-          : "GitHub sign-in failed.";
-      if (!msg.includes("popup-closed-by-user") && !msg.includes("cancelled-popup-request")) {
-        setError(msg);
-      }
+      const msg = formatFirebaseAuthError(submitError, "GitHub sign-in failed.");
+      if (msg) setError(msg);
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -113,7 +112,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit}>
+    <form ref={loginFormRef} className="auth-form" onSubmit={handleSubmit}>
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <label className="auth-field" htmlFor="login-email">
         <span>Email Address</span>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
 import { createClient, listClients, type BackendClient } from "../../lib/api/clients";
 import {
@@ -17,14 +17,15 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/invoice";
-import { getAccessToken, restoreAuthSession } from "../../lib/auth/auth-api";
+import { getAccessToken, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
-import { logoutAuthUser } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+import AppProfileMenu from "../layout/AppProfileMenu";
+import SignOutButton from "../layout/SignOutButton";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
 import {
@@ -37,7 +38,6 @@ import {
 import type { Invoice } from "../../lib/invoice/types";
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
-import segmentStyles from "./SegmentedDateInput.module.css";
 
 interface ClientOption {
   id: string;
@@ -46,7 +46,14 @@ interface ClientOption {
   address: string;
   phone?: string;
   company?: string;
+  country?: string;
   initials: string;
+}
+
+interface CountryOption {
+  name: string;
+  iso2: string;
+  dialCode: string;
 }
 
 interface ItemRow {
@@ -134,26 +141,199 @@ function getCurrencySymbol(currCode: string): string {
   return found ? found.symbol : currCode + " ";
 }
 
-const COUNTRIES = [
-  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria",
-  "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan",
-  "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia",
-  "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", "Congo", "Costa Rica",
-  "Croatia", "Cuba", "Cyprus", "Czech Republic", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt",
-  "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Fiji", "Finland", "France", "Gabon",
-  "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada", "Guatemala", "Guinea", "Guyana", "Haiti",
-  "Honduras", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy",
-  "Jamaica", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon",
-  "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives",
-  "Mali", "Malta", "Mauritania", "Mauritius", "Mexico", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco",
-  "Mozambique", "Myanmar", "Namibia", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea",
-  "North Macedonia", "Norway", "Oman", "Pakistan", "Palestine", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines",
-  "Poland", "Portugal", "Qatar", "Romania", "Russia", "Rwanda", "Saudi Arabia", "Senegal", "Serbia", "Seychelles",
-  "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Somalia", "South Africa", "South Korea", "Spain", "Sri Lanka", "Sudan",
-  "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Trinidad and Tobago", "Tunisia",
-  "Turkey", "Turkmenistan", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan", "Vatican City",
-  "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
+const MAX_ITEM_NAME_LENGTH = 100;
+const MAX_SUBDESCRIPTION_LENGTH = 150;
+const MAX_NOTES_LENGTH = 500;
+const MAX_ADDRESS_LENGTH = 4000;
+const MAX_QUANTITY = 9;
+
+const COUNTRIES: CountryOption[] = [
+  { name: "Afghanistan", iso2: "AF", dialCode: "+93" },
+  { name: "Albania", iso2: "AL", dialCode: "+355" },
+  { name: "Algeria", iso2: "DZ", dialCode: "+213" },
+  { name: "Andorra", iso2: "AD", dialCode: "+376" },
+  { name: "Angola", iso2: "AO", dialCode: "+244" },
+  { name: "Antigua and Barbuda", iso2: "AG", dialCode: "+1268" },
+  { name: "Argentina", iso2: "AR", dialCode: "+54" },
+  { name: "Armenia", iso2: "AM", dialCode: "+374" },
+  { name: "Australia", iso2: "AU", dialCode: "+61" },
+  { name: "Austria", iso2: "AT", dialCode: "+43" },
+  { name: "Azerbaijan", iso2: "AZ", dialCode: "+994" },
+  { name: "Bahamas", iso2: "BS", dialCode: "+1242" },
+  { name: "Bahrain", iso2: "BH", dialCode: "+973" },
+  { name: "Bangladesh", iso2: "BD", dialCode: "+880" },
+  { name: "Barbados", iso2: "BB", dialCode: "+1246" },
+  { name: "Belarus", iso2: "BY", dialCode: "+375" },
+  { name: "Belgium", iso2: "BE", dialCode: "+32" },
+  { name: "Belize", iso2: "BZ", dialCode: "+501" },
+  { name: "Benin", iso2: "BJ", dialCode: "+229" },
+  { name: "Bhutan", iso2: "BT", dialCode: "+975" },
+  { name: "Bolivia", iso2: "BO", dialCode: "+591" },
+  { name: "Bosnia and Herzegovina", iso2: "BA", dialCode: "+387" },
+  { name: "Botswana", iso2: "BW", dialCode: "+267" },
+  { name: "Brazil", iso2: "BR", dialCode: "+55" },
+  { name: "Brunei", iso2: "BN", dialCode: "+673" },
+  { name: "Bulgaria", iso2: "BG", dialCode: "+359" },
+  { name: "Burkina Faso", iso2: "BF", dialCode: "+226" },
+  { name: "Burundi", iso2: "BI", dialCode: "+257" },
+  { name: "Cabo Verde", iso2: "CV", dialCode: "+238" },
+  { name: "Cambodia", iso2: "KH", dialCode: "+855" },
+  { name: "Cameroon", iso2: "CM", dialCode: "+237" },
+  { name: "Canada", iso2: "CA", dialCode: "+1" },
+  { name: "Central African Republic", iso2: "CF", dialCode: "+236" },
+  { name: "Chad", iso2: "TD", dialCode: "+235" },
+  { name: "Chile", iso2: "CL", dialCode: "+56" },
+  { name: "China", iso2: "CN", dialCode: "+86" },
+  { name: "Colombia", iso2: "CO", dialCode: "+57" },
+  { name: "Comoros", iso2: "KM", dialCode: "+269" },
+  { name: "Congo", iso2: "CG", dialCode: "+242" },
+  { name: "Costa Rica", iso2: "CR", dialCode: "+506" },
+  { name: "Croatia", iso2: "HR", dialCode: "+385" },
+  { name: "Cuba", iso2: "CU", dialCode: "+53" },
+  { name: "Cyprus", iso2: "CY", dialCode: "+357" },
+  { name: "Czech Republic", iso2: "CZ", dialCode: "+420" },
+  { name: "Denmark", iso2: "DK", dialCode: "+45" },
+  { name: "Djibouti", iso2: "DJ", dialCode: "+253" },
+  { name: "Dominica", iso2: "DM", dialCode: "+1767" },
+  { name: "Dominican Republic", iso2: "DO", dialCode: "+1849" },
+  { name: "Ecuador", iso2: "EC", dialCode: "+593" },
+  { name: "Egypt", iso2: "EG", dialCode: "+20" },
+  { name: "El Salvador", iso2: "SV", dialCode: "+503" },
+  { name: "Equatorial Guinea", iso2: "GQ", dialCode: "+240" },
+  { name: "Eritrea", iso2: "ER", dialCode: "+291" },
+  { name: "Estonia", iso2: "EE", dialCode: "+372" },
+  { name: "Eswatini", iso2: "SZ", dialCode: "+268" },
+  { name: "Ethiopia", iso2: "ET", dialCode: "+251" },
+  { name: "Fiji", iso2: "FJ", dialCode: "+679" },
+  { name: "Finland", iso2: "FI", dialCode: "+358" },
+  { name: "France", iso2: "FR", dialCode: "+33" },
+  { name: "Gabon", iso2: "GA", dialCode: "+241" },
+  { name: "Gambia", iso2: "GM", dialCode: "+220" },
+  { name: "Georgia", iso2: "GE", dialCode: "+995" },
+  { name: "Germany", iso2: "DE", dialCode: "+49" },
+  { name: "Ghana", iso2: "GH", dialCode: "+233" },
+  { name: "Greece", iso2: "GR", dialCode: "+30" },
+  { name: "Grenada", iso2: "GD", dialCode: "+1473" },
+  { name: "Guatemala", iso2: "GT", dialCode: "+502" },
+  { name: "Guinea", iso2: "GN", dialCode: "+224" },
+  { name: "Guyana", iso2: "GY", dialCode: "+592" },
+  { name: "Haiti", iso2: "HT", dialCode: "+509" },
+  { name: "Honduras", iso2: "HN", dialCode: "+504" },
+  { name: "Hungary", iso2: "HU", dialCode: "+36" },
+  { name: "Iceland", iso2: "IS", dialCode: "+354" },
+  { name: "India", iso2: "IN", dialCode: "+91" },
+  { name: "Indonesia", iso2: "ID", dialCode: "+62" },
+  { name: "Iran", iso2: "IR", dialCode: "+98" },
+  { name: "Iraq", iso2: "IQ", dialCode: "+964" },
+  { name: "Ireland", iso2: "IE", dialCode: "+353" },
+  { name: "Israel", iso2: "IL", dialCode: "+972" },
+  { name: "Italy", iso2: "IT", dialCode: "+39" },
+  { name: "Jamaica", iso2: "JM", dialCode: "+1876" },
+  { name: "Japan", iso2: "JP", dialCode: "+81" },
+  { name: "Jordan", iso2: "JO", dialCode: "+962" },
+  { name: "Kazakhstan", iso2: "KZ", dialCode: "+7" },
+  { name: "Kenya", iso2: "KE", dialCode: "+254" },
+  { name: "Kuwait", iso2: "KW", dialCode: "+965" },
+  { name: "Kyrgyzstan", iso2: "KG", dialCode: "+996" },
+  { name: "Laos", iso2: "LA", dialCode: "+856" },
+  { name: "Latvia", iso2: "LV", dialCode: "+371" },
+  { name: "Lebanon", iso2: "LB", dialCode: "+961" },
+  { name: "Lesotho", iso2: "LS", dialCode: "+266" },
+  { name: "Liberia", iso2: "LR", dialCode: "+231" },
+  { name: "Libya", iso2: "LY", dialCode: "+218" },
+  { name: "Liechtenstein", iso2: "LI", dialCode: "+423" },
+  { name: "Lithuania", iso2: "LT", dialCode: "+370" },
+  { name: "Luxembourg", iso2: "LU", dialCode: "+352" },
+  { name: "Madagascar", iso2: "MG", dialCode: "+261" },
+  { name: "Malawi", iso2: "MW", dialCode: "+265" },
+  { name: "Malaysia", iso2: "MY", dialCode: "+60" },
+  { name: "Maldives", iso2: "MV", dialCode: "+960" },
+  { name: "Mali", iso2: "ML", dialCode: "+223" },
+  { name: "Malta", iso2: "MT", dialCode: "+356" },
+  { name: "Mauritania", iso2: "MR", dialCode: "+222" },
+  { name: "Mauritius", iso2: "MU", dialCode: "+230" },
+  { name: "Mexico", iso2: "MX", dialCode: "+52" },
+  { name: "Moldova", iso2: "MD", dialCode: "+373" },
+  { name: "Monaco", iso2: "MC", dialCode: "+377" },
+  { name: "Mongolia", iso2: "MN", dialCode: "+976" },
+  { name: "Montenegro", iso2: "ME", dialCode: "+382" },
+  { name: "Morocco", iso2: "MA", dialCode: "+212" },
+  { name: "Mozambique", iso2: "MZ", dialCode: "+258" },
+  { name: "Myanmar", iso2: "MM", dialCode: "+95" },
+  { name: "Namibia", iso2: "NA", dialCode: "+264" },
+  { name: "Nepal", iso2: "NP", dialCode: "+977" },
+  { name: "Netherlands", iso2: "NL", dialCode: "+31" },
+  { name: "New Zealand", iso2: "NZ", dialCode: "+64" },
+  { name: "Nicaragua", iso2: "NI", dialCode: "+505" },
+  { name: "Niger", iso2: "NE", dialCode: "+227" },
+  { name: "Nigeria", iso2: "NG", dialCode: "+234" },
+  { name: "North Korea", iso2: "KP", dialCode: "+850" },
+  { name: "North Macedonia", iso2: "MK", dialCode: "+389" },
+  { name: "Norway", iso2: "NO", dialCode: "+47" },
+  { name: "Oman", iso2: "OM", dialCode: "+968" },
+  { name: "Pakistan", iso2: "PK", dialCode: "+92" },
+  { name: "Palestine", iso2: "PS", dialCode: "+970" },
+  { name: "Panama", iso2: "PA", dialCode: "+507" },
+  { name: "Papua New Guinea", iso2: "PG", dialCode: "+675" },
+  { name: "Paraguay", iso2: "PY", dialCode: "+595" },
+  { name: "Peru", iso2: "PE", dialCode: "+51" },
+  { name: "Philippines", iso2: "PH", dialCode: "+63" },
+  { name: "Poland", iso2: "PL", dialCode: "+48" },
+  { name: "Portugal", iso2: "PT", dialCode: "+351" },
+  { name: "Qatar", iso2: "QA", dialCode: "+974" },
+  { name: "Romania", iso2: "RO", dialCode: "+40" },
+  { name: "Russia", iso2: "RU", dialCode: "+7" },
+  { name: "Rwanda", iso2: "RW", dialCode: "+250" },
+  { name: "Saudi Arabia", iso2: "SA", dialCode: "+966" },
+  { name: "Senegal", iso2: "SN", dialCode: "+221" },
+  { name: "Serbia", iso2: "RS", dialCode: "+381" },
+  { name: "Seychelles", iso2: "SC", dialCode: "+248" },
+  { name: "Sierra Leone", iso2: "SL", dialCode: "+232" },
+  { name: "Singapore", iso2: "SG", dialCode: "+65" },
+  { name: "Slovakia", iso2: "SK", dialCode: "+421" },
+  { name: "Slovenia", iso2: "SI", dialCode: "+386" },
+  { name: "Somalia", iso2: "SO", dialCode: "+252" },
+  { name: "South Africa", iso2: "ZA", dialCode: "+27" },
+  { name: "South Korea", iso2: "KR", dialCode: "+82" },
+  { name: "Spain", iso2: "ES", dialCode: "+34" },
+  { name: "Sri Lanka", iso2: "LK", dialCode: "+94" },
+  { name: "Sudan", iso2: "SD", dialCode: "+249" },
+  { name: "Sweden", iso2: "SE", dialCode: "+46" },
+  { name: "Switzerland", iso2: "CH", dialCode: "+41" },
+  { name: "Syria", iso2: "SY", dialCode: "+963" },
+  { name: "Taiwan", iso2: "TW", dialCode: "+886" },
+  { name: "Tajikistan", iso2: "TJ", dialCode: "+992" },
+  { name: "Tanzania", iso2: "TZ", dialCode: "+255" },
+  { name: "Thailand", iso2: "TH", dialCode: "+66" },
+  { name: "Togo", iso2: "TG", dialCode: "+228" },
+  { name: "Trinidad and Tobago", iso2: "TT", dialCode: "+1868" },
+  { name: "Tunisia", iso2: "TN", dialCode: "+216" },
+  { name: "Turkey", iso2: "TR", dialCode: "+90" },
+  { name: "Turkmenistan", iso2: "TM", dialCode: "+993" },
+  { name: "Uganda", iso2: "UG", dialCode: "+256" },
+  { name: "Ukraine", iso2: "UA", dialCode: "+380" },
+  { name: "United Arab Emirates", iso2: "AE", dialCode: "+971" },
+  { name: "United Kingdom", iso2: "GB", dialCode: "+44" },
+  { name: "United States", iso2: "US", dialCode: "+1" },
+  { name: "Uruguay", iso2: "UY", dialCode: "+598" },
+  { name: "Uzbekistan", iso2: "UZ", dialCode: "+998" },
+  { name: "Vatican City", iso2: "VA", dialCode: "+379" },
+  { name: "Venezuela", iso2: "VE", dialCode: "+58" },
+  { name: "Vietnam", iso2: "VN", dialCode: "+84" },
+  { name: "Yemen", iso2: "YE", dialCode: "+967" },
+  { name: "Zambia", iso2: "ZM", dialCode: "+260" },
+  { name: "Zimbabwe", iso2: "ZW", dialCode: "+263" },
 ];
+
+const PAYMENT_TERMS = [
+  { label: "Due on receipt", days: 0 },
+  { label: "Net 14 days", days: 14 },
+  { label: "Net 30 days", days: 30 },
+  { label: "Net 60 days", days: 60 },
+] as const;
+
+const PAYMENT_METHODS = ["Bank transfer", "Credit card", "Stripe", "PayPal", "Cash"] as const;
+const STANDARD_TAX_RATES = [0, 5, 10, 18];
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -165,14 +345,150 @@ const ACCENT_COLORS = [
   { label: "Soft Lavender", value: "#EBD8F8", bg: "#EBD8F8", border: "#DDC0F5" },
 ];
 
+type ItemValidation = { description?: string; quantity?: string; rate?: string; discountValue?: string };
+
+function clampMoney(value: number, max = 1_000_000_000): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(max, Math.max(0, value));
+}
+
+function normalizeMoneyInput(raw: string, max = 1_000_000_000, maxDecimals = 2): number {
+  const cleaned = raw.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+  const [whole, fraction] = cleaned.split(".");
+  const capped = fraction === undefined ? undefined : fraction.slice(0, maxDecimals);
+  const numeric = Number(`${whole || "0"}${capped ? `.${capped}` : ""}`);
+  return clampMoney(Number.isFinite(numeric) ? numeric : 0, max);
+}
+
+function formatMoneyField(value: number): string {
+  return value > 0 ? value.toFixed(2) : "";
+}
+
+function normalizeQuantityInput(raw: string): number {
+  const digits = raw.replace(/[^\d]/g, "").slice(0, 2);
+  if (!digits) return 1;
+  return Math.min(MAX_QUANTITY, Math.max(1, Number(digits)));
+}
+
+function normalizePhoneInput(raw: string, country: CountryOption | undefined): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const digits = trimmed.replace(/\D/g, "");
+  if (trimmed.startsWith("+")) return `+${digits}`.slice(0, 16);
+  if (!country) return trimmed.slice(0, 24);
+  return `${country.dialCode}${digits}`.slice(0, 16);
+}
+
+function phoneErrorMessage(phone: string, wasInternational: boolean, country: CountryOption | undefined): string | undefined {
+  if (!phone.trim()) return undefined;
+  if (!/^\+[1-9]\d{1,14}$/.test(phone)) {
+    return country && !wasInternational
+      ? "Enter a valid number after the selected country code."
+      : "Select a country or use +country code.";
+  }
+  return undefined;
+}
+
+function normalizeNotes(value: string): string {
+  return value.replace(/[ \t]+(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").slice(0, MAX_NOTES_LENGTH);
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) date.setTime(Date.now());
+  date.setDate(date.getDate() + days);
+  return date.toISOString().split("T")[0];
+}
+
+function formatDisplayMoney(value: number, currencySymbol: string): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return `${safe < 0 ? "-" : ""}${currencySymbol}${Math.abs(safe).toFixed(2)}`;
+}
+
+function validateItem(item: ItemRow): ItemValidation {
+  const errors: ItemValidation = {};
+  if (!item.description.trim()) errors.description = "Item name is required";
+  if (item.quantity < 1 || item.quantity > MAX_QUANTITY) errors.quantity = `Qty must be 1-${MAX_QUANTITY}`;
+  if (item.rate < 0) errors.rate = "Rate cannot be negative";
+  const discountValue = item.discountValue ?? 0;
+  if (discountValue < 0) errors.discountValue = "Discount cannot be negative";
+  return errors;
+}
+
+interface CustomSelectProps {
+  id: string;
+  ariaLabel: string;
+  value: string;
+  options: readonly string[];
+  open: boolean;
+  onToggle: () => void;
+  onSelect: (value: string) => void;
+}
+
+function CustomSelect({ id, ariaLabel, value, options, open, onToggle, onSelect }: CustomSelectProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) onToggle();
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [open, onToggle]);
+
+  return (
+    <div className={styles.customSelectWrap} ref={rootRef} id={id}>
+      <button
+        type="button"
+        className={`${styles.customSelectTrigger} ${open ? styles.customSelectTriggerOpen : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={onToggle}
+      >
+        <span>{value}</span>
+        <span className={styles.customSelectChevron} aria-hidden="true">⌄</span>
+      </button>
+      {open ? (
+        <div className={styles.customSelectMenu} role="listbox" aria-label={ariaLabel}>
+          {options.map((option) => (
+            <button
+              type="button"
+              key={option}
+              role="option"
+              aria-selected={option === value}
+              className={`${styles.customSelectOption} ${option === value ? styles.customSelectOptionActive : ""}`}
+              onClick={() => onSelect(option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export default function CreateInvoiceDashboard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   // Workspace & User
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
-  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
+  useEffect(() => {
+    const cached = getCachedAuthUser();
+    if (!cached) return;
+    if (cached.fullName) setUserName(cached.fullName);
+    if (cached.photoURL) setUserPhotoURL(cached.photoURL);
+  }, []);
   const [userRole, setUserRole] = useState("");
+  const workspaceInfo = useMemo(
+    () => formatWorkspaceDisplay(workspaceName, formatOwnerName(userName)),
+    [workspaceName, userName],
+  );
 
   const todayIso = useMemo(() => new Date().toISOString().split("T")[0], []);
   const initialDueIso = useMemo(() => {
@@ -189,7 +505,7 @@ export default function CreateInvoiceDashboard() {
     setError,
     watch,
     trigger,
-    formState: { errors, isValid },
+    formState: { errors, isDirty, isSubmitted, isValid, touchedFields, dirtyFields },
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     mode: "onBlur",
@@ -201,12 +517,17 @@ export default function CreateInvoiceDashboard() {
     },
   });
 
+  function shouldShowFormError(field: keyof InvoiceFormValues): boolean {
+    return Boolean(errors[field] && (isSubmitted || touchedFields[field] || dirtyFields[field]));
+  }
+
   const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [invoiceSource, setInvoiceSource] = useState<InvoiceSource | null>(null);
   const [invoiceStatus, setInvoiceStatus] = useState<InvoiceDetail["status"]>("DRAFT");
   const [isHydrating, setIsHydrating] = useState(true);
   const [invoiceLoadFailed, setInvoiceLoadFailed] = useState(false);
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
   const [issueDate, setIssueDate] = useState<string>(todayIso);
@@ -215,6 +536,7 @@ export default function CreateInvoiceDashboard() {
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
   const [taxPercent, setTaxPercent] = useState<number>(0);
+  const [taxLabel, setTaxLabel] = useState<string>("");
   const [shippingAmount, setShippingAmount] = useState<number>(0);
   const [depositPaid, setDepositPaid] = useState<number>(0);
   const [bankDetails, setBankDetails] = useState<Record<string, string> | undefined>();
@@ -222,14 +544,21 @@ export default function CreateInvoiceDashboard() {
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
   const [noteToClient, setNoteToClient] = useState<string>("");
+  const [openCustomSelect, setOpenCustomSelect] = useState<"paymentTerms" | "paymentMethod" | null>(null);
+  const [activeStep, setActiveStep] = useState<"details" | "review">("details");
+
+  function applyPaymentTerm(label: string) {
+    setPaymentTerms(label);
+    const term = PAYMENT_TERMS.find((option) => option.label === label);
+    if (!term) return;
+    const newDueDate = addDaysIso(issueDate, term.days);
+    setDueDate(newDueDate);
+    setValue("dueDate", newDueDate, { shouldDirty: true, shouldTouch: true });
+  }
 
   const handleQuickDueDate = (days: number) => {
-    const base = issueDate ? new Date(issueDate) : new Date();
-    base.setDate(base.getDate() + days);
-    const newDueDate = base.toISOString().split("T")[0];
-    setDueDate(newDueDate);
-    setValue("dueDate", newDueDate, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-    trigger("dueDate");
+    const term = PAYMENT_TERMS.find((option) => option.days === days);
+    if (term) applyPaymentTerm(term.label);
   };
 
   const isQuickDueActive = (days: number): boolean => {
@@ -248,18 +577,41 @@ export default function CreateInvoiceDashboard() {
   const [newClientCountry, setNewClientCountry] = useState("");
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const countryContainerRef = useRef<HTMLDivElement>(null);
-  const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
+  const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string; phone?: string; address?: string }>({});
   const [clientCreationError, setClientCreationError] = useState("");
   const [isCreatingClient, setIsCreatingClient] = useState(false);
+  const clientFormHasChanges = Boolean(
+    newClientName.trim() || newClientEmail.trim() || newClientAddress.trim() || newClientPhone.trim() || newClientCountry.trim(),
+  );
+
+  function closeNewClientModal(force = false) {
+    if (!force && clientFormHasChanges && !window.confirm("Discard the new client details?")) return;
+    setIsNewClientOpen(false);
+    setNewClientName("");
+    setNewClientEmail("");
+    setNewClientAddress("");
+    setNewClientPhone("");
+    setNewClientCountry("");
+    setIsCountryDropdownOpen(false);
+    setClientErrors({});
+    setClientCreationError("");
+  }
 
   const filteredCountries = useMemo(() => {
     const q = newClientCountry.trim().toLowerCase();
     if (!q) return COUNTRIES;
-    return COUNTRIES.filter((c) => c.toLowerCase().includes(q));
+    return COUNTRIES.filter(
+      (country) =>
+        country.name.toLowerCase().includes(q) ||
+        country.iso2.toLowerCase().includes(q) ||
+        country.dialCode.includes(q),
+    );
   }, [newClientCountry]);
 
-  // Sub-description visibility per item
+  // Item validation gating
   const [showSubdesc, setShowSubdesc] = useState<Record<string, boolean>>({});
+  const [itemsSubmitted, setItemsSubmitted] = useState(false);
+  const [touchedItems, setTouchedItems] = useState<Record<string, boolean>>({});
 
   // Customization State - Default to the Studio preset matching the Figma screenshot.
   const [accentColor, setAccentColor] = useState<string>("#F7F2E9");
@@ -268,8 +620,9 @@ export default function CreateInvoiceDashboard() {
   const [brandTagline, setBrandTagline] = useState("");
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
+  const [savedDigest, setSavedDigest] = useState<string>("");
   const [formError, setFormError] = useState<string>("");
-  const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
   const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -298,8 +651,7 @@ export default function CreateInvoiceDashboard() {
   useEffect(() => {
     let active = true;
     async function loadData() {
-      const params = new URLSearchParams(window.location.search);
-      const requestedId = params.get("id");
+      const requestedId = searchParams.get("id");
       let invoiceLoaded = !requestedId;
       const token = (await restoreAuthSession().catch(() => null))?.accessToken;
       const [profile, settings, clients, nextNumber] = await Promise.allSettled([
@@ -340,25 +692,25 @@ export default function CreateInvoiceDashboard() {
           company: client.company ?? "",
           initials: client.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase(),
         })));
-        const requestedClientId = params.get("clientId");
+        const requestedClientId = searchParams.get("clientId");
         const preselected = requestedClientId
           ? clients.value.find((client) => client.id === requestedClientId)
           : undefined;
         if (preselected) {
           setSelectedClientId(preselected.id);
-          setValue("clientId", preselected.id, { shouldValidate: true });
+          setValue("clientId", preselected.id);
         }
       }
 
       if (!requestedId) {
         if (nextNumber.status === "fulfilled" && nextNumber.value) {
           setInvoiceNumber(nextNumber.value);
-          setValue("invoiceNumber", nextNumber.value, { shouldValidate: true });
+          setValue("invoiceNumber", nextNumber.value);
         } else if (workspaceSettings?.invoicePrefix) {
           const prefix = workspaceSettings.invoicePrefix.replace(/[^a-zA-Z0-9-]/g, "").replace(/-+$/, "") || "INV";
           const number = `${prefix}-${new Date().getUTCFullYear()}-000001`;
           setInvoiceNumber(number);
-          setValue("invoiceNumber", number, { shouldValidate: true });
+          setValue("invoiceNumber", number);
         }
       } else {
         let detail = readLocalInvoice(requestedId);
@@ -382,6 +734,12 @@ export default function CreateInvoiceDashboard() {
           setInvoiceId(detail.id);
           setInvoiceSource(source);
           setInvoiceStatus(detail.status ?? "DRAFT");
+          const detailExtras = detail as InvoiceDetail & {
+            taxName?: string | null;
+            taxLabel?: string | null;
+            clientCountry?: string | null;
+            paymentMethod?: string | null;
+          };
           const client = {
             id: detail.clientId ?? `local-client-${detail.id}`,
             name: detail.clientName,
@@ -389,6 +747,7 @@ export default function CreateInvoiceDashboard() {
             address: detail.clientAddress ?? "",
             phone: detail.clientPhone ?? "",
             company: detail.clientCompany ?? "",
+            country: detailExtras.clientCountry ?? undefined,
             initials: detail.clientName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase(),
           };
           setClientOptions((current) => current.some((option) => option.id === client.id) ? current : [client, ...current]);
@@ -402,12 +761,13 @@ export default function CreateInvoiceDashboard() {
           setDiscountType(detail.globalDiscountType === "FIXED" ? "FIXED" : "PERCENTAGE");
           setDiscountPercent(Number(detail.globalDiscountValue ?? 0));
           setTaxPercent(Number(detail.taxRate ?? 0) * 100);
+          setTaxLabel(detailExtras.taxName ?? detailExtras.taxLabel ?? "");
           setShippingAmount(Number(detail.shippingAmount ?? 0));
           setDepositPaid(Number(detail.depositPaid ?? 0));
           setBankDetails(detail.bankDetails ?? undefined);
           const paymentParts = (detail.paymentTerms ?? "").split(" · ");
-          setPaymentTerms(paymentParts[0] || "");
-          if (paymentParts[1]) setPaymentMethod(paymentParts[1]);
+          setPaymentTerms(paymentParts[0] || "Net 14 days");
+          setPaymentMethod(detailExtras.paymentMethod ?? paymentParts[1] ?? "Bank transfer");
           setNoteToClient(detail.notes ?? "");
           setBrandTagline(detail.brandTagline ?? "");
           setFontPreset(detail.fontKey || presetForTemplate(detail.templateKey) || "studio");
@@ -423,34 +783,35 @@ export default function CreateInvoiceDashboard() {
             taxRate: item.taxRate === undefined ? undefined : Number(item.taxRate),
           })) : [{ id: "item-1", description: "", quantity: 1, rate: 0 }]);
           reset({ clientId: client.id, invoiceNumber: detail.invoiceNumber, issueDate: issue, dueDate: due });
+          setItemsSubmitted(false);
+          setTouchedItems({});
         }
       }
 
-      const templatePreset = presetForTemplate(params.get("template"));
+      const templatePreset = presetForTemplate(searchParams.get("template"));
       if (templatePreset) {
         setFontPreset(templatePreset);
         setAccentColor(getInvoiceFontPreset(templatePreset).accent);
-        const queryTemplate = params.get("template");
+        const queryTemplate = searchParams.get("template");
         if (["classic", "minimal", "bold", "studio", "essential", "executive"].includes(queryTemplate ?? "")) {
           setTemplateKey(queryTemplate!);
         }
       }
-      if (invoiceLoaded && (params.get("preview") === "1" || params.get("download") === "1" || params.get("whatsapp") === "1")) {
-        setPreviewModalOpen(true);
+      if (invoiceLoaded && (searchParams.get("preview") === "1" || searchParams.get("download") === "1" || searchParams.get("whatsapp") === "1")) {
+        setActiveStep("review");
       }
-      if (invoiceLoaded && (params.get("download") === "1" || params.get("whatsapp") === "1")) setAutoDownloadPdf(true);
-      if (invoiceLoaded && params.get("whatsapp") === "1") {
+      if (invoiceLoaded && (searchParams.get("download") === "1" || searchParams.get("whatsapp") === "1")) setAutoDownloadPdf(true);
+      if (invoiceLoaded && searchParams.get("whatsapp") === "1") {
         const pdfMessage = encodeURIComponent("Hello, please find attached invoice in PDF format. Thank you!");
         window.setTimeout(() => window.open(`https://wa.me/?text=${pdfMessage}`, "_blank"), 1200);
       }
       setIsHydrating(false);
-      trigger();
     }
     loadData();
     return () => {
       active = false;
     };
-  }, [initialDueIso, reset, router, setValue, todayIso, trigger]);
+  }, [initialDueIso, reset, router, searchParams, setValue, todayIso]);
 
   // Close country dropdown on outside click
   useEffect(() => {
@@ -476,20 +837,37 @@ export default function CreateInvoiceDashboard() {
 
   async function handleCreateClient(e: React.FormEvent) {
     e.preventDefault();
-    const errors: { name?: string; email?: string; phone?: string } = {};
+    const errors: { name?: string; email?: string; phone?: string; address?: string } = {};
+    setClientCreationError("");
 
     const trimmedName = newClientName.trim();
-    if (!trimmedName) {
-      errors.name = "Client / Company Name is required.";
+    const trimmedEmail = newClientEmail.trim().toLowerCase();
+    const normalizedPhone = newClientPhone.trim().replace(/[\s()-]/g, "");
+    const trimmedCountry = newClientCountry.trim();
+    const selectedCountry = COUNTRIES.find((country) => country.name.toLowerCase() === trimmedCountry.toLowerCase());
+
+    if (!trimmedName) errors.name = "Client / Company Name is required.";
+    else if (clientOptions.some((client) => client.name.trim().toLowerCase() === trimmedName.toLowerCase())) {
+      errors.name = "A client with this name already exists.";
     }
 
-    const trimmedEmail = newClientEmail.trim().toLowerCase();
-    if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) {
-      errors.email = "Please enter a valid email address";
+    if (trimmedEmail && !EMAIL_REGEX.test(trimmedEmail)) errors.email = "Please enter a valid email address";
+    else if (trimmedEmail && clientOptions.some((client) => client.email.trim().toLowerCase() === trimmedEmail)) {
+      errors.email = "A client with this email already exists.";
     }
-    const trimmedPhone = newClientPhone.trim();
-    if (trimmedPhone && !/^\+[1-9]\d{1,14}$/.test(trimmedPhone)) {
-      errors.phone = "Use international format, for example +14155552671.";
+
+    if (newClientAddress.trim().length > 255) {
+      errors.address = "Address must be 255 characters or fewer.";
+    }
+
+    if (normalizedPhone) {
+      if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
+        errors.phone = selectedCountry
+          ? `Enter a valid phone number starting with +${selectedCountry.dialCode}.`
+          : "Select a country or use +country code.";
+      } else if (selectedCountry && !normalizedPhone.startsWith(`+${selectedCountry.dialCode}`)) {
+        errors.phone = `Phone number must match selected country code +${selectedCountry.dialCode}.`;
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -500,52 +878,45 @@ export default function CreateInvoiceDashboard() {
     setClientErrors({});
     setIsCreatingClient(true);
     try {
-      const initials =
-        trimmedName
-          .split(" ")
-          .map((n) => n[0])
-          .slice(0, 2)
-          .join("")
-          .toUpperCase() || "";
+      const initials = trimmedName
+        .split(" ")
+        .map((part) => part[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase() || "";
 
       let createdId = makeLocalId();
-      const formattedAddress = [newClientAddress.trim(), newClientCountry.trim()].filter(Boolean).join(", ");
+      const formattedAddress = [newClientAddress.trim().slice(0, MAX_ADDRESS_LENGTH), trimmedCountry].filter(Boolean).join(", ");
       const token = getAccessToken();
       if (token) {
         try {
-          const bc = await createClient({
+          const created = await createClient({
             name: trimmedName,
             email: trimmedEmail || undefined,
-            phone: newClientPhone.trim() || undefined,
+            phone: normalizedPhone || undefined,
             address: formattedAddress,
           });
-          createdId = bc.id;
+          createdId = created.id;
         } catch (err) {
           setClientCreationError(err instanceof Error ? err.message : "Could not create client on the server.");
           return;
         }
       }
 
-      const newC: ClientOption = {
+      const newClient: ClientOption = {
         id: createdId,
         name: trimmedName,
         email: trimmedEmail,
         address: formattedAddress,
-        phone: newClientPhone.trim(),
+        phone: normalizedPhone,
+        country: trimmedCountry || undefined,
         initials,
       };
 
-      setClientOptions((prev) => [newC, ...prev]);
-      setSelectedClientId(newC.id);
-      setValue("clientId", newC.id, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-      setIsNewClientOpen(false);
-      setNewClientName("");
-      setNewClientEmail("");
-      setNewClientAddress("");
-      setNewClientPhone("");
-      setNewClientCountry("");
-      setClientErrors({});
-      setClientCreationError("");
+      setClientOptions((prev) => [newClient, ...prev]);
+      setSelectedClientId(newClient.id);
+      setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
+      closeNewClientModal(true);
     } finally {
       setIsCreatingClient(false);
     }
@@ -570,13 +941,122 @@ export default function CreateInvoiceDashboard() {
   );
 
   const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
+  const displayMoney = (value: number) => formatDisplayMoney(value, currencySymbol);
+  const clientAddressWithCountry = [selectedClient.address, selectedClient.country].filter(Boolean).join(", ");
+  const previewExtras = useMemo(
+    () => ({
+      taxLabel: taxLabel.trim() || undefined,
+      workspaceInitials: workspaceInfo.initials,
+    }),
+    [taxLabel, workspaceInfo.initials],
+  );
 
-  const validItems = useMemo(() => {
-    const filled = items.filter(
-      (it) => it.description.trim() !== "" || it.rate > 0
-    );
-    return filled.length > 0 ? filled : items.slice(0, 1);
-  }, [items]);
+  const itemValidation = useMemo(() => items.map((item) => validateItem(item)), [items]);
+  const hasItemValidationErrors = itemValidation.some((error) => Object.keys(error).length > 0);
+
+  const currentDigest = useMemo(
+    () => JSON.stringify({
+      formDirty: isDirty,
+      clientId: selectedClientId,
+      invoiceNumber,
+      issueDate,
+      dueDate,
+      items: items.map((item) => ({
+        id: item.id,
+        description: item.description.trim(),
+        subDescription: item.subDescription?.trim() ?? "",
+        quantity: item.quantity,
+        rate: item.rate,
+        discountType: item.discountType ?? "NONE",
+        discountValue: item.discountValue ?? 0,
+        taxRate: item.taxRate ?? null,
+      })),
+      discountType,
+      discountPercent,
+      taxPercent,
+      taxLabel,
+      shippingAmount,
+      depositPaid,
+      currency,
+      paymentTerms,
+      paymentMethod,
+      noteToClient: normalizeNotes(noteToClient),
+      templateKey,
+      fontPreset,
+      accentColor,
+      brandTagline,
+    }),
+    [
+      isDirty,
+      selectedClientId,
+      invoiceNumber,
+      issueDate,
+      dueDate,
+      items,
+      discountType,
+      discountPercent,
+      taxPercent,
+      taxLabel,
+      shippingAmount,
+      depositPaid,
+      currency,
+      paymentTerms,
+      paymentMethod,
+      noteToClient,
+      templateKey,
+      fontPreset,
+      accentColor,
+      brandTagline,
+    ],
+  );
+
+  useEffect(() => {
+    if (!isHydrating && !savedDigest) setSavedDigest(currentDigest);
+  }, [isHydrating, currentDigest, savedDigest]);
+
+  const hasUnsavedChanges = !isHydrating && Boolean(savedDigest) && currentDigest !== savedDigest;
+
+  useEffect(() => {
+    if (hasUnsavedChanges) setIsSaved(false);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+      if (!confirmDiscard()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
+  }, [hasUnsavedChanges]);
+
+  function confirmDiscard(message = "Discard unsaved invoice changes?"): boolean {
+    return !hasUnsavedChanges || window.confirm(message);
+  }
+
+  const validItems = useMemo(
+    () => items.filter((item) => item.description.trim() !== "" || item.rate > 0),
+    [items],
+  );
 
   const previewInvoice = useMemo<Invoice>(
     () => ({
@@ -591,11 +1071,11 @@ export default function CreateInvoiceDashboard() {
         company: selectedClient.company,
         email: selectedClient.email,
         phone: selectedClient.phone,
-        address: selectedClient.address,
+        address: clientAddressWithCountry || undefined,
       },
       items: validItems.map((item) => ({
         id: item.id,
-        description: item.description.trim() || "Item",
+        description: item.description.trim(),
         quantity: item.quantity,
         unitPrice: item.rate,
         discountType: item.discountType,
@@ -607,7 +1087,7 @@ export default function CreateInvoiceDashboard() {
       taxRate: taxPercent / 100,
       shippingAmount,
       paidAmount: depositPaid,
-      notes: noteToClient,
+      notes: normalizeNotes(noteToClient),
       paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · "),
       theme: invoiceThemeSelection,
     }),
@@ -619,6 +1099,7 @@ export default function CreateInvoiceDashboard() {
       issueDate,
       dueDate,
       selectedClient,
+      clientAddressWithCountry,
       validItems,
       discountPercent,
       discountType,
@@ -666,12 +1147,40 @@ export default function CreateInvoiceDashboard() {
 
   function handleUpdateItem(id: string, field: keyof ItemRow, value: string | number) {
     setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (field === "description") return { ...item, description: String(value).slice(0, MAX_ITEM_NAME_LENGTH) };
+        if (field === "subDescription") return { ...item, subDescription: String(value).slice(0, MAX_SUBDESCRIPTION_LENGTH) };
+        if (field === "quantity") return { ...item, quantity: Math.min(MAX_QUANTITY, Math.max(1, Number(value) || 0)) };
+        if (field === "rate") return { ...item, rate: Math.max(0, Number(value) || 0) };
+        if (field === "discountValue") return { ...item, discountValue: Math.max(0, Number(value) || 0) };
+        return { ...item, [field]: value };
+      })
     );
+  }
+
+  function handleItemBlur(id: string) {
+    setTouchedItems((current) => ({ ...current, [id]: true }));
+    setItems((prev) => prev.map((item) => (
+      item.id === id
+        ? {
+            ...item,
+            rate: Number(formatMoneyField(item.rate)),
+            discountValue: Number(formatMoneyField(item.discountValue ?? 0)),
+          }
+        : item
+    )));
   }
 
   async function handleSaveDraft(values: InvoiceFormValues) {
     setFormError("");
+    setItemsSubmitted(true);
+    let savedInvoiceId = invoiceId;
+    if (hasItemValidationErrors) {
+      const firstError = itemValidation.find((error) => Object.keys(error).length > 0);
+      setFormError(firstError?.description ?? firstError?.quantity ?? firstError?.rate ?? "Check the invoice items.");
+      return;
+    }
     if (invoiceSource === "backend" && !getAccessToken()) {
       router.replace("/login");
       return;
@@ -735,7 +1244,7 @@ export default function CreateInvoiceDashboard() {
           clientCompany: selectedClient.company || null,
           clientEmail: selectedClient.email || null,
           clientPhone: selectedClient.phone || null,
-          clientAddress: selectedClient.address || null,
+          clientAddress: clientAddressWithCountry || null,
           totalAmount: total,
           balanceDue: previewCalculation.remainingBalance,
           issuedAt: issueDateTime,
@@ -751,8 +1260,10 @@ export default function CreateInvoiceDashboard() {
           shippingAmount,
           depositPaid,
           bankDetails,
-          notes: noteToClient,
+          notes: normalizeNotes(noteToClient),
           paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · "),
+          paymentMethod,
+          taxName: taxLabel.trim() || undefined,
           items: finalItems.map((item) => ({
             description: item.description.trim(),
             quantity: item.quantity,
@@ -787,7 +1298,7 @@ export default function CreateInvoiceDashboard() {
         clientCompany: selectedClient.company || undefined,
         clientEmail: selectedClient.email || undefined,
         clientPhone: selectedClient.phone || undefined,
-        clientAddress: selectedClient.address || undefined,
+        clientAddress: clientAddressWithCountry || undefined,
         invoiceNumber: invoiceNumberValue,
         currency,
         issueDate: new Date(`${values.issueDate}T00:00:00.000Z`).toISOString(),
@@ -799,7 +1310,7 @@ export default function CreateInvoiceDashboard() {
         depositPaid,
         bankDetails,
         paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · ") || undefined,
-        notes: noteToClient || undefined,
+        notes: normalizeNotes(noteToClient) || undefined,
         templateKey,
         fontKey: fontPreset,
         accentColor,
@@ -832,11 +1343,9 @@ export default function CreateInvoiceDashboard() {
       }
     }
 
+    setSavedDraftId(invoiceId);
+    setSavedDigest(currentDigest);
     setIsSaved(true);
-    window.setTimeout(() => {
-      setIsSaved(false);
-      router.push("/dashboard");
-    }, 900);
     setIsSaving(false);
   }
 
@@ -858,9 +1367,44 @@ export default function CreateInvoiceDashboard() {
       : "";
   const isReadOnly = Boolean(invoiceId && invoiceStatus !== "DRAFT");
 
-  const workspaceInfo = useMemo(() => {
-    return formatWorkspaceDisplay(workspaceName, userName);
-  }, [workspaceName, userName]);
+  useEffect(() => {
+    document.title = invoiceId
+      ? invoiceStatus === "DRAFT"
+        ? "Edit Draft Invoice"
+        : "View Invoice"
+      : "Create Invoice";
+  }, [invoiceId, invoiceStatus]);
+
+  if (searchParams.get("id") && isHydrating) {
+    return (
+      <div className={styles.invoiceState} role="status" aria-live="polite">
+        <div className={styles.invoiceStateCard}>
+          <span className={styles.invoiceStateSpinner} aria-hidden="true" />
+          <h1 className={styles.invoiceStateTitle}>Loading invoice</h1>
+          <p className={styles.invoiceStateText}>Preparing the invoice editor and preview...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (invoiceLoadFailed) {
+    return (
+      <div className={styles.invoiceState} role="alert">
+        <div className={styles.invoiceStateCard}>
+          <span className={styles.invoiceStateErrorMark} aria-hidden="true">!</span>
+          <h1 className={styles.invoiceStateTitle}>Invoice unavailable</h1>
+          <p className={styles.invoiceStateText}>
+            {formError || "This invoice could not be found in your workspace or saved local invoices."}
+          </p>
+          <div className={styles.invoiceStateActions}>
+            <Link className={styles.invoiceStateButton} href="/dashboard">
+              Back to dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
@@ -891,7 +1435,7 @@ export default function CreateInvoiceDashboard() {
           </div>
 
           {/* Workspace Switcher */}
-          <button className={styles.workspaceCard} type="button">
+          <div className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>
               {workspaceInfo.initials}
             </span>
@@ -899,7 +1443,7 @@ export default function CreateInvoiceDashboard() {
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-          </button>
+          </div>
 
           {/* Navigation Items */}
           <div className={styles.navGroups}>
@@ -969,11 +1513,14 @@ export default function CreateInvoiceDashboard() {
               alt=""
               className={styles.quickGuideIcon}
             />
-            <h4>Quick start guide</h4>
+            <h4>Quick Start Guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
             <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
               <span>Open guide</span>
-              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
+              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -986,22 +1533,7 @@ export default function CreateInvoiceDashboard() {
               <strong title={userName}>{formatOwnerName(userName)}</strong>
               <small>{userRole || "Owner"}</small>
             </div>
-            <button
-              className={styles.profileLogoutBtn}
-              type="button"
-              aria-label="Logout"
-              title="Logout"
-              onClick={async () => {
-                await logoutAuthUser();
-                router.replace("/login");
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
+            <SignOutButton className={styles.profileLogoutBtn} />
           </div>
         </div>
       </aside>
@@ -1023,15 +1555,12 @@ export default function CreateInvoiceDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button className={styles.profileMenu} type="button">
-              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName}</span>
-              <img
-                src="/figma/dashboard/chevron-down.svg"
-                alt=""
-                className={styles.chevronDownIcon}
-              />
-            </button>
+            <AppProfileMenu
+              triggerClassName={styles.profileMenu}
+              avatarClassName={styles.profileMenuAvatar}
+              name={userName}
+              photoURL={userPhotoURL}
+            />
           </div>
         </header>
 
@@ -1044,59 +1573,80 @@ export default function CreateInvoiceDashboard() {
               <p>Turn your work into a beautifully clear invoice.</p>
             </div>
             <div className={styles.headerActions}>
-              <button
-                type="button"
-                className={styles.btnCancel}
-                onClick={() => router.push("/dashboard")}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className={styles.btnSaveDraft}
-                onClick={handleSubmit(handleSaveDraft)}
-                disabled={isSaving || isHydrating || invoiceLoadFailed || !isValid || isReadOnly}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                  <polyline points="17 21 17 13 7 13 7 21"/>
-                  <polyline points="7 3 7 8 15 8"/>
-                </svg>
-                <span>{isSaving ? "Saving..." : isSaved ? "Saved!" : invoiceId ? "Update Draft" : "Save Draft"}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.btnReviewInvoice}
-                onClick={() => setPreviewModalOpen(true)}
-                disabled={isHydrating || invoiceLoadFailed}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <line x1="22" y1="2" x2="11" y2="13"/>
-                  <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                </svg>
-                <span>Review &amp; send</span>
-              </button>
+              {isReadOnly ? (
+                <button
+                  type="button"
+                  className={styles.btnReviewInvoice}
+                  onClick={() => setAutoDownloadPdf(true)}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Download</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={styles.btnCancel}
+                    onClick={() => {
+                      if (confirmDiscard()) router.push("/dashboard");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.btnSaveDraft}
+                    onClick={handleSubmit(handleSaveDraft)}
+                    disabled={isSaving || isHydrating || invoiceLoadFailed || !isValid}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                      <polyline points="17 21 17 13 7 13 7 21"/>
+                      <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span>{isSaving ? "Saving..." : isSaved ? "Saved!" : invoiceId ? "Update Draft" : "Save Draft"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.btnReviewInvoice}
+                    onClick={() => setPreviewModalOpen(true)}
+                    disabled={isHydrating || invoiceLoadFailed}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <line x1="22" y1="2" x2="11" y2="13"/>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                    <span>Review &amp; send</span>
+                  </button>
+                </>
+              )}
             </div>
             {formError ? (
-              <span className={segmentStyles.formError} role="alert">
+              <span className={styles.fieldErrorMessage} role="alert">
                 {formError}
               </span>
             ) : null}
           </div>
 
           {/* Stepper Bar */}
-          <div className={styles.stepperBar}>
-            <div className={styles.stepperSteps}>
-              <div className={styles.stepActive}>
-                <span className={styles.stepNumberActive}>1</span>
-                <span>Invoice details</span>
-              </div>
-              <div className={styles.stepInactive}>
-                <span className={styles.stepNumberInactive}>2</span>
-                <span>Review &amp; send</span>
+          {!isReadOnly && (
+            <div className={styles.stepperBar}>
+              <div className={styles.stepperSteps}>
+                <div className={styles.stepActive}>
+                  <span className={styles.stepNumberActive}>1</span>
+                  <span>Invoice details</span>
+                </div>
+                <div className={styles.stepInactive}>
+                  <span className={styles.stepNumberInactive}>2</span>
+                  <span>Review &amp; send</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Form & Preview Grid */}
           {isReadOnly && (
@@ -1123,12 +1673,12 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="client-select"
-                        className={`${styles.selectInput} ${errors.clientId ? styles.inputError : ""}`}
+                        className={`${styles.selectInput} ${shouldShowFormError("clientId") ? styles.inputError : ""}`}
                         value={selectedClientId}
                         onChange={(e) => {
                           const val = e.target.value;
                           setSelectedClientId(val);
-                          setValue("clientId", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                          setValue("clientId", val, { shouldValidate: isSubmitted || touchedFields.clientId, shouldDirty: true, shouldTouch: true });
                         }}
                         onBlur={() => trigger("clientId")}
                       >
@@ -1158,8 +1708,8 @@ export default function CreateInvoiceDashboard() {
                       <span>New client</span>
                     </button>
                   </div>
-                  {errors.clientId && (
-                    <span className={styles.fieldError}>{errors.clientId.message}</span>
+                  {shouldShowFormError("clientId") && (
+                    <span className={styles.fieldError} role="alert">{errors.clientId?.message}</span>
                   )}
                 </div>
 
@@ -1182,12 +1732,12 @@ export default function CreateInvoiceDashboard() {
                       placeholder="Invoice number"
                       autoComplete="off"
                       maxLength={20}
-                      className={`${styles.textInput} ${errors.invoiceNumber ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
                       value={invoiceNumber}
                       onChange={(e) => {
                         const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
                         setInvoiceNumber(sanitized);
-                        setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                        setValue("invoiceNumber", sanitized, { shouldValidate: isSubmitted || touchedFields.invoiceNumber, shouldDirty: true, shouldTouch: true });
                       }}
                       onBlur={() => {
                         const trimmed = invoiceNumber.trim();
@@ -1196,8 +1746,8 @@ export default function CreateInvoiceDashboard() {
                         trigger("invoiceNumber");
                       }}
                     />
-                    {errors.invoiceNumber && (
-                      <span className={styles.fieldError}>{errors.invoiceNumber.message}</span>
+                    {shouldShowFormError("invoiceNumber") && (
+                      <span className={styles.fieldError} role="alert">{errors.invoiceNumber?.message}</span>
                     )}
                   </div>
 
@@ -1209,8 +1759,8 @@ export default function CreateInvoiceDashboard() {
                       displayValue={issueDate ? formatDate(issueDate) : "Today"}
                       onChange={(val) => {
                         setIssueDate(val);
-                        setValue("issueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                        trigger(["issueDate", "dueDate"]);
+                        setValue("issueDate", val, { shouldValidate: isSubmitted || touchedFields.issueDate, shouldDirty: true, shouldTouch: true });
+                        if (isSubmitted || touchedFields.issueDate || touchedFields.dueDate) trigger(["issueDate", "dueDate"]);
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
@@ -1218,8 +1768,8 @@ export default function CreateInvoiceDashboard() {
                       placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
-                    {errors.issueDate && (
-                      <span className={styles.fieldError}>{errors.issueDate.message}</span>
+                    {shouldShowFormError("issueDate") && (
+                      <span className={styles.fieldError} role="alert">{errors.issueDate?.message}</span>
                     )}
                   </div>
 
@@ -1232,8 +1782,8 @@ export default function CreateInvoiceDashboard() {
                       minIso={issueDate || undefined}
                       onChange={(val) => {
                         setDueDate(val);
-                        setValue("dueDate", val, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                        trigger("dueDate");
+                        setValue("dueDate", val, { shouldValidate: isSubmitted || touchedFields.dueDate, shouldDirty: true, shouldTouch: true });
+                        if (isSubmitted || touchedFields.dueDate) trigger("dueDate");
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
@@ -1264,8 +1814,8 @@ export default function CreateInvoiceDashboard() {
                         Net 30
                       </button>
                     </div>
-                    {errors.dueDate && (
-                      <span className={styles.fieldError}>{errors.dueDate.message}</span>
+                    {shouldShowFormError("dueDate") && (
+                      <span className={styles.fieldError} role="alert">{errors.dueDate?.message}</span>
                     )}
                   </div>
                 </div>
@@ -1332,15 +1882,16 @@ export default function CreateInvoiceDashboard() {
                             type="number"
                             aria-label="Quantity"
                             min="1"
+                            max={MAX_QUANTITY}
                             style={{ textAlign: "center" }}
                             placeholder={defaultQtyPlaceholder}
-                            className={styles.textInput}
+                            className={`${styles.textInput} ${styles.qtyInput}`}
                             value={item.quantity === 0 ? "" : item.quantity}
                             onChange={(e) =>
                               handleUpdateItem(
                                 item.id,
                                 "quantity",
-                                e.target.value === "" ? 0 : Math.max(1, Number(e.target.value) || 0)
+                                e.target.value === "" ? 0 : Math.max(1, Math.min(MAX_QUANTITY, Number(e.target.value) || 0))
                               )
                             }
                           />
@@ -1364,7 +1915,7 @@ export default function CreateInvoiceDashboard() {
                             />
                           </div>
                           <span className={isRowEmpty ? styles.itemAmountPlaceholder : styles.itemAmount}>
-                            {isRowEmpty ? defaultAmountDisplay : `${currencySymbol}${rowTotal.toFixed(2)}`}
+                            {isRowEmpty ? defaultAmountDisplay : displayMoney(rowTotal)}
                           </span>
                           <button
                             type="button"
@@ -1454,11 +2005,11 @@ export default function CreateInvoiceDashboard() {
                         id="discount-fixed-input"
                         type="number"
                         min="0"
-                        step="0.01"
-                        className={styles.textInput}
+                        step="any"
+                        className={`${styles.textInput} ${styles.discountInputField}`}
                         aria-label="Fixed discount amount"
-                        value={discountPercent}
-                        onChange={(event) => setDiscountPercent(Math.max(0, Number(event.target.value)))}
+                        value={discountPercent === 0 ? "" : discountPercent}
+                        onChange={(event) => setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0))}
                       />
                     )}
                   </div>
@@ -1497,12 +2048,11 @@ export default function CreateInvoiceDashboard() {
                         id="payment-terms-select"
                         className={styles.selectInput}
                         value={paymentTerms}
-                        onChange={(e) => setPaymentTerms(e.target.value)}
+                        onChange={(e) => applyPaymentTerm(e.target.value)}
                       >
-                        <option value="Net 14 days">Net 14 days</option>
-                        <option value="Due on receipt">Due on receipt</option>
-                        <option value="Net 30 days">Net 30 days</option>
-                        <option value="Net 60 days">Net 60 days</option>
+                        {PAYMENT_TERMS.map((term) => (
+                          <option key={term.label} value={term.label}>{term.label}</option>
+                        ))}
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
@@ -1532,11 +2082,15 @@ export default function CreateInvoiceDashboard() {
                   <label htmlFor="notes-textarea" className={styles.fieldLabel}>Note to client</label>
                   <textarea
                     id="notes-textarea"
-                    rows={2}
+                    rows={3}
+                    maxLength={500}
                     placeholder="Add a note for your client"
                     className={styles.textareaInput}
                     value={noteToClient}
-                    onChange={(e) => setNoteToClient(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value.slice(0, 500).replace(/\n{3,}/g, "\n\n");
+                      setNoteToClient(next);
+                    }}
                   />
                 </div>
               </section>
@@ -1581,7 +2135,10 @@ export default function CreateInvoiceDashboard() {
                     <div>
                       <div className={styles.paperMetaLabel}>BILL TO</div>
                       <div className={styles.paperMetaVal}>{selectedClient.name}</div>
-                      <div className={styles.paperMetaSub}>{selectedClient.email}</div>
+                      {selectedClient.company ? <div className={styles.paperMetaSub}>{selectedClient.company}</div> : null}
+                      {selectedClient.email ? <div className={styles.paperMetaSub}>{selectedClient.email}</div> : null}
+                      {selectedClient.phone ? <div className={styles.paperMetaSub}>{selectedClient.phone}</div> : null}
+                      {clientAddressWithCountry ? <div className={styles.paperMetaSub}>{clientAddressWithCountry}</div> : null}
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div className={styles.paperMetaVal}>
@@ -1599,7 +2156,8 @@ export default function CreateInvoiceDashboard() {
                   {/* Items Preview */}
                   <div className={styles.paperTable}>
                     <div className={styles.paperTableHeader}>
-                      <span>DESCRIPTION</span>
+                      <span>ITEM</span>
+                      <span>QTY</span>
                       <span>AMOUNT</span>
                     </div>
                     {items.map((it) => {
@@ -1607,10 +2165,12 @@ export default function CreateInvoiceDashboard() {
                       const rowTotal = it.rate > 0 ? q * it.rate : 0;
                       return (
                         <div key={it.id} className={styles.paperTableRow}>
-                          <span className={!it.description.trim() ? styles.paperItemEmpty : undefined}>
-                            {it.description.trim() || "⚠ Item name required"}
-                          </span>
-                          <strong>{currencySymbol}{rowTotal.toFixed(2)}</strong>
+                          <div className={!it.description.trim() ? styles.paperItemEmpty : styles.paperItemCell}>
+                            <span className={styles.paperItemName}>{it.description.trim() || "⚠ Item name required"}</span>
+                            {it.subDescription?.trim() ? <span className={styles.paperItemDesc}>{it.subDescription.trim()}</span> : null}
+                          </div>
+                          <span>{q}</span>
+                          <strong>{displayMoney(rowTotal)}</strong>
                         </div>
                       );
                     })}
@@ -1621,18 +2181,18 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.paperBreakdown}>
                       <div className={styles.paperBreakdownRow}>
                         <span>Subtotal</span>
-                        <span>{currencySymbol}{subtotal.toFixed(2)}</span>
+                        <span>{displayMoney(subtotal)}</span>
                       </div>
                       {discountPercent > 0 && (
                         <div className={styles.paperBreakdownRow}>
-                          <span>Discount ({discountType === "FIXED" ? `${currencySymbol}${discountPercent.toFixed(2)}` : `${discountPercent}%`})</span>
-                          <span>−{currencySymbol}{discountAmount.toFixed(2)}</span>
+                          <span>Discount ({discountType === "FIXED" ? displayMoney(discountPercent) : `${discountPercent}%`})</span>
+                          <span>−{displayMoney(discountAmount)}</span>
                         </div>
                       )}
                       {taxPercent > 0 && (
                         <div className={styles.paperBreakdownRow}>
-                          <span>Tax ({taxPercent}%)</span>
-                          <span>+{currencySymbol}{taxAmount.toFixed(2)}</span>
+                          <span>{taxLabel.trim() || "Tax"} ({taxPercent}%)</span>
+                          <span>+{displayMoney(taxAmount)}</span>
                         </div>
                       )}
                     </div>
@@ -1642,13 +2202,20 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.paperTotalRow}>
                     <span className={styles.paperTotalLabel}>Total due</span>
                     <span className={styles.paperTotalValue}>
-                      {currencySymbol}{totalDue.toFixed(2)}
+                      {displayMoney(totalDue)}
                     </span>
                   </div>
 
                   {/* Footer note */}
                   <div className={styles.paperFooterNote}>
-                    {noteToClient}
+                    <div className={styles.paperNotes}>
+                      <p className={styles.paperNotesLabel}>Payment</p>
+                      <p className={styles.paperNotesBody}>{[paymentTerms, paymentMethod].filter(Boolean).join(" · ") || "—"}</p>
+                    </div>
+                    <div className={styles.paperNotes}>
+                      <p className={styles.paperNotesLabel}>Note to client</p>
+                      <p className={styles.paperNotesBody}>{noteToClient.trim() ? noteToClient.replace(/\n{3,}/g, "\n\n") : "—"}</p>
+                    </div>
                   </div>
                 </div>
               </section>
@@ -1713,7 +2280,6 @@ export default function CreateInvoiceDashboard() {
                     onChange={(e) => {
                       const preset = getInvoiceFontPreset(e.target.value);
                       setFontPreset(preset.id);
-                      setAccentColor(preset.accent);
                     }}
                   >
                     <option value="studio">Aclonica</option>
@@ -1820,10 +2386,14 @@ export default function CreateInvoiceDashboard() {
                   type="text"
                   maxLength={255}
                   placeholder="Street address"
-                  className={styles.textInput}
+                  className={`${styles.textInput} ${clientErrors.address ? styles.inputError : ""}`}
                   value={newClientAddress}
-                  onChange={(event) => setNewClientAddress(event.target.value)}
+                  onChange={(event) => {
+                    setNewClientAddress(event.target.value.slice(0, 255));
+                    if (clientErrors.address) setClientErrors((prev) => ({ ...prev, address: undefined }));
+                  }}
                 />
+                {clientErrors.address ? <span className={styles.fieldErrorMessage}>{clientErrors.address}</span> : null}
               </div>
 
               <div className={styles.fieldGroup}>
@@ -1831,12 +2401,24 @@ export default function CreateInvoiceDashboard() {
                 <input
                   type="tel"
                   maxLength={20}
+                  inputMode="tel"
                   placeholder="+1234567890"
-                  className={styles.textInput}
+                  className={`${styles.textInput} ${clientErrors.phone ? styles.inputError : ""}`}
                   value={newClientPhone}
                   onChange={(event) => {
-                    setNewClientPhone(event.target.value);
+                    const sanitized = event.target.value.replace(/[^\d+\s()-]/g, "").slice(0, 20);
+                    setNewClientPhone(sanitized);
                     if (clientErrors.phone) setClientErrors((prev) => ({ ...prev, phone: undefined }));
+                  }}
+                  onBlur={() => {
+                    const normalized = newClientPhone.trim().replace(/[\s()-]/g, "");
+                    if (!normalized) return;
+                    const country = COUNTRIES.find((c) => c.name.toLowerCase() === newClientCountry.trim().toLowerCase());
+                    if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
+                      setClientErrors((prev) => ({ ...prev, phone: country ? `Enter a valid phone number starting with +${country.dialCode}.` : "Select a country or use +country code." }));
+                    } else if (country && !normalized.startsWith(`+${country.dialCode}`)) {
+                      setClientErrors((prev) => ({ ...prev, phone: `Phone number must match selected country code +${country.dialCode}.` }));
+                    }
                   }}
                 />
                 {clientErrors.phone && (
@@ -1888,16 +2470,16 @@ export default function CreateInvoiceDashboard() {
                       {filteredCountries.length > 0 ? (
                         filteredCountries.map((country) => (
                           <button
-                            key={country}
+                            key={country.iso2}
                             type="button"
-                            className={`${styles.countryOption} ${newClientCountry.toLowerCase() === country.toLowerCase() ? styles.countryOptionActive : ""}`}
+                            className={`${styles.countryOption} ${newClientCountry.toLowerCase() === country.name.toLowerCase() ? styles.countryOptionActive : ""}`}
                             onClick={() => {
-                              setNewClientCountry(country);
+                              setNewClientCountry(country.name);
                               setIsCountryDropdownOpen(false);
                             }}
                           >
-                            <span>{country}</span>
-                            {newClientCountry.toLowerCase() === country.toLowerCase() && (
+                            <span>{country.name}</span>
+                            {newClientCountry.toLowerCase() === country.name.toLowerCase() && (
                               <span className={styles.countryCheckmark}>✓</span>
                             )}
                           </button>
@@ -1969,6 +2551,9 @@ export default function CreateInvoiceDashboard() {
               invoice={previewInvoice}
               calculation={previewCalculation}
               autoDownload={autoDownloadPdf}
+              fallbackTheme={invoiceThemeSelection}
+              taxLabel={taxLabel}
+              workspaceInitials={workspaceInfo.initials}
             />
           </div>
         </div>

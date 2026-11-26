@@ -28,11 +28,9 @@ export default function CtaBanner() {
           a better presentation.
         </p>
       </div>
-      <motion.a
-        className="button-gold cta-button"
+      <a
+        className="button-gold cta-button button-arrow"
         href="/login"
-        whileHover={reduceMotion ? undefined : { scale: 1.025 }}
-        whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       >
         <span>Get Started Free - No Credit Card Required</span>
         <img
@@ -41,7 +39,7 @@ export default function CtaBanner() {
           height="24"
           alt=""
         />
-      </motion.a>
+      </a>
     </motion.section>
   );
 }

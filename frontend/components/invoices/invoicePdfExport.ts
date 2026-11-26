@@ -66,16 +66,16 @@ function createPdfOptions(
     image: { type: "jpeg", quality: 0.98 },
     html2canvas: {
       backgroundColor,
-      scale: 2,
+      scale: 3,
       useCORS: true,
       windowWidth: 794,
-      windowHeight: 0,
+      windowHeight: 1123,
       scrollX: 0,
       scrollY: 0,
     },
     jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     pagebreak: {
-      mode: ["avoid-all", "css"],
+      mode: ["css"],
       avoid: [".itemsTable tbody tr", ".documentTotals > div", ".documentFooter"],
     },
   };

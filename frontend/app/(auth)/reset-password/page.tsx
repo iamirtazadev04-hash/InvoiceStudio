@@ -3,8 +3,8 @@ import AuthShell from "../../../components/auth/AuthShell";
 import ResetPasswordForm from "../../../components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Choose a new password | Invoice Studio",
-  description: "Set a new secure password for your Invoice Studio account.",
+  title: "Choose a new password | Invoice XD",
+  description: "Set a new secure password for your Invoice XD account.",
 };
 
 type ResetPasswordPageProps = {

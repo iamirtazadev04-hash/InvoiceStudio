@@ -15,12 +15,15 @@ import {
   type ClientSummary,
   type CreateClientInput,
 } from "../../lib/api/clients";
-import { getAccessToken, logoutAuthUser } from "../../lib/auth/auth-api";
+import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+import AppProfileMenu from "../layout/AppProfileMenu";
+import SignOutButton from "../layout/SignOutButton";
 
 const PAGE_SIZE = 10;
 
@@ -74,12 +77,104 @@ function statusClass(status: ClientStatus): string {
   return styles.statusNeutral;
 }
 
+function moneyValue(value: string | number | null | undefined): number {
+  const parsed = typeof value === "number" ? value : Number(value ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function timestamp(value: string | null | undefined): number {
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function invoiceClientKey(invoice: InvoiceSummary): string {
+  const email = invoice.clientEmail?.trim().toLowerCase();
+  if (email) return `email:${email}`;
+  const name = invoice.clientName?.trim().toLowerCase() || "unnamed";
+  const company = invoice.clientCompany?.trim().toLowerCase() || "";
+  return `name:${name}|company:${company}`;
+}
+
+function snapshotId(key: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `snapshot-${(hash >>> 0).toString(16)}`;
+}
+
+function clientsFromInvoices(invoices: InvoiceSummary[]): ClientSummary[] {
+  const groups = new Map<string, InvoiceSummary[]>();
+  for (const invoice of invoices) {
+    if (!invoice.clientName?.trim()) continue;
+    const key = invoiceClientKey(invoice);
+    const group = groups.get(key) ?? [];
+    group.push(invoice);
+    groups.set(key, group);
+  }
+
+  return Array.from(groups.entries())
+    .map(([key, group]) => {
+      const first = group[0]!;
+      const billed = group.filter((invoice) =>
+        ["SENT", "VIEWED", "OVERDUE", "PAID"].includes(invoice.status),
+      );
+      const unpaid = group.filter((invoice) =>
+        ["SENT", "VIEWED", "OVERDUE"].includes(invoice.status),
+      );
+      const overdue = group.filter((invoice) => {
+        if (invoice.status === "OVERDUE") return true;
+        if (invoice.status !== "SENT" && invoice.status !== "VIEWED") return false;
+        return timestamp(invoice.dueAt) < Date.now();
+      });
+      const dates = group
+        .map((invoice) => timestamp(invoice.issuedAt) || timestamp(invoice.createdAt))
+        .filter((value) => value > 0);
+      const latest = dates.length ? Math.max(...dates) : 0;
+      const earliest = dates.length ? Math.min(...dates) : 0;
+
+      return {
+        id: snapshotId(key),
+        organizationId: "",
+        name: first.clientName,
+        company: first.clientCompany ?? null,
+        email: first.clientEmail ?? null,
+        phone: first.clientPhone ?? null,
+        address: first.clientAddress ?? null,
+        currency: first.currency || "USD",
+        taxId: null,
+        notes: null,
+        invoiceCount: group.length,
+        totalBilled: Number(
+          billed.reduce((total, invoice) => total + moneyValue(invoice.totalAmount), 0).toFixed(2),
+        ),
+        outstanding: Number(
+          unpaid.reduce((total, invoice) => total + moneyValue(invoice.balanceDue), 0).toFixed(2),
+        ),
+        lastInvoiceAt: latest ? new Date(latest).toISOString() : null,
+        status: (overdue.length ? "OVERDUE" : "ACTIVE") as ClientStatus,
+        createdAt: earliest ? new Date(earliest).toISOString() : new Date().toISOString(),
+        updatedAt: latest ? new Date(latest).toISOString() : new Date().toISOString(),
+        isSnapshot: true,
+      };
+    })
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export default function ClientsDashboard() {
   const router = useRouter();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
-  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
+  useEffect(() => {
+    const cached = getCachedAuthUser();
+    if (!cached) return;
+    if (cached.fullName) setUserName(cached.fullName);
+    if (cached.photoURL) setUserPhotoURL(cached.photoURL);
+  }, []);
   const [userRole, setUserRole] = useState("");
 
   const [clients, setClients] = useState<ClientSummary[]>([]);
@@ -152,21 +247,25 @@ export default function ClientsDashboard() {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchQuery);
       setPage(1);
-    }, 300);
+    }, 200);
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
   const loadClients = useCallback(
     async (signal?: AbortSignal) => {
-      if (!getAccessToken()) {
-        setLoading(false);
-        setLoadError("Your session has expired. Please sign in again.");
-        return;
-      }
       let aborted = false;
       setLoading(true);
       setLoadError("");
+      setClients([]);
       try {
+        const session = await restoreAuthSession().catch(() => null);
+        if (!session?.accessToken) {
+          setSummary(null);
+          setTotal(0);
+          setLoadError("Your session has expired. Please sign in again.");
+          return;
+        }
+
         const directory = await fetchClientDirectory(
           {
             search: debouncedSearch,
@@ -176,14 +275,41 @@ export default function ClientsDashboard() {
           },
           signal,
         );
-        setClients(directory.items);
-        setSummary(directory.summary);
-        setTotal(directory.total);
+
+        let items = directory.items;
+        let summary = directory.summary;
+        let totalCount = directory.total;
+        if (items.length === 0 && !debouncedSearch.trim() && statusFilter === "ALL") {
+          const invoices = await listInvoices(signal).catch(() => []);
+          const derived = clientsFromInvoices(invoices);
+          if (derived.length > 0) {
+            items = derived.slice(0, PAGE_SIZE);
+            summary = {
+              ...summary,
+              totalClients: derived.length,
+              totalBilled: Number(
+                derived.reduce((sum, client) => sum + client.totalBilled, 0).toFixed(2),
+              ),
+              outstanding: Number(
+                derived.reduce((sum, client) => sum + client.outstanding, 0).toFixed(2),
+              ),
+              overdueClients: derived.filter((client) => client.status === "OVERDUE").length,
+            };
+            totalCount = derived.length;
+          }
+        }
+
+        setClients(items);
+        setSummary(summary);
+        setTotal(totalCount);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           aborted = true;
           return;
         }
+        setClients([]);
+        setSummary(null);
+        setTotal(0);
         setLoadError(
           error instanceof Error ? error.message : "Could not load clients. Please retry.",
         );
@@ -202,10 +328,8 @@ export default function ClientsDashboard() {
 
   useEffect(() => {
     const refresh = () => setRetryKey((key) => key + 1);
-    window.addEventListener("client-data-changed", refresh);
     window.addEventListener("invoice-data-changed", refresh);
     return () => {
-      window.removeEventListener("client-data-changed", refresh);
       window.removeEventListener("invoice-data-changed", refresh);
     };
   }, []);
@@ -305,10 +429,15 @@ export default function ClientsDashboard() {
         setToast("Client updated.");
       } else {
         await createClient(dto);
+        setSearchQuery("");
+        setDebouncedSearch("");
+        setStatusFilter("ALL");
+        setPage(1);
         setToast("Client added.");
       }
       setModalMode(null);
       setSelectedClient(null);
+      setRetryKey((key) => key + 1);
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : "Could not save the client. Please retry.",
@@ -331,6 +460,7 @@ export default function ClientsDashboard() {
       await deleteClient(deleteTarget.id);
       setDeleteTarget(null);
       setToast("Client deleted.");
+      setRetryKey((key) => key + 1);
     } catch (error) {
       setDeleteError(
         error instanceof Error ? error.message : "Could not delete the client. Please retry.",
@@ -341,6 +471,10 @@ export default function ClientsDashboard() {
   }
 
   function handleExport() {
+    if (loading || loadError || clients.length === 0) {
+      setToast("No clients to export yet.");
+      return;
+    }
     const escape = (value: string | number | null | undefined) =>
       `"${String(value ?? "").replace(/"/g, '""')}"`;
     const header = [
@@ -381,6 +515,7 @@ export default function ClientsDashboard() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    setToast("Client directory exported.");
   }
 
   const readOnly = modalMode === "view";
@@ -412,13 +547,13 @@ export default function ClientsDashboard() {
             </button>
           </div>
 
-          <button type="button" className={styles.workspaceCard}>
+          <div className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-          </button>
+          </div>
 
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
@@ -457,11 +592,14 @@ export default function ClientsDashboard() {
 
           <div className={styles.quickGuideCard}>
             <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
-            <h4>Quick start guide</h4>
+            <h4>Quick Start Guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
             <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
               <span>Open guide</span>
-              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
+              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -473,22 +611,7 @@ export default function ClientsDashboard() {
               <strong title={userName}>{formatOwnerName(userName)}</strong>
               <small>{userRole || "Owner"}</small>
             </div>
-            <button
-              type="button"
-              className={styles.profileLogoutBtn}
-              aria-label="Logout"
-              title="Logout"
-              onClick={async () => {
-                await logoutAuthUser();
-                router.replace("/login");
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
+            <SignOutButton className={styles.profileLogoutBtn} />
           </div>
         </div>
       </aside>
@@ -508,11 +631,12 @@ export default function ClientsDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
-              <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName}</span>
-              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
-            </button>
+            <AppProfileMenu
+              triggerClassName={styles.profileMenu}
+              avatarClassName={styles.profileMenuAvatar}
+              name={userName}
+              photoURL={userPhotoURL}
+            />
           </div>
         </header>
 
@@ -541,7 +665,9 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>{summary?.totalClients ?? 0}</div>
+                <div className={styles.metricValue}>
+                  {loading ? <span className={styles.metricSkeleton} /> : summary?.totalClients ?? 0}
+                </div>
                 <div className={styles.metricSubtext}>In your workspace</div>
               </div>
             </div>
@@ -556,7 +682,9 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>{formatMoney(summary?.totalBilled ?? 0)}</div>
+                <div className={styles.metricValue}>
+                  {loading ? <span className={styles.metricSkeleton} /> : formatMoney(summary?.totalBilled ?? 0)}
+                </div>
                 <div className={styles.metricSubtext}>Across your client portfolio</div>
               </div>
             </div>
@@ -571,9 +699,17 @@ export default function ClientsDashboard() {
                 </div>
               </div>
               <div>
-                <div className={styles.metricValue}>{formatMoney(summary?.outstanding ?? 0)}</div>
+                <div className={styles.metricValue}>
+                  {loading ? <span className={styles.metricSkeleton} /> : formatMoney(summary?.outstanding ?? 0)}
+                </div>
                 <div className={styles.metricSubtext}>
-                  {summary?.overdueClients ?? 0} overdue {summary?.overdueClients === 1 ? "client" : "clients"}
+                  {loading ? (
+                    <span className={styles.metricSkeleton} />
+                  ) : (
+                    <>
+                      {summary?.overdueClients ?? 0} overdue {summary?.overdueClients === 1 ? "client" : "clients"}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -692,9 +828,15 @@ export default function ClientsDashboard() {
                         <td>
                           <div className={styles.rowActions}>
                             <button type="button" className={styles.linkBtn} onClick={() => openClientModal(client, "view")}>View</button>
-                            <button type="button" className={styles.linkBtn} onClick={() => openClientModal(client, "edit")}>Edit</button>
-                            <button type="button" className={styles.linkBtn} onClick={() => router.push(`/create?clientId=${client.id}`)}>Invoice</button>
-                            <button type="button" className={styles.dangerBtn} onClick={() => { setDeleteTarget(client); setDeleteError(""); }}>Delete</button>
+                            {client.isSnapshot ? (
+                              <span className={styles.clientEmail}>Invoice record</span>
+                            ) : (
+                              <>
+                                <button type="button" className={styles.linkBtn} onClick={() => openClientModal(client, "edit")}>Edit</button>
+                                <button type="button" className={styles.linkBtn} onClick={() => router.push(`/create?clientId=${client.id}`)}>Invoice</button>
+                                <button type="button" className={styles.dangerBtn} onClick={() => { setDeleteTarget(client); setDeleteError(""); }}>Delete</button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -705,7 +847,7 @@ export default function ClientsDashboard() {
             </div>
 
             <div className={styles.tableFooter}>
-              <button type="button" className={styles.exportBtn} onClick={handleExport} disabled={clients.length === 0}>
+              <button type="button" className={styles.exportBtn} onClick={handleExport} disabled={loading || !!loadError || clients.length === 0}>
                 Export client directory
               </button>
               <div className={styles.pagination}>

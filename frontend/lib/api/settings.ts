@@ -1,8 +1,9 @@
 import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
+import { cachedRequest, invalidateRequestCache } from "./request-cache";
 import { SessionExpiredError } from "../../services/settings";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://3.105.123.95:4000/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://staging.invoicexd.com/api/v1"
 ).replace(/\/+$/, "");
 
 export interface UserProfile {
@@ -38,46 +39,47 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     const { user, accessToken } = session;
     const name = user.fullName.trim() || user.email.split("@")[0];
 
-    let orgName: string | undefined;
-    let organizationId: string | undefined;
-    let organizationRole: string | undefined;
-    try {
-      const orgRes = await fetch(`${API_BASE_URL}/organizations`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        credentials: "include",
-      });
-      if (orgRes.ok) {
-        const organizations: unknown = await orgRes.json();
-        if (Array.isArray(organizations)) {
-          const currentMembership = organizations.find(
-            (entry: unknown) => isRecord(entry) && isRecord(entry.organization),
-          );
-          if (isRecord(currentMembership)) {
-            const organization = currentMembership.organization;
-            const role = currentMembership.role;
-            if (isRecord(organization)) {
-              if (typeof organization.id === "string") organizationId = organization.id;
-              if (typeof organization.name === "string") orgName = organization.name;
-            }
-            if (isRecord(role)) {
-              if (typeof role.code === "string") organizationRole = role.code;
-              else if (typeof role.name === "string") organizationRole = role.name;
+    const org = await cachedRequest(`profile-org:${user.id}`, async () => {
+      let orgName: string | undefined;
+      let organizationId: string | undefined;
+      let organizationRole: string | undefined;
+      try {
+        const orgRes = await fetch(`${API_BASE_URL}/organizations`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          credentials: "include",
+        });
+        if (orgRes.ok) {
+          const organizations: unknown = await orgRes.json();
+          if (Array.isArray(organizations)) {
+            const currentMembership = organizations.find(
+              (entry: unknown) => isRecord(entry) && isRecord(entry.organization),
+            );
+            if (isRecord(currentMembership)) {
+              const organization = currentMembership.organization;
+              const role = currentMembership.role;
+              if (isRecord(organization)) {
+                if (typeof organization.id === "string") organizationId = organization.id;
+                if (typeof organization.name === "string") orgName = organization.name;
+              }
+              if (isRecord(role)) {
+                if (typeof role.code === "string") organizationRole = role.code;
+                else if (typeof role.name === "string") organizationRole = role.name;
+              }
             }
           }
         }
+      } catch {
+        orgName = undefined;
       }
-    } catch {
-      orgName = undefined;
-    }
+      return { organizationId, organizationName: orgName, organizationRole };
+    });
 
     return {
       userId: user.id,
       email: user.email,
       name,
       photoURL: user.photoURL,
-      organizationId,
-      organizationName: orgName,
-      organizationRole,
+      ...org,
     };
   } catch {
     return null;

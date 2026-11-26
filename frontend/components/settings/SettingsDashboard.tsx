@@ -9,7 +9,7 @@ import {
   updateOrganizationName,
   type UserProfile,
 } from "../../lib/api/settings";
-import { clearAuthSession, logoutAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import {
   getSettings,
@@ -20,6 +20,8 @@ import {
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
 import BrandLogo from "../ui/BrandLogo";
+import AppProfileMenu from "../layout/AppProfileMenu";
+import SignOutButton from "../layout/SignOutButton";
 
 type SettingsForm = {
   businessName: string;
@@ -45,6 +47,35 @@ const EMPTY_FORM: SettingsForm = {
   defaultNotes: "",
 };
 
+const CURRENCY_OPTIONS = [
+  { code: "USD", label: "USD ($) — US Dollar" },
+  { code: "PKR", label: "PKR (Rs) — Pakistani Rupee" },
+  { code: "EUR", label: "EUR (€) — Euro" },
+  { code: "GBP", label: "GBP (£) — British Pound" },
+  { code: "INR", label: "INR (₹) — Indian Rupee" },
+  { code: "CAD", label: "CAD ($) — Canadian Dollar" },
+  { code: "AUD", label: "AUD ($) — Australian Dollar" },
+  { code: "AED", label: "AED (د.إ) — UAE Dirham" },
+  { code: "SAR", label: "SAR (﷼) — Saudi Riyal" },
+  { code: "JPY", label: "JPY (¥) — Japanese Yen" },
+  { code: "CNY", label: "CNY (¥) — Chinese Yuan" },
+  { code: "CHF", label: "CHF (Fr) — Swiss Franc" },
+  { code: "SGD", label: "SGD ($) — Singapore Dollar" },
+  { code: "NZD", label: "NZD ($) — New Zealand Dollar" },
+  { code: "BRL", label: "BRL (R$) — Brazilian Real" },
+  { code: "ZAR", label: "ZAR (R) — South African Rand" },
+];
+
+const FIELD_LIMITS = {
+  businessName: 100,
+  businessEmail: 320,
+  phone: 20,
+  address: 200,
+  taxId: 20,
+  invoicePrefix: 10,
+  defaultNotes: 500,
+} as const;
+
 function formFromSettings(settings: WorkspaceSettingsData, businessName: string): SettingsForm {
   const rate = settings.defaultTaxRate ?? 0;
   return {
@@ -65,29 +96,56 @@ function percentToFraction(value: string): number {
   return Math.round((percent / 100 + Number.EPSILON) * 1_000_000) / 1_000_000;
 }
 
+function sanitizePhone(value: string): string {
+  return value.replace(/[^\d+\-().\s]/g, "").slice(0, FIELD_LIMITS.phone);
+}
+
+function sanitizePrefix(value: string): string {
+  return value.replace(/[^A-Za-z0-9-]/g, "").slice(0, FIELD_LIMITS.invoicePrefix);
+}
+
+function sanitizeTaxId(value: string): string {
+  return value.replace(/[^A-Za-z0-9-]/g, "").slice(0, FIELD_LIMITS.taxId);
+}
+
 function validateForm(form: SettingsForm): Record<string, string> {
   const errors: Record<string, string> = {};
   const businessName = form.businessName.trim();
   const businessEmail = form.businessEmail.trim();
+  const phone = form.phone.trim();
+  const taxId = form.taxId.trim();
+  const prefix = form.invoicePrefix.trim();
   const percent = form.taxRatePercent.trim();
 
   if (!businessName) errors.businessName = "Business name is required.";
-  else if (businessName.length > 160) errors.businessName = "Business name is too long.";
+  else if (businessName.length > FIELD_LIMITS.businessName) errors.businessName = `Business name must be ${FIELD_LIMITS.businessName} characters or fewer.`;
   if (businessEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(businessEmail)) {
     errors.businessEmail = "Enter a valid email address.";
   }
-  if (businessEmail.length > 320) errors.businessEmail = "Email address is too long.";
-  if (form.phone.trim().length > 50) errors.phone = "Phone number is too long.";
-  if (form.address.trim().length > 4000) errors.address = "Address is too long.";
-  if (form.taxId.trim().length > 100) errors.taxId = "Tax ID is too long.";
+  if (businessEmail.length > FIELD_LIMITS.businessEmail) errors.businessEmail = `Email address must be ${FIELD_LIMITS.businessEmail} characters or fewer.`;
+  if (phone && !/^[+()\-\s\d.]+$/.test(phone)) {
+    errors.phone = "Phone number can only contain digits, spaces, +, -, (, ), and periods.";
+  } else if (phone && phone.replace(/\D/g, "").length < 7) {
+    errors.phone = "Enter a valid phone number.";
+  }
+  if (phone.length > FIELD_LIMITS.phone) errors.phone = `Phone number must be ${FIELD_LIMITS.phone} characters or fewer.`;
+  if (form.address.trim().length > FIELD_LIMITS.address) errors.address = `Address must be ${FIELD_LIMITS.address} characters or fewer.`;
+  if (taxId && !/^[A-Za-z0-9-]+$/.test(taxId)) {
+    errors.taxId = "Tax ID can only contain letters, digits, and hyphens.";
+  }
+  if (taxId.length > FIELD_LIMITS.taxId) errors.taxId = `Tax ID must be ${FIELD_LIMITS.taxId} characters or fewer.`;
   if (!/^[A-Z]{3}$/.test(form.currency)) {
     errors.currency = "Use a three-letter currency code, for example USD.";
   }
-  if (!/^\d+(\.\d{1,4})?$/.test(percent) || Number(percent) > 100) {
-    errors.taxRatePercent = "Enter a tax rate from 0 to 100, for example 20.";
+  if (percent === "") errors.taxRatePercent = "Enter a value between 0 and 100.";
+  else if (!/^\d+(\.\d{1,4})?$/.test(percent) || Number(percent) < 0 || Number(percent) > 100) {
+    errors.taxRatePercent = "Enter a value between 0 and 100.";
   }
-  if (form.invoicePrefix.trim().length > 32) errors.invoicePrefix = "Prefix is too long.";
-  if (form.defaultNotes.trim().length > 4000) errors.defaultNotes = "Notes are too long.";
+  if (prefix && !/^[A-Za-z0-9-]+$/.test(prefix)) {
+    errors.invoicePrefix = "Prefix can only contain letters, digits, and hyphens.";
+  }
+  if (prefix.length > FIELD_LIMITS.invoicePrefix) errors.invoicePrefix = `Prefix must be ${FIELD_LIMITS.invoicePrefix} characters or fewer.`;
+  if (form.defaultNotes.trim().length > FIELD_LIMITS.defaultNotes) errors.defaultNotes = `Notes must be ${FIELD_LIMITS.defaultNotes} characters or fewer.`;
   return errors;
 }
 
@@ -96,7 +154,13 @@ export default function SettingsDashboard() {
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
-  const [userPhotoURL, setUserPhotoURL] = useState<string>();
+  const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
+  useEffect(() => {
+    const cached = getCachedAuthUser();
+    if (!cached) return;
+    if (cached.fullName) setUserName(cached.fullName);
+    if (cached.photoURL) setUserPhotoURL(cached.photoURL);
+  }, []);
   const [userRole, setUserRole] = useState("");
   const [organizationId, setOrganizationId] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -117,6 +181,25 @@ export default function SettingsDashboard() {
       setSidebarCollapsed(false);
     }
   }, []);
+
+  const normalizedRole = userRole.toLowerCase();
+  const readOnly = !normalizedRole.includes("owner") && !normalizedRole.includes("admin");
+  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+
+  const workspaceInfo = useMemo(
+    () => formatWorkspaceDisplay(workspaceName, userName),
+    [workspaceName, userName],
+  );
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
 
   function toggleSidebarCollapsed() {
     setSidebarCollapsed((prev) => {
@@ -166,8 +249,8 @@ export default function SettingsDashboard() {
       if (profileRes.status === "fulfilled" && profileRes.value) {
         const profile: UserProfile = profileRes.value;
         orgName = profile.organizationName ?? "";
-        setUserName(profile.name ?? "");
-        setUserPhotoURL(profile.photoURL);
+        if (profile.name) setUserName(profile.name);
+        if (profile.photoURL) setUserPhotoURL(profile.photoURL);
         setUserRole(profile.organizationRole ?? "");
         setOrganizationId(profile.organizationId ?? "");
         setWorkspaceName(orgName);
@@ -191,18 +274,31 @@ export default function SettingsDashboard() {
     };
   }, [router]);
 
-  const normalizedRole = userRole.toLowerCase();
-  const readOnly = !normalizedRole.includes("owner") && !normalizedRole.includes("admin");
-  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
-
-  const workspaceInfo = useMemo(
-    () => formatWorkspaceDisplay(workspaceName, userName),
-    [workspaceName, userName],
-  );
-
   function setField(name: keyof SettingsForm, value: string) {
-    setForm((prev) => ({ ...prev, [name]: value }));
-    setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+    let nextValue = value;
+    if (name === "phone") nextValue = sanitizePhone(value);
+    if (name === "invoicePrefix") nextValue = sanitizePrefix(value);
+    if (name === "taxId") nextValue = sanitizeTaxId(value);
+    if (name === "businessName") nextValue = value.slice(0, FIELD_LIMITS.businessName);
+    if (name === "address") nextValue = value.slice(0, FIELD_LIMITS.address);
+    if (name === "defaultNotes") nextValue = value.slice(0, FIELD_LIMITS.defaultNotes);
+    if (name === "businessEmail") nextValue = value.slice(0, FIELD_LIMITS.businessEmail);
+
+    setForm((prev) => {
+      const next = { ...prev, [name]: nextValue };
+      setFieldErrors((prevErrors) => {
+        const errors = { ...prevErrors };
+        const fieldValidation = validateForm(next);
+        if (fieldValidation[name]) errors[name] = fieldValidation[name];
+        else delete errors[name];
+        return errors;
+      });
+      return next;
+    });
+  }
+
+  function blockNonNumericTaxKeys(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (["e", "E", "+", "-"].includes(event.key)) event.preventDefault();
   }
 
   function fieldError(name: keyof SettingsForm) {
@@ -269,11 +365,29 @@ export default function SettingsDashboard() {
     await save();
   }
 
+  function confirmDiscardUnsavedChanges(): boolean {
+    if (!isDirty) return true;
+    return window.confirm("You have unsaved changes. Discard them?");
+  }
+
   function handleDiscard() {
+    if (!confirmDiscardUnsavedChanges()) return;
     setForm(savedForm);
     setFieldErrors({});
     setErrorMessage(null);
     setSavedNotice(false);
+  }
+
+  function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    if (href === "/settings") {
+      setMobileNavigationOpen(false);
+      return;
+    }
+    if (!confirmDiscardUnsavedChanges()) {
+      event.preventDefault();
+      return;
+    }
+    setMobileNavigationOpen(false);
   }
 
   return (
@@ -303,30 +417,30 @@ export default function SettingsDashboard() {
             </button>
           </div>
 
-          <button type="button" className={styles.workspaceCard}>
+          <div className={styles.workspaceCard}>
             <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
             <div className={styles.workspaceCopy}>
               <small>WORKSPACE</small>
               <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
             </div>
-          </button>
+          </div>
 
           <div className={styles.navGroups}>
             <div className={styles.navGroup}>
               <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/dashboard" className={styles.navLink} title="Dashboard">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/dashboard")} href="/dashboard" className={styles.navLink} title="Dashboard">
                   <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
                   <span>Dashboard</span>
                 </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/create" className={styles.navLink} title="Create Invoice">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/create")} href="/create" className={styles.navLink} title="Create Invoice">
                   <img src="/figma/dashboard/nav-create.svg" alt="" className={styles.navIcon} />
                   <span>Create Invoice</span>
                 </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/clients")} href="/clients" className={styles.navLink} title="Clients">
                   <img src="/figma/dashboard/nav-clients.svg" alt="" className={styles.navIcon} />
                   <span>Clients</span>
                 </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/templates" className={styles.navLink} title="Templates">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/templates")} href="/templates" className={styles.navLink} title="Templates">
                   <img src="/figma/dashboard/nav-templates.svg" alt="" className={styles.navIcon} />
                   <span>Templates</span>
                 </Link>
@@ -334,11 +448,11 @@ export default function SettingsDashboard() {
             </div>
             <div className={styles.navGroup}>
               <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={`${styles.navLink} ${styles.navLinkActive}`} title="Settings">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/settings")} href="/settings" className={`${styles.navLink} ${styles.navLinkActive}`} title="Settings">
                   <img src="/figma/dashboard/nav-settings.svg" alt="" className={styles.navIcon} />
                   <span>Settings</span>
                 </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
+                <Link onClick={(event) => handleSidebarNavigate(event, "/help")} href="/help" className={styles.navLink} title="Help &amp; Support">
                   <img src="/figma/dashboard/nav-help.svg" alt="" className={styles.navIcon} />
                   <span>Help &amp; Support</span>
                 </Link>
@@ -348,11 +462,22 @@ export default function SettingsDashboard() {
 
           <div className={styles.quickGuideCard}>
             <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
-            <h4>Quick start guide</h4>
+            <h4>Quick Start Guide</h4>
             <p>Learn how to send your first invoice in a few minutes</p>
-            <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
+            <button
+              type="button"
+              className={styles.quickGuideBtn}
+              onClick={() => {
+                if (!confirmDiscardUnsavedChanges()) return;
+                setMobileNavigationOpen(false);
+                router.push("/dashboard");
+              }}
+            >
               <span>Open guide</span>
-              <img className={styles.quickGuideBtnArrow} src="/figma/dashboard/arrow-right.svg" alt="" />
+              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m13 6 6 6-6 6" />
+              </svg>
             </button>
           </div>
         </div>
@@ -364,22 +489,7 @@ export default function SettingsDashboard() {
               <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
               <small>{userRole || "Owner"}</small>
             </div>
-            <button
-              type="button"
-              className={styles.profileLogoutBtn}
-              aria-label="Logout"
-              title="Logout"
-              onClick={async () => {
-                await logoutAuthUser();
-                router.replace("/login");
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
+            <SignOutButton className={styles.profileLogoutBtn} />
           </div>
         </div>
       </aside>
@@ -399,11 +509,12 @@ export default function SettingsDashboard() {
               <span />
             </button>
             <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
-            <button type="button" className={styles.profileMenu} onClick={() => router.push("/login")}>
-              <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileMenuAvatar} />
-              <span>{userName || "—"}</span>
-              <img src="/figma/dashboard/chevron-down.svg" alt="" className={styles.chevronDownIcon} />
-            </button>
+            <AppProfileMenu
+              triggerClassName={styles.profileMenu}
+              avatarClassName={styles.profileMenuAvatar}
+              name={userName || "—"}
+              photoURL={userPhotoURL}
+            />
           </div>
         </header>
 
@@ -435,7 +546,19 @@ export default function SettingsDashboard() {
             </div>
 
             {pageLoading ? (
-              <div style={{ marginTop: "16px", color: "#b8aea1", fontSize: "13px" }}>Loading settings...</div>
+              <div className={styles.skeletonWrap} role="status" aria-label="Loading settings">
+                <div className={styles.skeletonCard}>
+                  <span className={styles.skeletonLine} style={{ width: "38%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "72%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "60%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "80%" }} />
+                </div>
+                <div className={styles.skeletonCard}>
+                  <span className={styles.skeletonLine} style={{ width: "30%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "66%" }} />
+                  <span className={styles.skeletonLine} style={{ width: "54%" }} />
+                </div>
+              </div>
             ) : null}
 
             {!pageLoading && readOnly ? (
@@ -497,7 +620,8 @@ export default function SettingsDashboard() {
               </div>
             ) : null}
 
-            <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
+            {!pageLoading && (
+              <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h2>Business details</h2>
@@ -514,27 +638,31 @@ export default function SettingsDashboard() {
                 <div className={styles.formGrid2Col}>
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="business-name">Business name</label>
-                    <input id="business-name" type="text" className={styles.textInput} value={form.businessName} disabled={readOnly || isSaving} onChange={(event) => setField("businessName", event.target.value)} />
+                    <input id="business-name" type="text" className={styles.textInput} value={form.businessName} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.businessName} onChange={(event) => setField("businessName", event.target.value)} aria-describedby="business-name-hint" />
+                    <span id="business-name-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.businessName.length}/{FIELD_LIMITS.businessName}</span>
                     {fieldError("businessName")}
                   </div>
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="business-email">Business email</label>
-                    <input id="business-email" type="email" className={styles.textInput} value={form.businessEmail} disabled={readOnly || isSaving} onChange={(event) => setField("businessEmail", event.target.value)} />
+                    <input id="business-email" type="email" className={styles.textInput} value={form.businessEmail} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.businessEmail} onChange={(event) => setField("businessEmail", event.target.value)} />
                     {fieldError("businessEmail")}
                   </div>
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="business-phone">Phone number</label>
-                    <input id="business-phone" type="text" className={styles.textInput} value={form.phone} disabled={readOnly || isSaving} onChange={(event) => setField("phone", event.target.value)} />
+                    <input id="business-phone" type="tel" inputMode="tel" autoComplete="tel" className={styles.textInput} value={form.phone} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.phone} onChange={(event) => setField("phone", event.target.value)} aria-describedby="business-phone-hint" />
+                    <span id="business-phone-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.phone.length}/{FIELD_LIMITS.phone}</span>
                     {fieldError("phone")}
                   </div>
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="business-tax-id">Tax ID</label>
-                    <input id="business-tax-id" type="text" className={styles.textInput} value={form.taxId} disabled={readOnly || isSaving} onChange={(event) => setField("taxId", event.target.value)} />
+                    <input id="business-tax-id" type="text" className={styles.textInput} value={form.taxId} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.taxId} onChange={(event) => setField("taxId", event.target.value)} aria-describedby="business-tax-id-hint" />
+                    <span id="business-tax-id-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.taxId.length}/{FIELD_LIMITS.taxId}</span>
                     {fieldError("taxId")}
                   </div>
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="business-address">Address</label>
-                    <input id="business-address" type="text" className={styles.textInput} value={form.address} disabled={readOnly || isSaving} onChange={(event) => setField("address", event.target.value)} />
+                    <input id="business-address" type="text" className={styles.textInput} value={form.address} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.address} onChange={(event) => setField("address", event.target.value)} aria-describedby="business-address-hint" />
+                    <span id="business-address-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.address.length}/{FIELD_LIMITS.address}</span>
                     {fieldError("address")}
                   </div>
                 </div>
@@ -551,11 +679,11 @@ export default function SettingsDashboard() {
                     <label className={styles.fieldLabel} htmlFor="default-currency">Currency</label>
                     <div className={styles.selectWrap}>
                       <select id="default-currency" className={styles.selectInput} value={form.currency} disabled={readOnly || isSaving} onChange={(event) => setField("currency", event.target.value)}>
-                        <option value="USD">USD — US Dollar</option>
-                        <option value="EUR">EUR — Euro</option>
-                        <option value="GBP">GBP — British Pound</option>
-                        <option value="CAD">CAD — Canadian Dollar</option>
-                        <option value="AUD">AUD — Australian Dollar</option>
+                        {CURRENCY_OPTIONS.map((option) => (
+                          <option key={option.code} value={option.code}>
+                            {option.label}
+                          </option>
+                        ))}
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
@@ -564,24 +692,27 @@ export default function SettingsDashboard() {
 
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="default-tax-rate">Default tax rate (%)</label>
-                    <input id="default-tax-rate" type="number" min="0" max="100" step="0.0001" className={styles.textInput} value={form.taxRatePercent} disabled={readOnly || isSaving} onChange={(event) => setField("taxRatePercent", event.target.value)} />
+                    <input id="default-tax-rate" type="number" min="0" max="100" step="0.01" inputMode="decimal" className={styles.textInput} value={form.taxRatePercent} disabled={readOnly || isSaving} onKeyDown={blockNonNumericTaxKeys} onChange={(event) => setField("taxRatePercent", event.target.value)} />
                     {fieldError("taxRatePercent")}
                   </div>
 
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="invoice-prefix">Invoice prefix</label>
-                    <input id="invoice-prefix" type="text" className={styles.textInput} value={form.invoicePrefix} disabled={readOnly || isSaving} onChange={(event) => setField("invoicePrefix", event.target.value)} />
+                    <input id="invoice-prefix" type="text" className={styles.textInput} value={form.invoicePrefix} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.invoicePrefix} onChange={(event) => setField("invoicePrefix", event.target.value)} aria-describedby="invoice-prefix-hint" />
+                    <span id="invoice-prefix-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.invoicePrefix.length}/{FIELD_LIMITS.invoicePrefix}</span>
                     {fieldError("invoicePrefix")}
                   </div>
 
                   <div className={styles.fieldGroup}>
                     <label className={styles.fieldLabel} htmlFor="default-notes">Default notes</label>
-                    <textarea id="default-notes" className={styles.textInput} style={{ height: "auto", minHeight: "88px", padding: "10px 14px" }} value={form.defaultNotes} disabled={readOnly || isSaving} onChange={(event) => setField("defaultNotes", event.target.value)} />
+                    <textarea id="default-notes" className={styles.textInput} style={{ height: "auto", minHeight: "88px", padding: "10px 14px" }} value={form.defaultNotes} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.defaultNotes} onChange={(event) => setField("defaultNotes", event.target.value)} aria-describedby="default-notes-hint" />
+                    <span id="default-notes-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.defaultNotes.length}/{FIELD_LIMITS.defaultNotes}</span>
                     {fieldError("defaultNotes")}
                   </div>
                 </div>
               </section>
-            </div>
+              </div>
+            )}
           </form>
         </div>
       </main>

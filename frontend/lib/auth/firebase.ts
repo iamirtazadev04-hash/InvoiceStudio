@@ -13,22 +13,22 @@ import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
 const firebaseConfig = {
   apiKey:
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    "AIzaSyDDEV-om3SZXQO-bZUUFWZjsKxG_rhd6mw",
+    "AIzaSyC_czxRjENIk6QF-5BGHjCGtqaTmXZF_Qk",
   authDomain:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    "invoicestudio-decb1.firebaseapp.com",
+    "invoicestudio-b9ca9.firebaseapp.com",
   projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "invoicestudio-decb1",
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "invoicestudio-b9ca9",
   storageBucket:
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    "invoicestudio-decb1.firebasestorage.app",
+    "invoicestudio-b9ca9.firebasestorage.app",
   messagingSenderId:
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "363066663444",
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "137212116937",
   appId:
     process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    "1:363066663444:web:3c0361ad97b6215bf67d01",
+    "1:137212116937:web:65216648bf26739cedb218",
   measurementId:
-    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-NT9HT5CRBK",
+    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-V11QWBZDVE",
 };
 
 // Initialize Firebase only once
@@ -41,6 +41,8 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 export const githubProvider = new GithubAuthProvider();
+githubProvider.addScope("user:email");
+githubProvider.setCustomParameters({ allow_signup: "true" });
 
 // Explicitly use local storage persistence to prevent missing initial state errors
 if (typeof window !== "undefined") {
@@ -75,4 +77,24 @@ export async function signInWithGithubPopup(): Promise<string> {
   }
   const result = await signInWithPopup(firebaseAuth, githubProvider);
   return result.user.getIdToken();
+}
+
+export function formatFirebaseAuthError(error: unknown, fallback: string): string | null {
+  const msg = error instanceof Error ? error.message : fallback;
+  if (
+    msg.includes("popup-closed-by-user") ||
+    msg.includes("cancelled-popup-request")
+  ) {
+    return null;
+  }
+  if (msg.includes("account-exists-with-different-credential")) {
+    return "An account already exists with this email using a different sign-in method (such as Google or email/password). Please log in with that method.";
+  }
+  if (msg.includes("unauthorized-domain")) {
+    return "This domain is not authorized for OAuth sign-in. Please add it to Firebase Authorized Domains.";
+  }
+  if (msg.includes("operation-not-allowed")) {
+    return "This sign-in provider is not enabled in Firebase Authentication yet.";
+  }
+  return msg;
 }

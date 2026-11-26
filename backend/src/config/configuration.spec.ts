@@ -4,6 +4,11 @@ describe('validateEnvironment SMTP settings', () => {
   const developmentEnvironment = {
     DATABASE_URL: 'postgresql://localhost/invoice_studio',
     NODE_ENV: 'development',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    JWT_REFRESH_SECRET: 'b'.repeat(32),
+    SMTP_ENCRYPTION_KEY: '0'.repeat(64),
+    FIREBASE_PROJECT_ID: 'example-project-id',
+    CORS_ORIGINS: 'http://localhost:3000',
   };
 
   it('parses the MAIL_SECURE environment value as a boolean', () => {
@@ -36,7 +41,7 @@ describe('validateEnvironment SMTP settings', () => {
         ...developmentEnvironment,
         NODE_ENV: 'production',
         MAIL_HOST: 'smtp.example.com',
-        MAIL_FROM: 'InvoiceStudio <noreply@example.com>',
+        MAIL_FROM: 'Invoice XD <noreply@example.com>',
         APP_PUBLIC_URL: 'http://invoicestudio.example',
         JWT_ACCESS_SECRET: 's'.repeat(48),
       }),
