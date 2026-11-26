@@ -308,7 +308,7 @@ button:focus-visible {
   font-weight: 400;
   letter-spacing: 0;
   line-height: 68px;
-  height: 3.3em;
+  height: auto;
 }
 
 .gold {
@@ -317,7 +317,7 @@ button:focus-visible {
 
 .hero-copy > p {
   width: 595px;
-  height: 78px;
+  height: auto;
   margin: 0;
   color: var(--white);
   font-size: 18px;
@@ -3316,7 +3316,7 @@ button:focus-visible {
   .hero-copy h1 {
     font-size: clamp(26px, 8.5vw, 38px);
     line-height: 1.12;
-    height: 3.36em;
+    height: auto;
   }
 
   .hero-copy > p {
@@ -3605,7 +3605,8 @@ button:focus-visible {
     position: relative;
     width: 100%;
     max-width: 1440px;
-    height: 500px;
+    min-height: 500px;
+    height: auto;
     display: flex;
     align-items: center;
     justify-content: center;
