@@ -1634,7 +1634,7 @@ button:focus-visible {
   gap: 48px;
   align-items: start;
   margin: 80px auto 0;
-  padding-top: 50px;
+  padding-top: 24px;
   padding-bottom: 20px;
 }
 
@@ -1656,12 +1656,28 @@ button:focus-visible {
 .footer-logo {
   display: inline-flex;
   align-items: center;
-  gap: 0;
+  gap: 8px;
   margin: 0;
   color: var(--white);
   font-family: var(--display);
   font-size: 28px;
   line-height: 1.2;
+}
+
+.footer-logo > img {
+  width: 56px;
+  height: 56px;
+}
+
+.footer-logo .nav-logo-text,
+.footer-logo:hover .nav-logo-text,
+.footer-logo:focus-visible .nav-logo-text {
+  max-width: none;
+  margin-left: 0;
+  opacity: 1;
+  transform: none;
+  transition: none;
+  font-size: 22px;
 }
 
 .footer-description {
@@ -2286,7 +2302,7 @@ button:focus-visible {
     width: min(820px, calc(100% - 48px));
     height: auto;
     margin: 78px auto 0;
-    padding-top: 48px;
+    padding-top: 24px;
   }
 
   .footer-divider {
@@ -2835,7 +2851,7 @@ button:focus-visible {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     margin: 68px auto 0;
-    padding-top: 48px;
+    padding-top: 24px;
     padding-bottom: 20px;
   }
 
