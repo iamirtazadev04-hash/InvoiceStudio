@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
 import {
@@ -38,6 +38,15 @@ export default function InvoiceShareActions({
   const shareContent = createInvoiceShareContent(invoice, calculation);
   const emailUrl = createEmailShareUrl(invoice, calculation);
   const isBusy = shareState === "preparing" || shareState === "sharing";
+
+  useEffect(() => {
+    if (shareState === "idle" || isBusy) return;
+    const timeout = window.setTimeout(() => {
+      setShareState("idle");
+      setShareMessage("");
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [isBusy, shareState]);
 
   function resetShareStatus() {
     setShareState("idle");

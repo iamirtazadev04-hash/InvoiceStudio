@@ -314,11 +314,11 @@ export default function HelpDashboard() {
       message,
       "",
       "---",
-      `From: ${userName || "InvoiceStudio user"}`,
+      `From: ${userName || "Invoice XD user"}`,
       `Workspace: ${workspaceName || "—"}`,
     ].join("\n");
     const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-      `[InvoiceStudio] ${subject}`,
+      `[Invoice XD] ${subject}`,
     )}&body=${encodeURIComponent(body)}`;
 
     window.location.href = mailto;

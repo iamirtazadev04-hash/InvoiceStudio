@@ -38,7 +38,7 @@ function InvoiceEmailPreview({
         >
           <div className="preview-toolbar">
             <span>{channels.find((item) => item.id === channel)?.title}</span>
-            <span>InvoiceStudio</span>
+            <span>Invoice XD</span>
           </div>
           <div className="email-window">
             <div className="email-window-head">

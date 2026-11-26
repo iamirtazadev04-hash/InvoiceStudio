@@ -439,6 +439,12 @@ export default function InvoicePreview({
                     <p>{preview.paymentTerms}</p>
                   </section>
                 ) : null}
+                {preview.paymentMethod ? (
+                  <section>
+                    <h5>Payment method</h5>
+                    <p>{preview.paymentMethod}</p>
+                  </section>
+                ) : null}
                 {preview.notes ? (
                   <section>
                     <h5>Notes</h5>
@@ -473,22 +479,28 @@ export default function InvoicePreview({
                   <dt>{taxLabel?.trim() || "Tax"}</dt>
                   <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
                 </div>
+              {preview.shippingAmount > 0 ? (
                 <div>
                   <dt>Shipping</dt>
                   <dd>{formatMoney(preview.shippingAmount, preview.currency)}</dd>
                 </div>
+              ) : null}
                 <div className={styles.grandTotal}>
                   <dt>Total</dt>
                   <dd>{formatMoney(preview.totalAmount, preview.currency)}</dd>
                 </div>
-                <div>
-                  <dt>Paid</dt>
-                  <dd>−{formatMoney(preview.paidAmount, preview.currency)}</dd>
-                </div>
-                <div className={styles.balance}>
-                  <dt>Remaining balance</dt>
-                  <dd>{formatMoney(preview.remainingBalance, preview.currency)}</dd>
-                </div>
+                {preview.paidAmount > 0 ? (
+                  <div>
+                    <dt>Paid</dt>
+                    <dd>−{formatMoney(preview.paidAmount, preview.currency)}</dd>
+                  </div>
+                ) : null}
+                {preview.paidAmount > 0 || preview.remainingBalance !== preview.totalAmount ? (
+                  <div className={styles.balance}>
+                    <dt>Remaining balance</dt>
+                    <dd>{formatMoney(preview.remainingBalance, preview.currency)}</dd>
+                  </div>
+                ) : null}
               </dl>
             </div>
 

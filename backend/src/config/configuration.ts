@@ -75,7 +75,7 @@ export class AppConfig {
   }
 
   get mailFrom(): string {
-    return 'InvoiceStudio <irtazafiaz02@gmail.com>';
+    return 'Invoice XD <irtazafiaz02@gmail.com>';
   }
 
   get firebaseProjectId(): string {

@@ -31,6 +31,7 @@ export interface InvoicePreviewModel {
   discountValue: Invoice["discountValue"];
   notes: string;
   paymentTerms: string;
+  paymentMethod: string;
 }
 
 /** Combine current builder fields with its already-calculated totals for display. */
@@ -74,5 +75,6 @@ export function createInvoicePreviewModel(
     discountValue: invoice.discountValue,
     notes: (invoice.notes ?? "").trim(),
     paymentTerms: (invoice.paymentTerms ?? "").trim(),
+    paymentMethod: (invoice.paymentMethod ?? "").trim(),
   };
 }

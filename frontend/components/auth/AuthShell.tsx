@@ -1,8 +1,39 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
 import BrandLogo from "../ui/BrandLogo";
+
+const TESTIMONIALS = [
+  {
+    quote:
+      "Invoice XD makes billing feel effortless. Create professional invoices, share them with clients, and track payments in one place.",
+    initials: "XD",
+    author: "Invoice XD",
+    role: "Simple invoicing for growing businesses",
+  },
+  {
+    quote:
+      "I went from messy spreadsheets to sending client-ready PDF invoices over WhatsApp in under a minute.",
+    initials: "AK",
+    author: "Aarav Kapoor",
+    role: "Freelance Product Designer",
+  },
+  {
+    quote:
+      "Automatic tax calculations and clean templates save our studio hours every single week.",
+    initials: "SR",
+    author: "Sara Rahman",
+    role: "Founder, PixelCraft Studio",
+  },
+  {
+    quote:
+      "Having client history, due dates, and instant export in one workspace keeps our cash flow crystal clear.",
+    initials: "DM",
+    author: "Daniel Mercer",
+    role: "Independent Consultant",
+  },
+] as const;
 
 type AuthShellProps = PropsWithChildren<{
   variant: "login" | "signup" | "reset" | "verify";
@@ -70,6 +101,43 @@ export default function AuthShell({
 }: AuthShellProps) {
   const hasIntro = Boolean(title || description);
   const showcaseRef = useRef<HTMLElement>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [slidePhase, setSlidePhase] = useState<"visible" | "exit" | "enter">("visible");
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    let exitTimer: number | null = null;
+    let enterRaf: number | null = null;
+
+    const intervalId = window.setInterval(() => {
+      setSlidePhase("exit");
+      exitTimer = window.setTimeout(() => {
+        setSlideIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+        setSlidePhase("enter");
+        enterRaf = window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            setSlidePhase("visible");
+          });
+        });
+      }, 400);
+    }, 4000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      if (exitTimer !== null) window.clearTimeout(exitTimer);
+      if (enterRaf !== null) window.cancelAnimationFrame(enterRaf);
+    };
+  }, [paused]);
+
+  const currentSlide = TESTIMONIALS[slideIndex]!;
 
   useLayoutEffect(() => {
     const el = showcaseRef.current;
@@ -130,26 +198,27 @@ export default function AuthShell({
       <aside
         ref={showcaseRef}
         className="auth-showcase"
-        aria-label="InvoiceStudio"
+        aria-label="Invoice XD"
       >
         <div className="auth-showcase-art" aria-hidden="true">
           <AuthArtPanel />
           <AuthArtPanel mirrored />
         </div>
 
-        <div className="auth-testimonial">
-          <div className="auth-testimonial-slide auth-testimonial-slide--visible">
-            <h2>
-              InvoiceStudio makes billing feel effortless. Create professional
-              invoices, share them with clients, and track payments in one place.
-            </h2>
+        <div
+          className="auth-testimonial"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+        >
+          <div className={`auth-testimonial-slide auth-testimonial-slide--${slidePhase}`}>
+            <h2>{currentSlide.quote}</h2>
             <div className="auth-testimonial-author">
               <span className="auth-avatar" aria-hidden="true">
-                IS
+                {currentSlide.initials}
               </span>
               <span>
-                <strong>InvoiceStudio</strong>
-                <small>Simple invoicing for growing businesses</small>
+                <strong>{currentSlide.author}</strong>
+                <small>{currentSlide.role}</small>
               </span>
             </div>
           </div>

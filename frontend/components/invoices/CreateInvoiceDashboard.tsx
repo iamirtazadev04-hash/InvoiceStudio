@@ -2048,12 +2048,11 @@ export default function CreateInvoiceDashboard() {
                         id="payment-terms-select"
                         className={styles.selectInput}
                         value={paymentTerms}
-                        onChange={(e) => setPaymentTerms(e.target.value)}
+                        onChange={(e) => applyPaymentTerm(e.target.value)}
                       >
-                        <option value="Net 14 days">Net 14 days</option>
-                        <option value="Due on receipt">Due on receipt</option>
-                        <option value="Net 30 days">Net 30 days</option>
-                        <option value="Net 60 days">Net 60 days</option>
+                        {PAYMENT_TERMS.map((term) => (
+                          <option key={term.label} value={term.label}>{term.label}</option>
+                        ))}
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
@@ -2157,7 +2156,8 @@ export default function CreateInvoiceDashboard() {
                   {/* Items Preview */}
                   <div className={styles.paperTable}>
                     <div className={styles.paperTableHeader}>
-                      <span>DESCRIPTION</span>
+                      <span>ITEM</span>
+                      <span>QTY</span>
                       <span>AMOUNT</span>
                     </div>
                     {items.map((it) => {
@@ -2165,9 +2165,11 @@ export default function CreateInvoiceDashboard() {
                       const rowTotal = it.rate > 0 ? q * it.rate : 0;
                       return (
                         <div key={it.id} className={styles.paperTableRow}>
-                          <span className={!it.description.trim() ? styles.paperItemEmpty : undefined}>
-                            {it.description.trim() || "⚠ Item name required"}
-                          </span>
+                          <div className={!it.description.trim() ? styles.paperItemEmpty : styles.paperItemCell}>
+                            <span className={styles.paperItemName}>{it.description.trim() || "⚠ Item name required"}</span>
+                            {it.subDescription?.trim() ? <span className={styles.paperItemDesc}>{it.subDescription.trim()}</span> : null}
+                          </div>
+                          <span>{q}</span>
                           <strong>{displayMoney(rowTotal)}</strong>
                         </div>
                       );
@@ -2206,6 +2208,10 @@ export default function CreateInvoiceDashboard() {
 
                   {/* Footer note */}
                   <div className={styles.paperFooterNote}>
+                    <div className={styles.paperNotes}>
+                      <p className={styles.paperNotesLabel}>Payment</p>
+                      <p className={styles.paperNotesBody}>{[paymentTerms, paymentMethod].filter(Boolean).join(" · ") || "—"}</p>
+                    </div>
                     <div className={styles.paperNotes}>
                       <p className={styles.paperNotesLabel}>Note to client</p>
                       <p className={styles.paperNotesBody}>{noteToClient.trim() ? noteToClient.replace(/\n{3,}/g, "\n\n") : "—"}</p>
@@ -2274,7 +2280,6 @@ export default function CreateInvoiceDashboard() {
                     onChange={(e) => {
                       const preset = getInvoiceFontPreset(e.target.value);
                       setFontPreset(preset.id);
-                      setAccentColor(preset.accent);
                     }}
                   >
                     <option value="studio">Aclonica</option>
@@ -2546,6 +2551,9 @@ export default function CreateInvoiceDashboard() {
               invoice={previewInvoice}
               calculation={previewCalculation}
               autoDownload={autoDownloadPdf}
+              fallbackTheme={invoiceThemeSelection}
+              taxLabel={taxLabel}
+              workspaceInitials={workspaceInfo.initials}
             />
           </div>
         </div>

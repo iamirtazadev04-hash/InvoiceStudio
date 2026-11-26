@@ -33,7 +33,7 @@ export default function Stats() {
   return (
     <motion.section
       className="stats-section"
-      aria-label="InvoiceStudio statistics"
+      aria-label="Invoice XD statistics"
       initial={false}
       whileInView="visible"
       viewport={{ once: true, amount: 0.6 }}

@@ -4,7 +4,7 @@ import CreateInvoiceDashboard from "../../components/invoices/CreateInvoiceDashb
 import { publicSiteOrigin } from "../../lib/seo";
 
 export const metadata: Metadata = {
-  title: "Create Invoice | InvoiceStudio",
+  title: "Create Invoice | Invoice XD",
   description: "Turn your work into a beautifully clear invoice.",
   alternates: publicSiteOrigin
     ? { canonical: new URL("/create", publicSiteOrigin) }

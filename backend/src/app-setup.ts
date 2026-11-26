@@ -13,7 +13,7 @@ import { AppConfig } from './config/configuration';
 export function configureApp(app: INestApplication): AppConfig {
   const config = app.get(AppConfig);
 
-  app.useLogger(new Logger('InvoiceStudio'));
+  app.useLogger(new Logger('Invoice XD'));
   app.enableShutdownHooks();
   app.use(helmet());
   app.use(cookieParser());
@@ -54,8 +54,8 @@ export function configureApp(app: INestApplication): AppConfig {
 
   if (config.environment !== 'production') {
     const swagger = new DocumentBuilder()
-      .setTitle('InvoiceStudio API')
-      .setDescription('NestJS REST API for InvoiceStudio')
+      .setTitle('Invoice XD API')
+      .setDescription('NestJS REST API for Invoice XD')
       .setVersion('1.0')
       .addBearerAuth()
       .build();

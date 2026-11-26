@@ -105,7 +105,7 @@ button:focus-visible {
   gap: 0;
   color: var(--white);
   font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 400;
   line-height: 1;
   text-decoration: none;
@@ -134,8 +134,12 @@ button:focus-visible {
 }
 
 .nav-logo:hover .nav-logo-text,
-.nav-logo:focus-visible .nav-logo-text {
-  max-width: 150px;
+.nav-logo:focus-visible .nav-logo-text,
+.footer-logo:hover .nav-logo-text,
+.footer-logo:focus-visible .nav-logo-text,
+.dash-brand:hover .nav-logo-text,
+.dash-brand:focus-visible .nav-logo-text {
+  max-width: 200px;
   margin-left: 10px;
   opacity: 1;
   transform: translateX(0);
@@ -143,7 +147,7 @@ button:focus-visible {
 
 @media (hover: none) {
   .nav-logo-text {
-    max-width: 150px;
+    max-width: 200px;
     margin-left: 10px;
     opacity: 1;
     transform: none;
@@ -1652,11 +1656,11 @@ button:focus-visible {
 .footer-logo {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   margin: 0;
   color: var(--white);
   font-family: var(--display);
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1.2;
 }
 

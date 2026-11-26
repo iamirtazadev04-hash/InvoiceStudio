@@ -24,6 +24,7 @@ export default function Navbar() {
             height="46"
             style={{ objectFit: "contain" }}
           />
+          <span className="nav-logo-text">Invoice XD</span>
         </a>
         <button
           className="nav-toggle"

@@ -1487,8 +1487,9 @@
 }
 
 .paperTableHeader {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 64px;
+  gap: 8px;
   padding: 6px 10px;
   border-radius: 4px;
   background: var(--invoice-accent-soft, rgba(0, 0, 0, 0.04));
@@ -1498,9 +1499,18 @@
   letter-spacing: 0.5px;
 }
 
+.paperTableHeader span:nth-child(2),
+.paperTableHeader span:nth-child(3),
+.paperTableRow > span:nth-child(2),
+.paperTableRow > strong {
+  text-align: right;
+}
+
 .paperTableRow {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px 64px;
+  gap: 8px;
+  align-items: start;
   padding: 6px 10px;
   font-size: 10.5px;
   color: #292524;
@@ -1508,6 +1518,30 @@
 
 .paperTableRow strong {
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.paperItemCell,
+.paperItemEmpty {
+  min-width: 0;
+}
+
+.paperItemName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paperItemDesc {
+  display: block;
+  margin-top: 2px;
+  color: #78716c;
+  font-size: 9px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .paperItemEmpty {

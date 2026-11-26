@@ -22,6 +22,7 @@ export default function BrandLogo({
         height="40"
         style={{ objectFit: "contain", flexShrink: 0 }}
       />
+      <span className="nav-logo-text dash-brand-text">Invoice XD</span>
     </Link>
   );
 }

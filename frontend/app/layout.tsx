@@ -5,7 +5,7 @@ import { publicSiteOrigin } from "../lib/seo";
 import { invoiceFontVariables } from "./fonts";
 import "../styles/landing.css";
 
-const siteTitle = "Free Online Invoice Maker | InvoiceStudio";
+const siteTitle = "Free Online Invoice Maker | Invoice XD";
 const siteDescription =
   "Create and download professional invoices without an account. Review your totals, then prepare a WhatsApp or email draft to send yourself.";
 

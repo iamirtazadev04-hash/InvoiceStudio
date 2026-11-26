@@ -92,6 +92,7 @@
   color: #d6c5a7;
   font-size: 12px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .shareError {

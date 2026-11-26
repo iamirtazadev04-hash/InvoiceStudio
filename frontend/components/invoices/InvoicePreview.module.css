@@ -17,6 +17,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 9px;
+  min-width: 0;
 }
 
 .eyebrow {
@@ -100,6 +101,7 @@
   color: #b8aea1;
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .printStatus:empty,

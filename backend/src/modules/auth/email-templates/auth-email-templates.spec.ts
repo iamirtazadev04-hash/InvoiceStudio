@@ -9,7 +9,7 @@ describe('account email templates', () => {
     );
 
     expect(email.subject).toContain('Verify');
-    expect(email.html).toContain('InvoiceStudio');
+    expect(email.html).toContain('Invoice XD');
     expect(email.html).toContain('&lt;Alex &amp; Co&gt;');
     expect(email.html).not.toContain('<Alex & Co>');
     expect(email.html).toContain('will expire in 24 hours');

@@ -245,7 +245,7 @@ export default function InvoiceBuilder() {
     <main className={styles.builder}>
       <header className={styles.pageHeading}>
         <div>
-          <p className={styles.eyebrow}>InvoiceStudio</p>
+          <p className={styles.eyebrow}>Invoice XD</p>
           <h1>Create an invoice</h1>
           <p className={styles.intro}>
             Add your details and line items. Totals update as you edit.

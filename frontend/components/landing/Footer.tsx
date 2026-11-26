@@ -37,6 +37,7 @@ export default function Footer() {
             height="42"
             style={{ objectFit: "contain", flexShrink: 0 }}
           />
+          <span className="nav-logo-text">Invoice XD</span>
         </a>
         <p className="footer-description">
           Simple invoicing. Smarter sending.

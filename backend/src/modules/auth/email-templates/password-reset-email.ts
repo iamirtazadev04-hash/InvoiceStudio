@@ -20,7 +20,7 @@ export function passwordResetEmail(
     : '&nbsp;';
 
   return {
-    subject: 'Reset your InvoiceStudio password',
+    subject: 'Reset your Invoice XD password',
     text: `Hi ${name},\n\nWe received a request to reset your password.\n\nClick the button below to choose a new password and get back into your Invoice generator.\n${resetUrl}\n\nThis verification link will expire in 1 hours.\nIf you didn’t request a password reset, you can safely ignore this email.`,
     html: emailLayout(
       `
