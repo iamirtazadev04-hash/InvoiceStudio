@@ -3,7 +3,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import nodemailer, { type Transporter } from 'nodemailer';
+import nodemailer, { type Transporter, type SendMailOptions } from 'nodemailer';
 import { AppConfig } from '../../../config/configuration';
 import { passwordResetEmail } from '../email-templates/password-reset-email';
 import { verificationEmail } from '../email-templates/verification-email';
@@ -63,7 +63,7 @@ export class AuthMailService {
   private async send(
     to: string,
     message: { subject: string; text: string; html: string },
-    attachments?: nodemailer.SendMailOptions['attachments'],
+    attachments?: SendMailOptions['attachments'],
   ): Promise<void> {
     this.assertConfigured();
     try {

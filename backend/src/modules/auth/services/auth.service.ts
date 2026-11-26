@@ -650,6 +650,10 @@ export class AuthService {
       data: { refreshHash, expiresAt, userAgent: request.userAgent, ipAddress: request.ip },
     });
     if (rotation.count !== 1) {
+      await this.prisma.session.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       throw new UnauthorizedException('Refresh token has already been used');
     }
 
