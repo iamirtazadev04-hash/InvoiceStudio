@@ -211,7 +211,7 @@ export default function AuthShell({
           onMouseLeave={() => setPaused(false)}
         >
           <div className={`auth-testimonial-slide auth-testimonial-slide--${slidePhase}`}>
-            <h2>{currentSlide.quote}</h2>
+            <p className="auth-testimonial-quote">{currentSlide.quote}</p>
             <div className="auth-testimonial-author">
               <span className="auth-avatar" aria-hidden="true">
                 {currentSlide.initials}

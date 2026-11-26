@@ -22,20 +22,16 @@ export function configureApp(app: INestApplication): AppConfig {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
+  const allowedOrigins = config.corsOrigins.filter((origin) => origin !== '*');
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (
-        !origin ||
-        config.corsOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app') ||
-        origin.includes('localhost')
-      ) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true);
+        callback(null, false);
       }
     },
     credentials: true,

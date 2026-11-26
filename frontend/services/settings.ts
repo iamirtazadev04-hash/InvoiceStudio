@@ -1,4 +1,5 @@
 import { clearAuthSession, restoreAuthSession } from "../lib/auth/auth-api";
+import { cachedRequest, invalidateRequestCache } from "../lib/api/request-cache";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://staging.invoicexd.com/api/v1"
@@ -99,18 +100,34 @@ function handleFailure(response: Response, payload: unknown): never {
 }
 
 export async function getSettings(signal?: AbortSignal): Promise<WorkspaceSettingsData> {
-  let response: Response;
-  try {
-    response = await settingsFetch("/settings", { signal });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    if (error instanceof SessionExpiredError) throw error;
-    throw new Error("Could not reach the settings service. Check your connection.");
+  if (signal) {
+    let response: Response;
+    try {
+      response = await settingsFetch("/settings", { signal });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      if (error instanceof SessionExpiredError) throw error;
+      throw new Error("Could not reach the settings service. Check your connection.");
+    }
+
+    const payload = await readPayload(response);
+    if (!response.ok) handleFailure(response, payload);
+    return toSettingsData(payload);
   }
 
-  const payload = await readPayload(response);
-  if (!response.ok) handleFailure(response, payload);
-  return toSettingsData(payload);
+  return cachedRequest("settings", async () => {
+    let response: Response;
+    try {
+      response = await settingsFetch("/settings");
+    } catch (error) {
+      if (error instanceof SessionExpiredError) throw error;
+      throw new Error("Could not reach the settings service. Check your connection.");
+    }
+
+    const payload = await readPayload(response);
+    if (!response.ok) handleFailure(response, payload);
+    return toSettingsData(payload);
+  });
 }
 
 export async function updateSettings(
@@ -132,5 +149,6 @@ export async function updateSettings(
 
   const payload = await readPayload(response);
   if (!response.ok) handleFailure(response, payload);
+  invalidateRequestCache("settings");
   return toSettingsData(payload);
 }

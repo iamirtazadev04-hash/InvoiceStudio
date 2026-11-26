@@ -23,6 +23,8 @@ const STORAGE_KEY = "invoicestudio_session";
 
 let accessToken: string | null = null;
 let authenticatedUser: LoginResponse["user"] | null = null;
+let refreshPromise: Promise<LoginResponse | null> | null = null;
+let restorePromise: Promise<LoginResponse | null> | null = null;
 
 function isJwtExpired(token: string): boolean {
   try {
@@ -156,58 +158,76 @@ async function postAuth(
 }
 
 async function refreshAuthSession(): Promise<LoginResponse | null> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-    });
-  } catch {
-    const curToken = accessToken;
-    const curUser = authenticatedUser;
-    if (curToken && curUser) {
-      return { accessToken: curToken, expiresIn: 0, user: curUser };
-    }
-    throw new Error("Could not reach the account service. Check your connection and try again.");
-  }
+  if (refreshPromise) return refreshPromise;
 
-  if (response.status === 401) {
-    clearAuthSession();
-    return null;
-  }
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    const curToken = accessToken;
-    const curUser = authenticatedUser;
-    if (curToken && curUser) {
-      return { accessToken: curToken, expiresIn: 0, user: curUser };
+  refreshPromise = (async () => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      const curToken = accessToken;
+      const curUser = authenticatedUser;
+      if (curToken && curUser) {
+        return { accessToken: curToken, expiresIn: 0, user: curUser };
+      }
+      throw new Error("Could not reach the account service. Check your connection and try again.");
     }
-    throw new Error("The account service returned an unreadable response.");
-  }
-  if (!response.ok || !isRecord(payload) || typeof payload.accessToken !== "string" ||
-      typeof payload.expiresIn !== "number" || !isRecord(payload.user) ||
-      typeof payload.user.id !== "string" || typeof payload.user.email !== "string" ||
-      typeof payload.user.fullName !== "string") {
-    const curToken = accessToken;
-    const curUser = authenticatedUser;
-    if (curToken && curUser) {
-      return { accessToken: curToken, expiresIn: 0, user: curUser };
-    }
-    throw new Error(responseMessage(payload) ?? "The account service returned an unexpected response.");
-  }
 
-  const user = {
-    id: payload.user.id,
-    email: payload.user.email,
-    fullName: payload.user.fullName,
-    ...(authenticatedUser?.id === payload.user.id && authenticatedUser.photoURL
-      ? { photoURL: authenticatedUser.photoURL }
-      : {}),
-  };
-  persistSession(payload.accessToken, user);
-  return { accessToken: payload.accessToken, expiresIn: payload.expiresIn, user };
+    if (response.status === 401) {
+      clearAuthSession();
+      return null;
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      const curToken = accessToken;
+      const curUser = authenticatedUser;
+      if (curToken && curUser) {
+        return { accessToken: curToken, expiresIn: 0, user: curUser };
+      }
+      throw new Error("The account service returned an unreadable response.");
+    }
+
+    if (
+      !response.ok ||
+      !isRecord(payload) ||
+      typeof payload.accessToken !== "string" ||
+      typeof payload.expiresIn !== "number" ||
+      !isRecord(payload.user) ||
+      typeof payload.user.id !== "string" ||
+      typeof payload.user.email !== "string" ||
+      typeof payload.user.fullName !== "string"
+    ) {
+      const curToken = accessToken;
+      const curUser = authenticatedUser;
+      if (curToken && curUser) {
+        return { accessToken: curToken, expiresIn: 0, user: curUser };
+      }
+      throw new Error(responseMessage(payload) ?? "The account service returned an unexpected response.");
+    }
+
+    const user = {
+      id: payload.user.id,
+      email: payload.user.email,
+      fullName: payload.user.fullName,
+      ...(authenticatedUser?.id === payload.user.id && authenticatedUser.photoURL
+        ? { photoURL: authenticatedUser.photoURL }
+        : {}),
+    };
+    persistSession(payload.accessToken, user);
+    return { accessToken: payload.accessToken, expiresIn: payload.expiresIn, user };
+  })();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
 }
 
 export async function restoreAuthSession(): Promise<LoginResponse | null> {
@@ -216,30 +236,39 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
   if (curToken && curUser && !isJwtExpired(curToken)) {
     return { accessToken: curToken, expiresIn: 0, user: curUser };
   }
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (
-          parsed &&
-          typeof parsed.accessToken === "string" &&
-          !isJwtExpired(parsed.accessToken) &&
-          parsed.user &&
-          typeof parsed.user.id === "string"
-        ) {
-          accessToken = parsed.accessToken;
-          authenticatedUser = parsed.user;
-          return { accessToken: parsed.accessToken, expiresIn: 0, user: parsed.user };
-        } else {
+  if (restorePromise) return restorePromise;
+
+  restorePromise = (async () => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed.accessToken === "string" &&
+            !isJwtExpired(parsed.accessToken) &&
+            parsed.user &&
+            typeof parsed.user.id === "string"
+          ) {
+            accessToken = parsed.accessToken;
+            authenticatedUser = parsed.user;
+            return { accessToken: parsed.accessToken, expiresIn: 0, user: parsed.user };
+          }
           clearAuthSession();
         }
+      } catch {
+        // Ignore
       }
-    } catch {
-      // Ignore
     }
+    return refreshAuthSession();
+  })();
+
+  try {
+    return await restorePromise;
+  } finally {
+    restorePromise = null;
   }
-  return refreshAuthSession();
 }
 
 export async function logoutAuthUser(): Promise<void> {
