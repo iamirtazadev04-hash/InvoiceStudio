@@ -2,7 +2,7 @@ import { clearAuthSession, restoreAuthSession } from "../lib/auth/auth-api";
 import { cachedRequest, invalidateRequestCache } from "../lib/api/request-cache";
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://staging.invoicexd.com/api/v1"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
 ).replace(/\/+$/, "");
 
 export interface WorkspaceSettingsData {
