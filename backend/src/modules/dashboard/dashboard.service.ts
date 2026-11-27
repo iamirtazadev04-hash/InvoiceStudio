@@ -3,6 +3,7 @@ import { InvoiceStatus, Prisma } from '@prisma/client';
 import {
   overdueInvoiceWhere,
   pendingInvoiceWhere,
+  syncOverdueInvoices,
 } from '../../common/constants/invoice.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
@@ -44,6 +45,7 @@ export class DashboardService {
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
     );
     const organizationId = user.organizationId;
+    await syncOverdueInvoices(this.prisma, organizationId, now);
 
     const [organization, settings, receivables, paid, pending, overdue] =
       await Promise.all([

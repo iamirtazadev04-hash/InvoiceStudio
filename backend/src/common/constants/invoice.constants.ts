@@ -1,7 +1,6 @@
 import { InvoiceStatus, Prisma } from '@prisma/client';
 
 export const UNPAID_INVOICE_STATUSES: InvoiceStatus[] = [
-  InvoiceStatus.DRAFT,
   InvoiceStatus.SENT,
   InvoiceStatus.VIEWED,
   InvoiceStatus.OVERDUE,
@@ -38,4 +37,23 @@ export function isOverdueInvoice(
     UNPAID_INVOICE_STATUSES.includes(invoice.status) &&
     invoice.dueAt.getTime() < now.getTime()
   );
+}
+
+export async function syncOverdueInvoices(
+  prisma: { invoice?: { updateMany?: (args: Prisma.InvoiceUpdateManyArgs) => Promise<unknown> } },
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  if (!prisma.invoice?.updateMany) return;
+  const todayStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  await prisma.invoice.updateMany({
+    where: {
+      organizationId,
+      status: { in: [InvoiceStatus.SENT, InvoiceStatus.VIEWED] },
+      dueAt: { lt: todayStart },
+    },
+    data: { status: InvoiceStatus.OVERDUE },
+  });
 }

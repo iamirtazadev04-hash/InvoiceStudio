@@ -16,6 +16,7 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { PERMISSIONS } from '../../common/constants/permissions.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { ForwardInvoiceDto } from './dto/forward-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { UpdateInvoiceStatusDto } from './dto/update-invoice-status.dto';
 import { InvoicesService } from './invoices.service';
@@ -58,6 +59,25 @@ export class InvoicesController {
     @Body() dto: UpdateInvoiceDto,
   ) {
     return this.invoices.updateDraft(user, id, dto);
+  }
+
+  @Get(':id/public-link')
+  @RequirePermissions(PERMISSIONS.INVOICES_READ)
+  getPublicLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.invoices.getPublicLink(user, id);
+  }
+
+  @Post(':id/forward')
+  @RequirePermissions(PERMISSIONS.INVOICES_WRITE)
+  forward(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ForwardInvoiceDto,
+  ) {
+    return this.invoices.forwardInvoice(user, id, dto);
   }
 
   @Patch(':id/status')

@@ -10,6 +10,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
   imports: [ConfigurationModule, PassportModule.register({ session: false })],
   controllers: [AuthController],
   providers: [AuthService, AuthMailService, JwtStrategy],
-  exports: [AuthService],
+  exports: [AuthService, AuthMailService],
 })
 export class AuthModule {}

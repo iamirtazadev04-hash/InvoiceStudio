@@ -1,3 +1,9 @@
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {
+    get = jest.fn();
+  },
+}));
+
 jest.mock('@nestjs/common', () => {
   class HttpException extends Error {
     constructor(public response: any, public status: number) {
@@ -6,6 +12,7 @@ jest.mock('@nestjs/common', () => {
   }
   return {
     Injectable: () => (target: any) => target,
+    Optional: () => () => {},
     NotFoundException: class NotFoundException extends HttpException {
       constructor(msg = 'Not Found') { super(msg, 404); }
     },
@@ -17,6 +24,9 @@ jest.mock('@nestjs/common', () => {
     },
     UnauthorizedException: class UnauthorizedException extends HttpException {
       constructor(msg = 'Unauthorized') { super(msg, 401); }
+    },
+    ServiceUnavailableException: class ServiceUnavailableException extends HttpException {
+      constructor(msg = 'Service Unavailable') { super(msg, 503); }
     },
     Logger: class Logger {
       warn = jest.fn();

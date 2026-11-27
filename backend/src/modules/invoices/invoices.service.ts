@@ -3,14 +3,23 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DiscountType, InvoiceStatus, Prisma } from '@prisma/client';
+import { syncOverdueInvoices } from '../../common/constants/invoice.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
+import { AppConfig } from '../../config/configuration';
 import { PrismaService } from '../../database/prisma.service';
+import { AuthMailService } from '../auth/services/auth-mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { ForwardInvoiceDto } from './dto/forward-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { calculateInvoice, InvoiceCalculationError } from './invoice-calculator';
+import {
+  createPublicInvoiceToken,
+  verifyPublicInvoiceToken,
+} from './public-invoice-token';
 
 const invoiceInclude = {
   items: { orderBy: { position: 'asc' as const } },
@@ -84,9 +93,12 @@ export class InvoicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly mail?: AuthMailService,
+    @Optional() private readonly config?: AppConfig,
   ) {}
 
-  list(user: AuthenticatedUser) {
+  async list(user: AuthenticatedUser) {
+    await syncOverdueInvoices(this.prisma, user.organizationId);
     return this.prisma.invoice.findMany({
       where: { organizationId: user.organizationId },
       include: invoiceInclude,
@@ -291,6 +303,184 @@ export class InvoicesService {
       return updated;
     });
     return invoice;
+  }
+
+  private escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private buildPublicUrl(invoiceId: string): { token: string; publicUrl: string } {
+    if (!this.config) {
+      throw new BadRequestException('Public invoice signing is not configured');
+    }
+    const token = createPublicInvoiceToken(
+      invoiceId,
+      this.config.accessTokenSecret,
+    );
+    const baseUrl = this.config.appPublicUrl.replace(/\/+$/, '');
+    return { token, publicUrl: `${baseUrl}/api/v1/public/invoices/${token}` };
+  }
+
+  async getPublicLink(user: AuthenticatedUser, id: string) {
+    await this.findOne(user, id);
+    return this.buildPublicUrl(id);
+  }
+
+  async findPublicByToken(token: string) {
+    if (!this.config) {
+      throw new NotFoundException('Invoice not found');
+    }
+    const invoiceId = verifyPublicInvoiceToken(
+      token,
+      this.config.accessTokenSecret,
+    );
+    if (!invoiceId) {
+      throw new NotFoundException('Invoice not found');
+    }
+
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: {
+        id: true,
+        organizationId: true,
+        invoiceNumber: true,
+        status: true,
+        currency: true,
+        templateKey: true,
+        fontKey: true,
+        accentColor: true,
+        brandTagline: true,
+        issuedAt: true,
+        dueAt: true,
+        subtotal: true,
+        globalDiscount: true,
+        taxAmount: true,
+        shippingAmount: true,
+        totalAmount: true,
+        depositPaid: true,
+        balanceDue: true,
+        notes: true,
+        paymentTerms: true,
+        bankDetails: true,
+        clientName: true,
+        clientCompany: true,
+        viewedAt: true,
+        paidAt: true,
+        cancelledAt: true,
+        organization: { select: { name: true } },
+        items: {
+          orderBy: { position: 'asc' },
+          select: {
+            position: true,
+            description: true,
+            quantity: true,
+            unitPrice: true,
+            discountType: true,
+            discountValue: true,
+            taxRate: true,
+            lineTotal: true,
+          },
+        },
+      },
+    });
+    if (!invoice) {
+      throw new NotFoundException('Invoice not found');
+    }
+
+    if (invoice.status === InvoiceStatus.SENT) {
+      const now = new Date();
+      await this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          status: InvoiceStatus.VIEWED,
+          viewedAt: invoice.viewedAt ?? now,
+        },
+      });
+      invoice.status = InvoiceStatus.VIEWED;
+      invoice.viewedAt = invoice.viewedAt ?? now;
+    }
+
+    const { organizationId: _orgId, ...publicView } = invoice;
+    return publicView;
+  }
+
+  async forwardInvoice(
+    user: AuthenticatedUser,
+    id: string,
+    dto: ForwardInvoiceDto,
+  ) {
+    const current = await this.findOne(user, id);
+    if (current.status === InvoiceStatus.CANCELLED) {
+      throw new BadRequestException('Cancelled invoices cannot be forwarded');
+    }
+    const recipient = dto.to?.trim() || current.clientEmail?.trim();
+    if (!recipient) {
+      throw new BadRequestException('Recipient email is required');
+    }
+    if (!this.mail) {
+      throw new BadRequestException('Email service is unavailable');
+    }
+
+    const { publicUrl } = this.buildPublicUrl(current.id);
+    const subject =
+      dto.subject?.trim() ||
+      `Invoice ${current.invoiceNumber} (${current.currency} ${current.balanceDue.toString()})`;
+    const customMessage = dto.message?.trim();
+    const dueDateStr = current.dueAt.toISOString().slice(0, 10);
+    const text = [
+      `Hello ${current.clientName},`,
+      '',
+      customMessage ||
+        `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`,
+      '',
+      `View invoice: ${publicUrl}`,
+    ].join('\n');
+    const html = [
+      `<p>Hello ${this.escapeHtml(current.clientName)},</p>`,
+      `<p>${this.escapeHtml(customMessage || `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`)}</p>`,
+      `<p><a href="${this.escapeHtml(publicUrl)}">View Invoice ${this.escapeHtml(current.invoiceNumber)}</a></p>`,
+    ].join('');
+
+    await this.mail.sendEmail({
+      to: recipient,
+      cc: dto.cc,
+      bcc: dto.bcc,
+      subject,
+      text,
+      html,
+    });
+
+    const now = new Date();
+    const updated = await this.prisma.$transaction(async (transaction) => {
+      const nextStatus =
+        current.status === InvoiceStatus.DRAFT
+          ? InvoiceStatus.SENT
+          : current.status;
+      const saved = await transaction.invoice.update({
+        where: { id: current.id },
+        data: {
+          status: nextStatus,
+          updatedById: user.userId,
+          sentAt: current.sentAt ?? now,
+        },
+        include: invoiceInclude,
+      });
+      await this.writeActivity(transaction, {
+        organizationId: user.organizationId,
+        invoiceId: current.id,
+        actorId: user.userId,
+        action: 'INVOICE_FORWARDED',
+        details: { to: recipient, status: nextStatus },
+      });
+      return saved;
+    });
+
+    return { invoice: updated, sentTo: recipient, publicUrl };
   }
 
   async removeDraft(user: AuthenticatedUser, id: string): Promise<void> {

@@ -60,6 +60,34 @@ export class AuthMailService {
     );
   }
 
+  async sendEmail(options: {
+    to: string;
+    cc?: string[];
+    bcc?: string[];
+    subject: string;
+    text: string;
+    html: string;
+  }): Promise<void> {
+    this.assertConfigured();
+    try {
+      await this.getTransporter().sendMail({
+        from: this.config.mailFrom,
+        to: options.to,
+        ...(options.cc?.length ? { cc: options.cc } : {}),
+        ...(options.bcc?.length ? { bcc: options.bcc } : {}),
+        subject: options.subject,
+        text: options.text,
+        html: options.html,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.error('Could not send email: ' + detail);
+      throw new ServiceUnavailableException(
+        `Email delivery failed: ${detail}`,
+      );
+    }
+  }
+
   private async send(
     to: string,
     message: { subject: string; text: string; html: string },
