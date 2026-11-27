@@ -41,7 +41,8 @@ jobs:
             # Update Backend
             echo "Deploying Backend..."
             cd ~/InvoiceStudio/backend
-            npm install
+            if [ -f .env ]; then chmod 600 .env; fi
+            npm ci
             npm run prisma:migrate:deploy
             npm run build
             PORT=4000 pm2 restart invoice-backend --update-env || PORT=4000 pm2 start dist/src/app.js --name "invoice-backend" --update-env
@@ -50,7 +51,7 @@ jobs:
             echo "Deploying Frontend..."
             cd ~/InvoiceStudio/frontend
             echo "NEXT_PUBLIC_API_BASE_URL=/api/v1" > .env.production
-            npm install
+            npm ci
             NEXT_PUBLIC_API_BASE_URL=/api/v1 npm run build
             pm2 restart invoice-frontend || pm2 start npm --name "invoice-frontend" -- start
             pm2 save

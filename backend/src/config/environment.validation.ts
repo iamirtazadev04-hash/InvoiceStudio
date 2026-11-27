@@ -1,3 +1,138 @@
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const ALLOWED_SSL_MODES = new Set(['verify-full', 'verify-ca', 'require']);
+
+function parseBoundedInt(
+  rawValue: unknown,
+  key: string,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return fallback;
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${key} must be an integer between ${min} and ${max}`);
+  }
+  return parsed;
+}
+
+function parseOptionalBooleanFlag(
+  rawValue: unknown,
+  key: string,
+): boolean | undefined {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return undefined;
+  }
+  if (rawValue === true || String(rawValue).trim().toLowerCase() === 'true') {
+    return true;
+  }
+  if (rawValue === false || String(rawValue).trim().toLowerCase() === 'false') {
+    return false;
+  }
+  throw new Error(`${key} must be true or false`);
+}
+
+function validateAndConfigureDatabaseUrl(
+  rawUrl: string,
+  nodeEnv: unknown,
+  environment: Record<string, unknown>,
+): {
+  databaseUrl: string;
+  dbSslRequired: boolean;
+  dbConnectionLimit: number;
+  dbPoolTimeout: number;
+  dbConnectTimeout: number;
+} {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL connection URL');
+  }
+
+  const dbName = parsed.pathname.replace(/^\/+/, '');
+  if (
+    !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
+    !parsed.hostname ||
+    !dbName
+  ) {
+    throw new Error(
+      'DATABASE_URL must use postgres/postgresql protocol with a host and database name',
+    );
+  }
+
+  const isLoopback = LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  const explicitSsl = parseOptionalBooleanFlag(
+    environment.DB_SSL_REQUIRED,
+    'DB_SSL_REQUIRED',
+  );
+
+  if (!isLoopback && explicitSsl === false) {
+    throw new Error(
+      'DB_SSL_REQUIRED cannot be false for a remote PostgreSQL host',
+    );
+  }
+
+  const isProduction = nodeEnv === 'production';
+  const sslRequired =
+    explicitSsl !== undefined
+      ? explicitSsl
+      : isProduction;
+
+  if (sslRequired) {
+    const sslMode = parsed.searchParams.get('sslmode')?.trim().toLowerCase();
+    if (!sslMode || !ALLOWED_SSL_MODES.has(sslMode)) {
+      throw new Error(
+        isProduction && isLoopback
+          ? 'Production local PostgreSQL requires sslmode=verify-full/verify-ca/require or explicit DB_SSL_REQUIRED=false for trusted loopback access'
+          : 'DATABASE_URL must specify sslmode=verify-full (preferred with trusted CA), verify-ca, or require',
+      );
+    }
+  }
+
+  const dbConnectionLimit = parseBoundedInt(
+    environment.DB_CONNECTION_LIMIT ?? parsed.searchParams.get('connection_limit'),
+    'DB_CONNECTION_LIMIT',
+    1,
+    50,
+    5,
+  );
+  const dbPoolTimeout = parseBoundedInt(
+    environment.DB_POOL_TIMEOUT ?? parsed.searchParams.get('pool_timeout'),
+    'DB_POOL_TIMEOUT',
+    1,
+    60,
+    10,
+  );
+  const dbConnectTimeout = parseBoundedInt(
+    environment.DB_CONNECT_TIMEOUT ?? parsed.searchParams.get('connect_timeout'),
+    'DB_CONNECT_TIMEOUT',
+    1,
+    30,
+    5,
+  );
+
+  if (!parsed.searchParams.has('connection_limit')) {
+    parsed.searchParams.set('connection_limit', String(dbConnectionLimit));
+  }
+  if (!parsed.searchParams.has('pool_timeout')) {
+    parsed.searchParams.set('pool_timeout', String(dbPoolTimeout));
+  }
+  if (!parsed.searchParams.has('connect_timeout')) {
+    parsed.searchParams.set('connect_timeout', String(dbConnectTimeout));
+  }
+
+  return {
+    databaseUrl: parsed.toString(),
+    dbSslRequired: sslRequired,
+    dbConnectionLimit,
+    dbPoolTimeout,
+    dbConnectTimeout,
+  };
+}
+
 function requireEnv(environment: Record<string, unknown>, key: string): string {
   const value = typeof environment[key] === 'string' ? environment[key].trim() : '';
   if (!value) {
@@ -38,6 +173,11 @@ export function validateEnvironment(
   }
 
   const nodeEnv = environment.NODE_ENV ?? 'development';
+  const dbConfig = validateAndConfigureDatabaseUrl(
+    databaseUrl,
+    nodeEnv,
+    environment,
+  );
   const port = Number(environment.PORT ?? 4000);
   const accessTokenTtl = Number(environment.ACCESS_TOKEN_TTL_SECONDS ?? 900);
   const refreshTtl = Number(environment.REFRESH_TOKEN_TTL_DAYS ?? 30);
@@ -66,7 +206,11 @@ export function validateEnvironment(
 
   return {
     ...environment,
-    DATABASE_URL: databaseUrl,
+    DATABASE_URL: dbConfig.databaseUrl,
+    DB_SSL_REQUIRED: dbConfig.dbSslRequired,
+    DB_CONNECTION_LIMIT: dbConfig.dbConnectionLimit,
+    DB_POOL_TIMEOUT: dbConfig.dbPoolTimeout,
+    DB_CONNECT_TIMEOUT: dbConfig.dbConnectTimeout,
     NODE_ENV: nodeEnv,
     PORT: port,
     ACCESS_TOKEN_TTL_SECONDS: accessTokenTtl,

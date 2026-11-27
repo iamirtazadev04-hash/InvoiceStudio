@@ -93,6 +93,30 @@ export class AppConfig {
   get isProduction(): boolean {
     return this.environment === 'production';
   }
+
+  get databaseUrl(): string {
+    const value = this.config.get<string>('DATABASE_URL');
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new Error('DATABASE_URL is required');
+    }
+    return value.trim();
+  }
+
+  get dbSslRequired(): boolean {
+    return Boolean(this.config.get<boolean>('DB_SSL_REQUIRED', this.isProduction));
+  }
+
+  get dbConnectionLimit(): number {
+    return this.config.get<number>('DB_CONNECTION_LIMIT', 5);
+  }
+
+  get dbPoolTimeoutSeconds(): number {
+    return this.config.get<number>('DB_POOL_TIMEOUT', 10);
+  }
+
+  get dbConnectTimeoutSeconds(): number {
+    return this.config.get<number>('DB_CONNECT_TIMEOUT', 5);
+  }
 }
 
 export { validateEnvironment } from './environment.validation';

@@ -4,9 +4,10 @@ export const CORRELATION_ID_HEADER = 'x-correlation-id';
 const CORRELATION_ID_PATTERN = /^[a-zA-Z0-9._-]{8,64}$/;
 
 const SENSITIVE_KEY_PATTERN =
-  /^(password|passwordhash|newpassword|currentpassword|authorization|accesstoken|refreshtoken|idtoken|token|cookie|set-cookie|smtppassword|mailpassword|secret|apikey|api_key|emailverificationtokenhash|passwordresettokenhash)$/i;
+  /^(password|passwordhash|newpassword|currentpassword|authorization|accesstoken|refreshtoken|idtoken|token|cookie|set-cookie|smtppassword|mailpassword|secret|apikey|api_key|emailverificationtokenhash|passwordresettokenhash|databaseurl|e2edatabaseurl|datasourceurl)$/i;
 
 const BEARER_PATTERN = /Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const POSTGRES_URI_CREDENTIAL_PATTERN = /(postgres(?:ql)?:\/\/)[^:@/\s]+:[^@/\s]+@/gi;
 
 export function resolveCorrelationId(headerValue: unknown): string {
   const candidate = Array.isArray(headerValue) ? headerValue[0] : headerValue;
@@ -20,7 +21,9 @@ export function resolveCorrelationId(headerValue: unknown): string {
 }
 
 export function sanitizeLogText(value: string): string {
-  return value.replace(BEARER_PATTERN, 'Bearer [REDACTED]');
+  return value
+    .replace(BEARER_PATTERN, 'Bearer [REDACTED]')
+    .replace(POSTGRES_URI_CREDENTIAL_PATTERN, '$1[REDACTED]@');
 }
 
 export function sanitizeUrlPath(url: string): string {

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, INestApplication, Logger, Post } from '@nestjs/common';
+import { Body, Controller, Get, INestApplication, Logger, Post, Req } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Request } from 'express';
 import request from 'supertest';
 import { configureApp } from '../src/app-setup';
 import { AppConfig } from '../src/config/configuration';
@@ -7,8 +8,8 @@ import { AppConfig } from '../src/config/configuration';
 @Controller('test-hardening')
 class TestHardeningController {
   @Get('ok')
-  ok() {
-    return { ok: true };
+  ok(@Req() req: Request) {
+    return { ok: true, ip: req.ip };
   }
 
   @Post('echo')
@@ -121,5 +122,13 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     expect(errorCalls).toContain(cid);
     expect(errorCalls).not.toContain('secret.jwt.token');
     expect(logSpy).toHaveBeenCalled();
+  });
+
+  it('resolves client IP from X-Forwarded-For via trust proxy for rate limiting behind Nginx', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/test-hardening/ok')
+      .set('X-Forwarded-For', '203.0.113.42');
+    expect(res.status).toBe(200);
+    expect(res.body.ip).toBe('203.0.113.42');
   });
 });

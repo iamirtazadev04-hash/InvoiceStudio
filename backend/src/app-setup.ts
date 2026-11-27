@@ -24,6 +24,11 @@ export function configureApp(app: INestApplication): AppConfig {
 
   app.useLogger(new Logger('Invoice XD'));
   app.enableShutdownHooks();
+  const httpInstance = app.getHttpAdapter()?.getInstance?.();
+  if (httpInstance && typeof httpInstance.set === 'function') {
+    // Trust first reverse-proxy hop (Nginx) so ThrottlerGuard/logging resolve real client IP
+    httpInstance.set('trust proxy', 1);
+  }
   app.use(helmet());
   app.use(cookieParser());
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }));

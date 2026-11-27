@@ -65,4 +65,31 @@ describe('log-redaction (P2)', () => {
       'Bearer [REDACTED] failed',
     );
   });
+
+  it('redacts DATABASE_URL, E2E_DATABASE_URL, and PostgreSQL URI credentials', () => {
+    const raw =
+      'Connection failed for postgresql://dbadmin:SuperSecret123@rds.internal:5432/invoicexd';
+    const sanitized = sanitizeLogText(raw);
+    expect(sanitized).toBe(
+      'Connection failed for postgresql://[REDACTED]@rds.internal:5432/invoicexd',
+    );
+    expect(sanitized).not.toContain('SuperSecret123');
+    expect(sanitized).not.toContain('dbadmin');
+
+    const nested = redactSensitiveData({
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/app',
+      E2E_DATABASE_URL: 'postgresql://user:pass@localhost:5432/app_test',
+      nested: {
+        databaseUrl: 'postgres://user:pass@localhost:5432/app',
+        error: 'Error connecting to postgres://u:p@host:5432/db',
+      },
+    }) as Record<string, any>;
+
+    expect(nested.DATABASE_URL).toBe('[REDACTED]');
+    expect(nested.E2E_DATABASE_URL).toBe('[REDACTED]');
+    expect(nested.nested.databaseUrl).toBe('[REDACTED]');
+    expect(nested.nested.error).toBe(
+      'Error connecting to postgres://[REDACTED]@host:5432/db',
+    );
+  });
 });
