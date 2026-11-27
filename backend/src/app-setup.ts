@@ -6,17 +6,49 @@ import {
 } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import express, { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import {
+  CORRELATION_ID_HEADER,
+  resolveCorrelationId,
+  sanitizeUrlPath,
+} from './common/logging/log-redaction';
 import { AppConfig } from './config/configuration';
+
+export const REQUEST_BODY_LIMIT = '1mb';
 
 export function configureApp(app: INestApplication): AppConfig {
   const config = app.get(AppConfig);
+  const httpLogger = new Logger('HTTP');
 
   app.useLogger(new Logger('Invoice XD'));
   app.enableShutdownHooks();
   app.use(helmet());
   app.use(cookieParser());
+  app.use(express.json({ limit: REQUEST_BODY_LIMIT }));
+  app.use(express.urlencoded({ extended: true, limit: REQUEST_BODY_LIMIT }));
+  app.use((req: Request & { correlationId?: string }, res: Response, next: NextFunction) => {
+    const correlationId = resolveCorrelationId(req.headers[CORRELATION_ID_HEADER]);
+    req.correlationId = correlationId;
+    res.setHeader('X-Correlation-Id', correlationId);
+
+    const startedAt = Date.now();
+    res.on('finish', () => {
+      httpLogger.log(
+        JSON.stringify({
+          event: 'http_request',
+          correlationId,
+          method: req.method,
+          path: sanitizeUrlPath(req.originalUrl || req.url),
+          statusCode: res.statusCode,
+          durationMs: Date.now() - startedAt,
+        }),
+      );
+    });
+
+    next();
+  });
   app.setGlobalPrefix('api');
   app.enableVersioning({
     type: VersioningType.URI,
@@ -36,7 +68,8 @@ export function configureApp(app: INestApplication): AppConfig {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id'],
+    exposedHeaders: ['X-Correlation-Id'],
   });
   app.useGlobalPipes(
     new ValidationPipe({

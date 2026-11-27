@@ -7,6 +7,34 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import {
+  CORRELATION_ID_HEADER,
+  redactSensitiveData,
+  resolveCorrelationId,
+  sanitizeLogText,
+  sanitizeUrlPath,
+} from '../logging/log-redaction';
+
+type RequestWithCorrelation = Request & { correlationId?: string };
+
+function getHttpErrorStatus(exception: unknown): number {
+  if (exception instanceof HttpException) {
+    return exception.getStatus();
+  }
+  if (exception !== null && typeof exception === 'object') {
+    const record = exception as Record<string, unknown>;
+    const candidate =
+      typeof record.statusCode === 'number'
+        ? record.statusCode
+        : typeof record.status === 'number'
+          ? record.status
+          : undefined;
+    if (candidate !== undefined && candidate >= 400 && candidate < 600) {
+      return candidate;
+    }
+  }
+  return HttpStatus.INTERNAL_SERVER_ERROR;
+}
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -15,11 +43,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const context = host.switchToHttp();
     const response = context.getResponse<Response>();
-    const request = context.getRequest<Request>();
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    const request = context.getRequest<RequestWithCorrelation>();
+    const correlationId =
+      request.correlationId ??
+      resolveCorrelationId(request.headers[CORRELATION_ID_HEADER]);
+
+    response.setHeader('X-Correlation-Id', correlationId);
+
+    const status = getHttpErrorStatus(exception);
     let message: unknown = 'An unexpected error occurred';
     if (exception instanceof HttpException) {
       const res = exception.getResponse();
@@ -28,12 +59,35 @@ export class AllExceptionsFilter implements ExceptionFilter {
       } else {
         message = res;
       }
+    } else if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+      message = 'Request payload is too large';
     }
 
+    const safePath = sanitizeUrlPath(request.originalUrl || request.url);
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const rawStack =
+        exception instanceof Error ? sanitizeLogText(exception.stack ?? exception.message) : undefined;
       this.logger.error(
-        `${request.method} ${request.url} failed`,
-        exception instanceof Error ? exception.stack : undefined,
+        JSON.stringify({
+          event: 'unhandled_exception',
+          correlationId,
+          method: request.method,
+          path: safePath,
+          statusCode: status,
+          error: exception instanceof Error ? sanitizeLogText(exception.message) : 'Unknown error',
+        }),
+        rawStack,
+      );
+    } else {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'http_exception',
+          correlationId,
+          method: request.method,
+          path: safePath,
+          statusCode: status,
+          message: redactSensitiveData(message),
+        }),
       );
     }
 
@@ -42,6 +96,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message,
       timestamp: new Date().toISOString(),
       path: request.url,
+      correlationId,
     });
   }
 }
