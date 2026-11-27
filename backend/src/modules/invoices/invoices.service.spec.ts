@@ -440,13 +440,15 @@ describe('InvoicesService', () => {
   // ─── updateStatus ─────────────────────────────────────────────────────────────
 
   describe('updateStatus()', () => {
-    it('blocks DRAFT→PAID transition (must go via SENT)', async () => {
+    it('allows DRAFT→PAID transition', async () => {
       const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
       mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      const paidInvoice = makeInvoice({ status: InvoiceStatus.PAID });
+      mockPrisma.invoice.update.mockResolvedValue(paidInvoice);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
 
-      await expect(
-        service.updateStatus(mockUser, 'inv-1', InvoiceStatus.PAID),
-      ).rejects.toThrow(BadRequestException);
+      const result = await service.updateStatus(mockUser, 'inv-1', InvoiceStatus.PAID);
+      expect(result).toBe(paidInvoice);
     });
 
     it('allows DRAFT→CANCELLED transition', async () => {
@@ -469,13 +471,15 @@ describe('InvoicesService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('blocks setting SENT status directly (delivery-only)', async () => {
+    it('allows DRAFT→SENT transition', async () => {
       const draft = makeInvoice({ status: InvoiceStatus.DRAFT });
       mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      const sentInvoice = makeInvoice({ status: InvoiceStatus.SENT });
+      mockPrisma.invoice.update.mockResolvedValue(sentInvoice);
+      mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
 
-      await expect(
-        service.updateStatus(mockUser, 'inv-1', InvoiceStatus.SENT),
-      ).rejects.toThrow(BadRequestException);
+      const result = await service.updateStatus(mockUser, 'inv-1', InvoiceStatus.SENT);
+      expect(result).toBe(sentInvoice);
     });
   });
 

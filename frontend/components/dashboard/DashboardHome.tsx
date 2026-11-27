@@ -93,9 +93,9 @@ const statusFilters = [
 type StatusFilter = (typeof statusFilters)[number]["value"];
 
 const manualStatusTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
-  DRAFT: ["CANCELLED"],
-  SENT: ["PAID", "CANCELLED"],
-  VIEWED: ["PAID", "CANCELLED"],
+  DRAFT: ["SENT", "PAID", "CANCELLED"],
+  SENT: ["PAID", "OVERDUE", "CANCELLED"],
+  VIEWED: ["PAID", "OVERDUE", "CANCELLED"],
   PAID: [],
   OVERDUE: ["PAID", "CANCELLED"],
   CANCELLED: [],

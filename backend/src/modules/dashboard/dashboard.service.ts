@@ -34,6 +34,9 @@ export class DashboardService {
 
   async getStats(user: AuthenticatedUser): Promise<DashboardStats> {
     const now = new Date();
+    const todayStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
     const monthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
     );
@@ -55,7 +58,7 @@ export class DashboardService {
         this.prisma.invoice.aggregate({
           where: {
             organizationId,
-            OR: [pendingInvoiceWhere(now), overdueInvoiceWhere(now)],
+            OR: [pendingInvoiceWhere(todayStart), overdueInvoiceWhere(todayStart)],
           },
           _sum: { balanceDue: true },
           _count: { id: true },
@@ -75,7 +78,7 @@ export class DashboardService {
         this.prisma.invoice.aggregate({
           where: {
             organizationId,
-            ...pendingInvoiceWhere(now),
+            ...pendingInvoiceWhere(todayStart),
           },
           _sum: { balanceDue: true },
           _count: { id: true },
@@ -83,7 +86,7 @@ export class DashboardService {
         this.prisma.invoice.aggregate({
           where: {
             organizationId,
-            ...overdueInvoiceWhere(now),
+            ...overdueInvoiceWhere(todayStart),
           },
           _sum: { balanceDue: true },
           _count: { id: true },

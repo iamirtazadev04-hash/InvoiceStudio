@@ -1,6 +1,7 @@
 import { InvoiceStatus, Prisma } from '@prisma/client';
 
 export const UNPAID_INVOICE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.DRAFT,
   InvoiceStatus.SENT,
   InvoiceStatus.VIEWED,
   InvoiceStatus.OVERDUE,
@@ -23,7 +24,9 @@ export function overdueInvoiceWhere(now: Date): Prisma.InvoiceWhereInput {
 export function pendingInvoiceWhere(now: Date): Prisma.InvoiceWhereInput {
   return {
     dueAt: { gte: now },
-    status: { in: [InvoiceStatus.SENT, InvoiceStatus.VIEWED] },
+    status: {
+      in: [InvoiceStatus.DRAFT, InvoiceStatus.SENT, InvoiceStatus.VIEWED],
+    },
   };
 }
 

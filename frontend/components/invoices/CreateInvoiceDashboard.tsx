@@ -529,6 +529,8 @@ export default function CreateInvoiceDashboard() {
   const [invoiceLoadFailed, setInvoiceLoadFailed] = useState(false);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [clientEmail, setClientEmail] = useState<string>("");
+  const [clientEmailError, setClientEmailError] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
   const [issueDate, setIssueDate] = useState<string>(todayIso);
   const [dueDate, setDueDate] = useState<string>(initialDueIso);
@@ -698,6 +700,7 @@ export default function CreateInvoiceDashboard() {
           : undefined;
         if (preselected) {
           setSelectedClientId(preselected.id);
+          setClientEmail(preselected.email ?? "");
           setValue("clientId", preselected.id);
         }
       }
@@ -752,6 +755,7 @@ export default function CreateInvoiceDashboard() {
           };
           setClientOptions((current) => current.some((option) => option.id === client.id) ? current : [client, ...current]);
           setSelectedClientId(client.id);
+          setClientEmail(detail.clientEmail ?? "");
           const issue = dateInputValue(detail.issuedAt, todayIso);
           const due = dateInputValue(detail.dueAt, initialDueIso);
           setInvoiceNumber(detail.invoiceNumber);
@@ -915,6 +919,8 @@ export default function CreateInvoiceDashboard() {
 
       setClientOptions((prev) => [newClient, ...prev]);
       setSelectedClientId(newClient.id);
+      setClientEmail(newClient.email);
+      setClientEmailError("");
       setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
       closeNewClientModal(true);
     } finally {
@@ -1069,7 +1075,7 @@ export default function CreateInvoiceDashboard() {
       client: {
         name: selectedClient.name,
         company: selectedClient.company,
-        email: selectedClient.email,
+        email: clientEmail.trim(),
         phone: selectedClient.phone,
         address: clientAddressWithCountry || undefined,
       },
@@ -1099,6 +1105,7 @@ export default function CreateInvoiceDashboard() {
       issueDate,
       dueDate,
       selectedClient,
+      clientEmail,
       clientAddressWithCountry,
       validItems,
       discountPercent,
@@ -1210,6 +1217,12 @@ export default function CreateInvoiceDashboard() {
       setFormError(previewCalculation.issues[0]?.message ?? "Check the invoice item amounts.");
       return;
     }
+    const trimmedClientEmail = clientEmail.trim();
+    if (trimmedClientEmail && !EMAIL_REGEX.test(trimmedClientEmail)) {
+      setClientEmailError("Please enter a valid email address");
+      setFormError("Please enter a valid client email address.");
+      return;
+    }
 
     const invoiceNumberValue = values.invoiceNumber.trim();
     const token = getAccessToken();
@@ -1242,7 +1255,7 @@ export default function CreateInvoiceDashboard() {
           clientId: selectedClientId,
           clientName: selectedClient.name,
           clientCompany: selectedClient.company || null,
-          clientEmail: selectedClient.email || null,
+          clientEmail: trimmedClientEmail || null,
           clientPhone: selectedClient.phone || null,
           clientAddress: clientAddressWithCountry || null,
           totalAmount: total,
@@ -1296,7 +1309,7 @@ export default function CreateInvoiceDashboard() {
         clientId: selectedClientId,
         clientName: selectedClient.name,
         clientCompany: selectedClient.company || undefined,
-        clientEmail: selectedClient.email || undefined,
+        clientEmail: trimmedClientEmail || undefined,
         clientPhone: selectedClient.phone || undefined,
         clientAddress: clientAddressWithCountry || undefined,
         invoiceNumber: invoiceNumberValue,
@@ -1677,7 +1690,10 @@ export default function CreateInvoiceDashboard() {
                         value={selectedClientId}
                         onChange={(e) => {
                           const val = e.target.value;
+                          const chosen = clientOptions.find((c) => c.id === val);
                           setSelectedClientId(val);
+                          setClientEmail(chosen?.email ?? "");
+                          setClientEmailError("");
                           setValue("clientId", val, { shouldValidate: isSubmitted || touchedFields.clientId, shouldDirty: true, shouldTouch: true });
                         }}
                         onBlur={() => trigger("clientId")}
@@ -1717,9 +1733,39 @@ export default function CreateInvoiceDashboard() {
                 <div className={styles.clientDetailsBox}>
                   <div className={styles.clientAvatar}>{selectedClient.initials}</div>
                   <div className={styles.clientInfo}>
-                    <span className={styles.clientEmail}>{selectedClient.email}</span>
+                    <span className={styles.clientEmail}>{clientEmail.trim() || "No email set"}</span>
                     <span className={styles.clientAddress}>{selectedClient.address}</span>
                   </div>
+                </div>
+
+                {/* Editable Client Email */}
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="invoice-client-email" className={styles.fieldLabel}>Client email</label>
+                  <input
+                    id="invoice-client-email"
+                    type="email"
+                    placeholder="client@example.com"
+                    autoComplete="email"
+                    maxLength={80}
+                    className={`${styles.textInput} ${clientEmailError ? styles.inputError : ""}`}
+                    value={clientEmail}
+                    onChange={(e) => {
+                      setClientEmail(e.target.value.slice(0, 80));
+                      if (clientEmailError) setClientEmailError("");
+                    }}
+                    onBlur={() => {
+                      const trimmed = clientEmail.trim();
+                      setClientEmail(trimmed);
+                      if (trimmed && !EMAIL_REGEX.test(trimmed)) {
+                        setClientEmailError("Please enter a valid email address");
+                      } else {
+                        setClientEmailError("");
+                      }
+                    }}
+                  />
+                  {clientEmailError && (
+                    <span className={styles.fieldError} role="alert">{clientEmailError}</span>
+                  )}
                 </div>
 
                 {/* 3-Column Dates Grid */}
@@ -2136,7 +2182,7 @@ export default function CreateInvoiceDashboard() {
                       <div className={styles.paperMetaLabel}>BILL TO</div>
                       <div className={styles.paperMetaVal}>{selectedClient.name}</div>
                       {selectedClient.company ? <div className={styles.paperMetaSub}>{selectedClient.company}</div> : null}
-                      {selectedClient.email ? <div className={styles.paperMetaSub}>{selectedClient.email}</div> : null}
+                      {clientEmail.trim() ? <div className={styles.paperMetaSub}>{clientEmail.trim()}</div> : null}
                       {selectedClient.phone ? <div className={styles.paperMetaSub}>{selectedClient.phone}</div> : null}
                       {clientAddressWithCountry ? <div className={styles.paperMetaSub}>{clientAddressWithCountry}</div> : null}
                     </div>

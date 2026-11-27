@@ -62,7 +62,7 @@ function toRateNumber(value?: Prisma.Decimal | number | null): number | undefine
 }
 
 const allowedTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
-  DRAFT: [InvoiceStatus.SENT, InvoiceStatus.CANCELLED],
+  DRAFT: [InvoiceStatus.SENT, InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
   SENT: [
     InvoiceStatus.VIEWED,
     InvoiceStatus.PAID,
@@ -255,13 +255,9 @@ export class InvoicesService {
 
   async updateStatus(user: AuthenticatedUser, id: string, status: InvoiceStatus) {
     const current = await this.findOne(user, id);
-    if (
-      status === InvoiceStatus.SENT ||
-      status === InvoiceStatus.VIEWED ||
-      status === InvoiceStatus.OVERDUE
-    ) {
+    if (status === InvoiceStatus.VIEWED) {
       throw new BadRequestException(
-        `${status} is set only by delivery, public-view, or overdue automation, which is not enabled yet`,
+        `${status} is set only by public-view tracking`,
       );
     }
     if (!allowedTransitions[current.status].includes(status)) {
@@ -277,7 +273,10 @@ export class InvoicesService {
         data: {
           status,
           updatedById: user.userId,
-          ...(status === InvoiceStatus.PAID ? { paidAt: now } : {}),
+          ...(status === InvoiceStatus.SENT && !current.sentAt ? { sentAt: now } : {}),
+          ...(status === InvoiceStatus.PAID
+            ? { paidAt: now, balanceDue: new Prisma.Decimal(0) }
+            : {}),
           ...(status === InvoiceStatus.CANCELLED ? { cancelledAt: now } : {}),
         },
         include: invoiceInclude,
@@ -384,7 +383,7 @@ export class InvoicesService {
       bankDetails: dto.bankDetails as Prisma.InputJsonValue | undefined,
       clientName,
       clientCompany: client?.company ?? dto.clientCompany ?? null,
-      clientEmail: client?.email ?? dto.clientEmail ?? null,
+      clientEmail: dto.clientEmail ?? client?.email ?? null,
       clientPhone: client?.phone ?? dto.clientPhone ?? null,
       clientAddress: client?.address ?? dto.clientAddress ?? null,
       templateKey: dto.templateKey ?? 'classic',
