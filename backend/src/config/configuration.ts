@@ -66,20 +66,28 @@ export class AppConfig {
     return true;
   }
 
-  get mailUser(): string {
-    return 'irtazafiaz02@gmail.com';
+  get mailUser(): string | undefined {
+    const value = this.config.get<string>('MAIL_USER');
+    return value?.trim() || undefined;
   }
 
-  get mailPassword(): string {
-    return 'ogdogahmeuhyxoiv';
+  get mailPassword(): string | undefined {
+    const value = this.config.get<string>('MAIL_PASSWORD');
+    return value?.trim() || undefined;
   }
 
   get mailFrom(): string {
-    return 'Invoice XD <irtazafiaz02@gmail.com>';
+    return (
+      this.config.get<string>('MAIL_FROM') ?? 'Invoice XD <no-reply@example.com>'
+    );
   }
 
   get firebaseProjectId(): string {
-    return this.config.get<string>('FIREBASE_PROJECT_ID', 'invoicestudio-b9ca9');
+    const value = this.config.get<string>('FIREBASE_PROJECT_ID');
+    if (!value?.trim()) {
+      throw new Error('FIREBASE_PROJECT_ID is required');
+    }
+    return value.trim();
   }
 
   get isProduction(): boolean {
