@@ -11,6 +11,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../common/constants/permissions.constants';
@@ -72,6 +73,7 @@ export class InvoicesController {
 
   @Post(':id/forward')
   @RequirePermissions(PERMISSIONS.INVOICES_WRITE)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   forward(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
