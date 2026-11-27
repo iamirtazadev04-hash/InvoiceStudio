@@ -291,10 +291,19 @@ export default function DashboardHome() {
         })
         .catch((loadError: unknown) => {
           if (!active || (loadError instanceof DOMException && loadError.name === "AbortError")) return;
-          setStatsError(loadError instanceof Error ? loadError.message : "Dashboard stats could not be loaded.");
+          // Silently ignore auth errors — stats will reload on invoice-data-changed after auth restores
+          const msg = loadError instanceof Error ? loadError.message : "";
+          if (
+            msg.toLowerCase().includes("session") ||
+            msg.toLowerCase().includes("sign in") ||
+            msg.includes("401")
+          ) return;
+          setStatsError(msg || "Dashboard stats could not be loaded.");
         });
     };
-    refreshStats();
+    // Do NOT call refreshStats() on mount — getAccessToken() is null until restoreAuthSession()
+    // completes. The auth effect dispatches "invoice-data-changed" after session is restored,
+    // which triggers refreshStats() at the right time.
     window.addEventListener("invoice-data-changed", refreshStats);
     return () => {
       active = false;
