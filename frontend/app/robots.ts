@@ -3,7 +3,7 @@ import { publicSiteOrigin } from "../lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
   // Block all crawlers on non-production environments (staging, preview, etc.)
-  if (process.env.NEXT_PUBLIC_VERCEL_ENV !== "production") {
+  if (process.env.VERCEL_ENV !== "production") {
     return {
       rules: { userAgent: "*", disallow: "/" },
     };
