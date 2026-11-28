@@ -80,9 +80,9 @@ export default function LoginForm() {
     oauthPopupPendingRef.current = true;
     setSocialSubmitting(true);
     try {
-      const idToken = await signInWithGooglePopup();
+      const googleProfile = await signInWithGooglePopup();
       stopPopupCloseWatch();
-      await socialLoginAuthUser(idToken);
+      await socialLoginAuthUser(googleProfile.idToken, googleProfile);
       router.push("/dashboard");
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");

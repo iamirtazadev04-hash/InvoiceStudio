@@ -1,9 +1,11 @@
 import {
   INestApplication,
+  BadRequestException,
   Logger,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express, { NextFunction, Request, Response } from 'express';
@@ -11,12 +13,28 @@ import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import {
   CORRELATION_ID_HEADER,
+  formatLogEvent,
   resolveCorrelationId,
   sanitizeUrlPath,
 } from './common/logging/log-redaction';
 import { AppConfig } from './config/configuration';
 
 export const REQUEST_BODY_LIMIT = '1mb';
+
+function flattenValidationErrors(
+  errors: ValidationError[],
+  parent = '',
+  result: Record<string, string> = {},
+): Record<string, string> {
+  for (const error of errors) {
+    const path = parent ? `${parent}.${error.property}` : error.property;
+    const messages = Object.values(error.constraints ?? {});
+    const firstMessage = messages[0];
+    if (firstMessage) result[path] = firstMessage;
+    if (error.children?.length) flattenValidationErrors(error.children, path, result);
+  }
+  return result;
+}
 
 export function configureApp(app: INestApplication): AppConfig {
   const config = app.get(AppConfig);
@@ -41,7 +59,7 @@ export function configureApp(app: INestApplication): AppConfig {
     const startedAt = Date.now();
     res.on('finish', () => {
       httpLogger.log(
-        JSON.stringify({
+        formatLogEvent({
           event: 'http_request',
           correlationId,
           method: req.method,
@@ -86,6 +104,11 @@ export function configureApp(app: INestApplication): AppConfig {
       forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: false },
+      exceptionFactory: (errors) =>
+        new BadRequestException({
+          message: 'Please correct the highlighted invoice fields.',
+          fieldErrors: flattenValidationErrors(errors),
+        }),
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());

@@ -60,20 +60,25 @@ Keep the following categories distinct:
 - Implemented backend code includes registration, login, refresh-token rotation and logout; Argon2id password hashing; Passport JWT session validation; role/permission guards; workspace listing; organization-scoped client CRUD/search; invoice draft creation/editing, calculation, status validation, numbering and activity records; and a PostgreSQL health route.
 - The invoice calculator uses Prisma Decimal and half-even rounding to four decimal places. Unit tests cover the main discount/tax/shipping/deposit calculation, a half-even tie, and deposit bounds.
 - Local `.env` existed before implementation and has been preserved. `.env.example`, Docker Compose, Dockerfile, and backend README now describe the intended development setup.
+- The frontend invoice editor includes template selection/persistence, bank-detail inputs rendered in preview/PDF, client-side PDF/print/email handoff, backend email forwarding for saved invoices, and a secure read-only public invoice page at `/public/[token]`.
+- Public invoice tokens are v2 signed UUID tokens with configurable TTL via `PUBLIC_INVOICE_TOKEN_TTL_SECONDS` (30-day default); legacy non-expiring tokens are rejected.
 
 ### Verification completed
 
 - Prisma schema formatting, validation, and client generation succeeded with Prisma 6.19.3.
 - `npm run build` succeeded.
 - `npx tsc --noEmit -p tsconfig.json` succeeded.
-- `npm test -- --runInBand` passed (3 tests).
-- `npm run start` with the preserved `.env` was attempted and failed with Prisma error `P1003` because its configured PostgreSQL database does not exist. A temporary process-only connection override to the existing PostgreSQL maintenance database allowed Nest to start; `GET /api/v1/health` returned HTTP 200. The `.env` and database schema were not changed during this smoke test. The configured application database is still unavailable, so database-backed product routes are not end-to-end verified. Docker is unavailable in the current environment.
-- Package installation succeeded earlier, but the full audit reported 9 findings (6 low, 3 high) plus install-script approval warnings. `npm audit --omit=dev` still reports 3 high advisories in the Prisma tooling dependency chain (`deepmerge-ts`); npm reports the available fix requires a major Prisma upgrade. Re-run and review advisories before production; do not force a major upgrade without migration/testing.
+- `npm test -- --runInBand` passed (143 tests across 19 suites).
+- `npm run start` with the preserved `.env` was attempted and failed with Prisma error `P1003` because its configured PostgreSQL database does not exist. A temporary process-only connection override to the existing PostgreSQL maintenance database allowed Nest to start; `GET /api/v1/health` returned HTTP 200. The `.env` and database schema were not changed during this smoke test. The configured application database is still unavailable, so configured-database smoke tests did not run. Docker is unavailable in the current environment.
+- Dependency audit baseline found 22 advisories (4 high, 18 moderate) in Prisma tooling and Jest 30 transitive chains. Targeted `overrides` in `backend/package.json` pin `deepmerge-ts@8.0.2`, `effect@3.22.5`, `glob@14.0.6`, and `minimatch@11.0.9`; `package-lock.json` was regenerated without changing direct dependency majors. Final `npm audit` reports 0 vulnerabilities; install-script allowlist warnings and the Prisma 7 config deprecation remain non-audit warnings.
+- `npm run test:e2e` passed (31 tests across 5 suites) against a local migrated `invoice_studio_test` database using a process-only `E2E_DATABASE_URL`; no `.env` or test setup files were changed.
+- Frontend `npx tsc --noEmit` and frontend `npm run build` passed; the build includes the dynamic route `/public/[token]`.
+- Frontend template schema tests passed via `npx --no-install tsx --test lib/invoice/templateSchemas.test.ts` (2 tests); the frontend package has no dedicated test script.
 
 ### Not implemented or not database-verified
 
-- Email/SMTP, PDF generation, public invoice views, WhatsApp deep links or Cloud API, SMS, Redis-backed jobs, invitation acceptance, member/role administration, and frontend integration.
-- Database-backed product routes, migration application, seeding against the configured application database, and production deployment have not been verified. The health endpoint itself was smoke-tested against an existing maintenance database.
+- Client-side PDF export/print, SMTP email forwarding, `wa.me` handoff, and public read-only invoice views are implemented but still require user/browser smoke verification. Automated WhatsApp Cloud API, SMS, Redis-backed jobs, invitation acceptance, member/role administration, and production deployment remain unimplemented or unverified.
+- Migration application, seeding against the configured application database, and production deployment have not been verified. The health endpoint itself was smoke-tested against an existing maintenance database; database-backed product routes passed E2E tests against a separate local test database.
 
 ### Documented requirements
 
@@ -418,7 +423,7 @@ Resolve these with the product owner before they become schema/API contracts:
 5. The current invoice number pattern is `INV-YYYY-000001` with a yearly sequence per organization; deleted numbers are not reused. Confirm whether manual overrides or a different reset policy are required.
 6. Invoice/client snapshot policy and soft-delete/retention behavior for clients, invoices, and immutable/audit history.
 7. Manual status routes currently reject `sent`, `viewed`, and `overdue`; delivery, public-view and scheduler integrations must set those states. Confirm channel-specific dispatch acceptance, overdue timezone/scheduling, and payment confirmation source before implementing those integrations.
-8. Public-link token expiry, storage/hash strategy, revocation, privacy, and cancelled-invoice access.
+8. Public-link token expiry is implemented as a signed 30-day default via `PUBLIC_INVOICE_TOKEN_TTL_SECONDS`; revocation/rotation, storage strategy, privacy, cancelled-invoice access, and invalidation of legacy links still need confirmation.
 9. SMTP retry interpretation (number of total attempts versus retries), provider fallback approval, retry queue/idempotency mechanism, and delivery-status vocabulary.
 10. SMS provider, consent/compliance, pricing, delivery callbacks, and rollout.
 11. Redis/queue/cache/rate-limit use, file/PDF storage provider, deployment/hosting topology, backup/retention targets, and operational SLOs.

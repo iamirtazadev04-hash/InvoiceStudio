@@ -159,5 +159,24 @@ describe('validateEnvironment SMTP settings', () => {
         }),
       ).toThrow('DB_CONNECT_TIMEOUT must be an integer between 1 and 30');
     });
+
+    it('enforces an exact 15-minute access token lifetime', () => {
+      const defaults = validateEnvironment(developmentEnvironment);
+      expect(defaults.ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+
+      expect(() =>
+        validateEnvironment({
+          ...developmentEnvironment,
+          ACCESS_TOKEN_TTL_SECONDS: '901',
+        }),
+      ).toThrow('ACCESS_TOKEN_TTL_SECONDS must be an integer between 60 and 900');
+
+      expect(() =>
+        validateEnvironment({
+          ...developmentEnvironment,
+          ACCESS_TOKEN_TTL_SECONDS: '899',
+        }),
+      ).toThrow('ACCESS_TOKEN_TTL_SECONDS must be exactly 900 (15 minutes)');
+    });
   });
 });

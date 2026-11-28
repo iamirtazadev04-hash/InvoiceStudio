@@ -4,17 +4,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import {
   invoiceThemeStyle,
+  isInvoiceTemplateId,
   resolveInvoiceTheme,
   type InvoiceThemeSelection,
 } from "../../lib/invoice/theme";
 import type { Invoice } from "../../lib/invoice/types";
+import { getTemplateSchema, hasTemplateField } from "../../lib/invoice/templateSchemas";
+import { formatUsdAmount } from "../../lib/format/usd";
 import { ensureInvoiceFonts } from "./invoiceFontLoading";
 import {
   createInvoicePdfBlob,
   downloadInvoiceElement,
   invoicePdfFilename,
 } from "./invoicePdfExport";
-import { createInvoicePreviewModel } from "./invoicePreviewModel";
+import {
+  createInvoicePreviewModel,
+  type InvoicePreviewModel,
+} from "./invoicePreviewModel";
 import InvoiceShareActions from "./InvoiceShareActions";
 import styles from "./InvoicePreview.module.css";
 
@@ -25,8 +31,13 @@ type InvoicePreviewProps = {
   fallbackTheme?: InvoiceThemeSelection;
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
+  compact?: boolean;
   taxLabel?: string;
   workspaceInitials?: string;
+  onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
+  onGetPublicLink?: () => Promise<{ publicUrl: string }>;
+  bankDetails?: Record<string, string> | null;
+  previewModel?: InvoicePreviewModel;
 };
 
 type PrintState = "idle" | "preparing" | "dialog" | "error";
@@ -55,17 +66,8 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return currency + " " + value.toFixed(2);
-  }
+function formatMoney(value: number, _currency: string): string {
+  return formatUsdAmount(value);
 }
 
 function formatInputMoney(
@@ -84,6 +86,32 @@ function createPrintName(invoiceNumber: string): string {
   return "Invoice-" + (safeNumber || "Draft");
 }
 
+const BANK_DETAIL_LABELS: Record<string, string> = {
+  bankname: "Bank",
+  bankaccountnumber: "Account",
+  accountnumber: "Account",
+  accountname: "Account name",
+  accounttitle: "Account name",
+  iban: "IBAN",
+  swift: "SWIFT/BIC",
+  swiftbic: "SWIFT/BIC",
+  routingnumber: "Routing number",
+  sortcode: "Sort code",
+};
+
+function bankDetailRows(details?: Record<string, string> | null): Array<[string, string]> {
+  if (!details) return [];
+  return Object.entries(details)
+    .map(([key, value]) => {
+      const normalizedKey = key.toLowerCase().replace(/[^a-z]/g, "");
+      const label =
+        BANK_DETAIL_LABELS[normalizedKey] ??
+        key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^[a-z]/, (letter) => letter.toUpperCase());
+      return [label, String(value ?? "").trim()] as [string, string];
+    })
+    .filter(([, value]) => value.length > 0);
+}
+
 function nextPaint(): Promise<void> {
   return new Promise((resolve) => {
     window.requestAnimationFrame(() => {
@@ -99,10 +127,17 @@ export default function InvoicePreview({
   fallbackTheme,
   onExportStateChange,
   showShareActions = true,
+  compact = false,
   taxLabel,
   workspaceInitials,
+  onSendEmail,
+  onGetPublicLink,
+  bankDetails,
+  previewModel,
 }: InvoicePreviewProps) {
   const previewRef = useRef<HTMLElement | null>(null);
+  const compactViewportRef = useRef<HTMLDivElement | null>(null);
+  const [compactScale, setCompactScale] = useState(0.45);
   const previousTitle = useRef<string | null>(null);
   const exportLock = useRef(false);
   const [isPdfActionBusy, setIsPdfActionBusy] = useState(false);
@@ -111,7 +146,15 @@ export default function InvoicePreview({
   const [pdfExportError, setPdfExportError] = useState("");
   const [pdfExportStyle, setPdfExportStyle] = useState(false);
 
-  const preview = createInvoicePreviewModel(invoice, calculation);
+  const preview = previewModel ?? createInvoicePreviewModel(invoice, calculation);
+  const selectedTemplate = isInvoiceTemplateId(invoice.theme?.template)
+    ? invoice.theme.template
+    : "classic";
+  const selectedTemplateSchema = getTemplateSchema(selectedTemplate);
+  const templateHasField = (name: string) => hasTemplateField(selectedTemplateSchema, name);
+  const templateClass = styles[
+    `paper${selectedTemplate[0].toUpperCase()}${selectedTemplate.slice(1)}` as keyof typeof styles
+  ];
   const resolvedTheme = useMemo(
     () => resolveInvoiceTheme(invoice.theme, fallbackTheme),
     [invoice.theme, fallbackTheme],
@@ -120,6 +163,16 @@ export default function InvoicePreview({
     () => invoiceThemeStyle(resolvedTheme),
     [resolvedTheme],
   );
+
+  useEffect(() => {
+    if (!compact || !compactViewportRef.current) return;
+    const viewport = compactViewportRef.current;
+    const observer = new ResizeObserver(([entry]) => {
+      setCompactScale(entry.contentRect.width / 794);
+    });
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [compact]);
 
   useEffect(() => {
     function finishPrint() {
@@ -274,11 +327,11 @@ export default function InvoicePreview({
           : "";
 
   return (
-    <section className={styles.previewSection} aria-labelledby="invoice-preview-title">
+    <section className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}`} aria-labelledby={compact ? "invoice-preview-title-compact" : "invoice-preview-title"}>
       <div className={styles.previewToolbar}>
         <div>
           <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
-          <h2 id="invoice-preview-title">A4 invoice</h2>
+          <h2 id={compact ? "invoice-preview-title-compact" : "invoice-preview-title"}>A4 invoice</h2>
         </div>
         <div className={styles.previewActions}>
           <button
@@ -314,6 +367,8 @@ export default function InvoicePreview({
           calculation={calculation}
           createPdfFile={createPdfFileForSharing}
           onDownloadPdf={handleDownloadPdf}
+          onSendEmail={onSendEmail}
+          onGetPublicLink={onGetPublicLink}
         />
       ) : null}
       <p
@@ -339,19 +394,20 @@ export default function InvoicePreview({
                 : ""}
       </p>
 
-      <div className={styles.previewViewport}>
+      <div className={styles.previewViewport} ref={compact ? compactViewportRef : undefined}>
         <div>
           <article
             ref={previewRef}
-            className={styles.paper + (pdfExportStyle ? " " + styles.pdfExport : "")}
-            style={resolvedThemeStyle}
+            className={`${styles.paper} ${templateClass}${pdfExportStyle ? ` ${styles.pdfExport}` : ""}${compact ? ` ${styles.compactPaper}` : ""}`}
+            data-template={selectedTemplate}
+            style={{ ...resolvedThemeStyle, ...(compact ? { transform: `scale(${compactScale})` } : {}) }}
             aria-label={"Invoice " + displayValue(preview.invoiceNumber)}
           >
             <header className={styles.documentHeader}>
               <div>
                 <p className={styles.documentEyebrow}>INVOICE</p>
                 <h3>{displayValue(preview.sender.name)}</h3>
-                {preview.sender.tagline ? <p>{preview.sender.tagline}</p> : null}
+                {templateHasField("brandTagline") && preview.sender.tagline ? <p>{preview.sender.tagline}</p> : null}
                 {preview.sender.email ? <p>{preview.sender.email}</p> : null}
                 {preview.sender.phone ? <p>{preview.sender.phone}</p> : null}
                 {preview.sender.address ? (
@@ -433,25 +489,29 @@ export default function InvoicePreview({
 
             <div className={styles.documentBottom}>
               <div className={styles.documentNotes}>
-                {preview.paymentTerms ? (
+                {templateHasField("paymentTerms") && preview.paymentTerms ? (
                   <section>
                     <h5>Payment terms</h5>
                     <p>{preview.paymentTerms}</p>
                   </section>
                 ) : null}
-                {preview.paymentMethod ? (
-                  <section>
-                    <h5>Payment method</h5>
-                    <p>{preview.paymentMethod}</p>
-                  </section>
-                ) : null}
-                {preview.notes ? (
+                {templateHasField("notes") && preview.notes ? (
                   <section>
                     <h5>Notes</h5>
                     <p>{preview.notes}</p>
                   </section>
                 ) : null}
-                {!preview.paymentTerms && !preview.notes ? (
+                {templateHasField("bankDetails") && bankDetailRows(bankDetails).length > 0 ? (
+                  <section>
+                    <h5>Bank details</h5>
+                    {bankDetailRows(bankDetails).map(([label, value], index) => (
+                      <p key={`${label}-${index}`}>
+                        <strong>{label}:</strong> {value}
+                      </p>
+                    ))}
+                  </section>
+                ) : null}
+                {!preview.paymentTerms && !preview.notes && (!templateHasField("bankDetails") || bankDetailRows(bankDetails).length === 0) ? (
                   <p className={styles.thankYou}>Thank you for your business.</p>
                 ) : null}
               </div>
@@ -461,7 +521,7 @@ export default function InvoicePreview({
                   <dt>Subtotal</dt>
                   <dd>{formatMoney(preview.subtotal, preview.currency)}</dd>
                 </div>
-                {preview.discountType && preview.discountType !== "NONE" ? (
+                {templateHasField("globalDiscountValue") && preview.discountType && preview.discountType !== "NONE" ? (
                   <div>
                     <dt>
                       Discount
@@ -475,11 +535,13 @@ export default function InvoicePreview({
                     <dd>−{formatMoney(preview.discountAmount, preview.currency)}</dd>
                   </div>
                 ) : null}
-                <div>
-                  <dt>{taxLabel?.trim() || "Tax"}</dt>
-                  <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
-                </div>
-              {preview.shippingAmount > 0 ? (
+                {templateHasField("taxRate") && preview.taxAmount > 0 ? (
+                  <div>
+                    <dt>{taxLabel?.trim() || "Tax"}</dt>
+                    <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
+                  </div>
+                ) : null}
+              {templateHasField("shippingAmount") && preview.shippingAmount > 0 ? (
                 <div>
                   <dt>Shipping</dt>
                   <dd>{formatMoney(preview.shippingAmount, preview.currency)}</dd>
@@ -489,13 +551,13 @@ export default function InvoicePreview({
                   <dt>Total</dt>
                   <dd>{formatMoney(preview.totalAmount, preview.currency)}</dd>
                 </div>
-                {preview.paidAmount > 0 ? (
+                {templateHasField("depositPaid") && preview.paidAmount > 0 ? (
                   <div>
                     <dt>Paid</dt>
                     <dd>−{formatMoney(preview.paidAmount, preview.currency)}</dd>
                   </div>
                 ) : null}
-                {preview.paidAmount > 0 || preview.remainingBalance !== preview.totalAmount ? (
+                {templateHasField("depositPaid") && (preview.paidAmount > 0 || preview.remainingBalance !== preview.totalAmount) ? (
                   <div className={styles.balance}>
                     <dt>Remaining balance</dt>
                     <dd>{formatMoney(preview.remainingBalance, preview.currency)}</dd>

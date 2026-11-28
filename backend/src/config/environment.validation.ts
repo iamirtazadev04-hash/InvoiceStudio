@@ -179,8 +179,24 @@ export function validateEnvironment(
     environment,
   );
   const port = Number(environment.PORT ?? 4000);
-  const accessTokenTtl = Number(environment.ACCESS_TOKEN_TTL_SECONDS ?? 900);
+  const accessTokenTtl = parseBoundedInt(
+    environment.ACCESS_TOKEN_TTL_SECONDS,
+    'ACCESS_TOKEN_TTL_SECONDS',
+    60,
+    900,
+    900,
+  );
+  if (accessTokenTtl !== 900) {
+    throw new Error('ACCESS_TOKEN_TTL_SECONDS must be exactly 900 (15 minutes)');
+  }
   const refreshTtl = Number(environment.REFRESH_TOKEN_TTL_DAYS ?? 30);
+  const publicInvoiceTokenTtl = parseBoundedInt(
+    environment.PUBLIC_INVOICE_TOKEN_TTL_SECONDS,
+    'PUBLIC_INVOICE_TOKEN_TTL_SECONDS',
+    3600,
+    31536000,
+    2592000,
+  );
   const mailPort = Number(environment.MAIL_PORT ?? 587);
 
   const mailSecureValue = environment.MAIL_SECURE;
@@ -215,6 +231,7 @@ export function validateEnvironment(
     PORT: port,
     ACCESS_TOKEN_TTL_SECONDS: accessTokenTtl,
     REFRESH_TOKEN_TTL_DAYS: refreshTtl,
+    PUBLIC_INVOICE_TOKEN_TTL_SECONDS: publicInvoiceTokenTtl,
     REFRESH_COOKIE_NAME:
       environment.REFRESH_COOKIE_NAME ?? 'invoice_studio_refresh',
     JWT_ACCESS_SECRET: jwtAccessSecret,

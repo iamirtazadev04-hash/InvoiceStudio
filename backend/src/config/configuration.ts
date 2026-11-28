@@ -50,6 +50,10 @@ export class AppConfig {
     );
   }
 
+  get publicInvoiceTokenTtlSeconds(): number {
+    return this.config.get<number>('PUBLIC_INVOICE_TOKEN_TTL_SECONDS', 2592000);
+  }
+
   get mailHost(): string {
     return this.config.get<string>('MAIL_HOST', 'smtp.gmail.com');
   }

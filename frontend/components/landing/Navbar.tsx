@@ -3,11 +3,11 @@
 import { useState } from "react";
 
 const links = [
-  { label: "About Us", href: "#about" },
-  { label: "Features", href: "#features" },
-  { label: "Templates", href: "#templates" },
-  { label: "Why Us", href: "#why-us" },
-  { label: "FAQS", href: "#faqs" },
+  { label: "How It Works", href: "/#how-it-works" },
+  { label: "Features", href: "/#features" },
+  { label: "Templates", href: "/#templates" },
+  { label: "Why Us", href: "/#why-us" },
+  { label: "FAQS", href: "/#faqs" },
 ];
 
 export default function Navbar() {
@@ -16,7 +16,7 @@ export default function Navbar() {
   return (
     <header className="landing-header">
       <nav className="landing-nav" aria-label="Main navigation">
-        <a className="nav-logo" href="#top" aria-label="Invoice XD Home">
+        <a className="nav-logo" href="/" aria-label="Invoice XD Home">
           <img
             src="/logo.png"
             alt="Invoice XD Logo"

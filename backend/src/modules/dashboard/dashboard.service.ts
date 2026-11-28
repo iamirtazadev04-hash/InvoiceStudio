@@ -11,6 +11,7 @@ import { PrismaService } from '../../database/prisma.service';
 export interface DashboardMetric {
   amount: number;
   count: number;
+  byCurrency?: Record<string, number>;
 }
 
 export interface DashboardStats {
@@ -22,12 +23,6 @@ export interface DashboardStats {
   asOf: string;
 }
 
-function metric(sum: Prisma.Decimal | null, count: number): DashboardMetric {
-  return {
-    amount: sum ? sum.toNumber() : 0,
-    count,
-  };
-}
 
 @Injectable()
 export class DashboardService {
@@ -57,7 +52,8 @@ export class DashboardService {
           where: { organizationId },
           select: { defaultCurrency: true },
         }),
-        this.prisma.invoice.aggregate({
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
           where: {
             organizationId,
             OR: [pendingInvoiceWhere(todayStart), overdueInvoiceWhere(todayStart)],
@@ -65,7 +61,8 @@ export class DashboardService {
           _sum: { balanceDue: true },
           _count: { id: true },
         }),
-        this.prisma.invoice.aggregate({
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
           where: {
             organizationId,
             status: InvoiceStatus.PAID,
@@ -77,7 +74,8 @@ export class DashboardService {
           _sum: { totalAmount: true },
           _count: { id: true },
         }),
-        this.prisma.invoice.aggregate({
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
           where: {
             organizationId,
             ...pendingInvoiceWhere(todayStart),
@@ -85,7 +83,8 @@ export class DashboardService {
           _sum: { balanceDue: true },
           _count: { id: true },
         }),
-        this.prisma.invoice.aggregate({
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
           where: {
             organizationId,
             ...overdueInvoiceWhere(todayStart),
@@ -95,15 +94,33 @@ export class DashboardService {
         }),
       ]);
 
+    const defaultCurrency =
+      settings?.defaultCurrency?.trim() ||
+      organization?.defaultCurrency?.trim() ||
+      'USD';
+
+    function groupedMetric(
+      rows: { currency: string; _sum: { balanceDue?: Prisma.Decimal | null; totalAmount?: Prisma.Decimal | null }; _count: { id: number } }[],
+      sumField: 'balanceDue' | 'totalAmount',
+    ): DashboardMetric {
+      const byCurrency: Record<string, number> = {};
+      let totalAmount = 0;
+      let totalCount = 0;
+      for (const row of rows) {
+        const val = row._sum[sumField]?.toNumber() ?? 0;
+        byCurrency[row.currency] = (byCurrency[row.currency] ?? 0) + val;
+        totalAmount += val;
+        totalCount += row._count.id;
+      }
+      return { amount: totalAmount, count: totalCount, byCurrency };
+    }
+
     return {
-      currency:
-        settings?.defaultCurrency?.trim() ||
-        organization?.defaultCurrency?.trim() ||
-        'USD',
-      totalReceivables: metric(receivables._sum.balanceDue, receivables._count.id),
-      paidThisMonth: metric(paid._sum.totalAmount, paid._count.id),
-      pendingInvoices: metric(pending._sum.balanceDue, pending._count.id),
-      overdueAccounts: metric(overdue._sum.balanceDue, overdue._count.id),
+      currency: defaultCurrency,
+      totalReceivables: groupedMetric(receivables as never, 'balanceDue'),
+      paidThisMonth: groupedMetric(paid as never, 'totalAmount'),
+      pendingInvoices: groupedMetric(pending as never, 'balanceDue'),
+      overdueAccounts: groupedMetric(overdue as never, 'balanceDue'),
       asOf: now.toISOString(),
     };
   }

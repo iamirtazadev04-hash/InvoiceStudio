@@ -42,8 +42,6 @@ export default function NotificationBell({
     };
   }, [open]);
 
-  const badge = notifications.unreadCount > 99 ? "99+" : String(notifications.unreadCount);
-
   return (
     <div ref={rootRef} className={styles.root}>
       <button
@@ -60,9 +58,7 @@ export default function NotificationBell({
           className={`${styles.icon} ${iconClassName ?? ""}`.trim()}
         />
         {notifications.unreadCount > 0 ? (
-          <span className={styles.badge} aria-hidden="true">
-            {badge}
-          </span>
+          <span className={styles.dot} aria-hidden="true" />
         ) : null}
         <span className={styles.screenReader}>
           {notifications.unreadCount > 0

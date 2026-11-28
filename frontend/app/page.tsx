@@ -1,6 +1,7 @@
 import Navbar from "../components/landing/Navbar";
 import Hero from "../components/landing/Hero";
 import Stats from "../components/landing/Stats";
+import HowItWorks from "../components/landing/HowItWorks";
 import CorePillars from "../components/landing/CorePillars";
 import OneInvoice from "../components/landing/OneInvoice";
 import TemplateGallery from "../components/landing/TemplateGallery";
@@ -17,6 +18,7 @@ export default function HomePage() {
         <main className="landing-main">
           <Hero />
           <Stats />
+          <HowItWorks />
           <CorePillars />
           <OneInvoice />
           <TemplateGallery />

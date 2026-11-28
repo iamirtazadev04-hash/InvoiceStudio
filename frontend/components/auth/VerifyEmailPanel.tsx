@@ -14,9 +14,11 @@ export default function VerifyEmailPanel() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const verificationToken =
-      new URLSearchParams(window.location.search).get("token") ?? "";
+    const params = new URLSearchParams(window.location.search);
+    const verificationToken = params.get("token") ?? "";
+    const initialEmail = params.get("email") ?? "";
     setToken(verificationToken);
+    setEmail(initialEmail);
     if (window.location.search) {
       window.history.replaceState(
         window.history.state,

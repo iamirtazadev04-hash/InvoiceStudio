@@ -21,65 +21,19 @@ import type { InvoiceStatus } from "../../lib/dashboard/types";
 import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
-import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
-import BrandLogo from "../ui/BrandLogo";
+import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import SignOutButton from "../layout/SignOutButton";
 
 const PAGE_SIZE = 5;
 
 const SIDEBAR_LABEL_SELECTOR =
-  ".dash-brand, .dash-workspace-copy, .dash-workspace-chevron, .dash-nav-heading, .dash-nav-link span:not(.dash-nav-tooltip), .dash-quick-card, .dash-profile-copy";
+  ".dash-workspace-copy, .dash-workspace-chevron, .dash-nav-heading, .dash-nav-link span:not(.dash-nav-tooltip), .dash-quick-card, .dash-profile-copy";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
 }
-
-interface NavItem {
-  label: string;
-  href: string;
-  icon: string;
-  active?: boolean;
-  showCount?: boolean;
-}
-
-const navigation: NavItem[] = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: "/figma/dashboard/nav-dashboard.svg",
-    active: true,
-  },
-  {
-    label: "Create Invoice",
-    href: "/create",
-    icon: "/figma/dashboard/nav-create.svg",
-  },
-  {
-    label: "Clients",
-    href: "/clients",
-    icon: "/figma/dashboard/nav-clients.svg",
-  },
-  {
-    label: "Templates",
-    href: "/templates",
-    icon: "/figma/dashboard/nav-templates.svg",
-  },
-];
-
-const preferences = [
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: "/figma/dashboard/nav-settings.svg",
-  },
-  {
-    label: "Help & Support",
-    href: "/help",
-    icon: "/figma/dashboard/nav-help.svg",
-  },
-];
 
 const statusFilters = [
   { value: "ALL", label: "All status" },
@@ -269,13 +223,15 @@ export default function DashboardHome() {
   const toastTimerRef = useRef<number | null>(null);
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
+  const {
+    isCollapsed: sidebarCollapsed,
+    isReady: sidebarStateReady,
+    toggleCollapsed: toggleSidebarCollapsed,
+  } = useWorkspaceSidebarState();
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const sidebarReadyRef = useRef(false);
-  const skipSidebarAnimationRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -312,25 +268,15 @@ export default function DashboardHome() {
     };
   }, []);
 
-  useEffect(() => {
-    let stored = false;
-    try {
-      stored = localStorage.getItem("invoicestudio_sidebar_collapsed") === "1";
-    } catch {}
-    if (stored) skipSidebarAnimationRef.current = true;
-    setSidebarCollapsed(stored);
-  }, []);
-
   useGSAP(
     () => {
       const page = pageRef.current;
-      if (!page) return;
+      if (!page || !sidebarStateReady) return;
       const labels = gsap.utils.toArray<HTMLElement>(SIDEBAR_LABEL_SELECTOR, page);
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      if (!sidebarReadyRef.current || skipSidebarAnimationRef.current) {
+      if (!sidebarReadyRef.current) {
         sidebarReadyRef.current = true;
-        skipSidebarAnimationRef.current = false;
         page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
         gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
         return;
@@ -349,43 +295,26 @@ export default function DashboardHome() {
           .to(labels, {
             autoAlpha: 0,
             x: -8,
-            duration: 0.32,
-            stagger: 0.025,
+            duration: 0.14,
+            stagger: 0.01,
             ease: "power2.inOut",
           })
-          .add(() => page.classList.add("is-sidebar-collapsed"), 0.18);
+          .add(() => page.classList.add("is-sidebar-collapsed"), 0.08);
       } else {
         page.classList.remove("is-sidebar-collapsed");
         gsap.set(labels, { autoAlpha: 0, x: -8 });
         gsap.to(labels, {
           autoAlpha: 1,
           x: 0,
-          duration: 0.24,
-          stagger: 0.03,
+          duration: 0.14,
+          stagger: 0.01,
           ease: "power2.out",
-          delay: 0.06,
+          delay: 0.03,
         });
       }
     },
-    { scope: pageRef, dependencies: [sidebarCollapsed], revertOnUpdate: false }
+    { scope: pageRef, dependencies: [sidebarCollapsed, sidebarStateReady], revertOnUpdate: false }
   );
-
-  function toggleSidebarCollapsed() {
-    setNavTooltip(null);
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
-      } catch {}
-      return next;
-    });
-  }
-
-  function showNavTooltip(label: string, event: { currentTarget: HTMLAnchorElement }) {
-    if (!sidebarCollapsed || window.innerWidth <= 1180) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setNavTooltip({ label, top: rect.top + rect.height / 2 });
-  }
 
   useEffect(() => {
     function handlePointerDownOutside(e: MouseEvent) {
@@ -731,164 +660,18 @@ export default function DashboardHome() {
       className={`dashboard-page${statusDropdownOpen ? " has-status-menu-open" : ""}`}
       ref={pageRef}
     >
-      {sidebarCollapsed && (
-        <div
-          className={`dash-nav-tooltip${navTooltip ? " is-visible" : ""}`}
-          style={{ top: navTooltip?.top ?? 0 }}
-          role="tooltip"
-        >
-          {navTooltip?.label ?? ""}
-        </div>
-      )}
-      <button
-        className={`dash-scrim${mobileNavigationOpen ? " is-visible" : ""}`}
-        type="button"
-        aria-label="Close workspace navigation"
-        tabIndex={mobileNavigationOpen ? 0 : -1}
-        onClick={() => setMobileNavigationOpen(false)}
+      <WorkspaceSidebar
+        isCollapsed={sidebarCollapsed}
+        isMobileOpen={mobileNavigationOpen}
+        workspaceInitials={workspaceInfo.initials}
+        workspaceName={workspaceInfo.name}
+        userName={formatOwnerName(displayName)}
+        userRole={userRole}
+        userPhotoURL={userPhotoURL}
+        onToggleCollapsed={toggleSidebarCollapsed}
+        onCloseMobile={() => setMobileNavigationOpen(false)}
+        onOpenGuide={() => router.push("/dashboard#help")}
       />
-
-      <aside
-        className={`dash-sidebar${mobileNavigationOpen ? " is-open" : ""}`}
-        aria-label="Workspace navigation"
-      >
-        <div className="dash-sidebar-header">
-          <BrandLogo href="/dashboard" />
-          <button
-            className="dash-sidebar-toggle"
-            type="button"
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={toggleSidebarCollapsed}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect width="18" height="18" x="3" y="3" rx="4" />
-              <path d="M9 3v18" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="dash-sidebar-main">
-          <div className="dash-workspace">
-            <span className="dash-workspace-avatar">{workspaceInfo.initials}</span>
-            <div className="dash-workspace-copy">
-              <small>WORKSPACE</small>
-              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
-            </div>
-          </div>
-
-          <nav className="dash-nav-groups" aria-label="Main">
-            <div className="dash-nav-group">
-              <div className="dash-nav">
-                {navigation.map((item) => (
-                  <Link
-                    className={`dash-nav-link${item.active ? " is-active" : ""}`}
-                    href={item.href}
-                    key={item.label}
-                    title={sidebarCollapsed ? undefined : item.label}
-                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
-                    onMouseLeave={() => setNavTooltip(null)}
-                    onFocus={(event) => showNavTooltip(item.label, event)}
-                    onBlur={() => setNavTooltip(null)}
-                    onClick={() => setMobileNavigationOpen(false)}
-                  >
-                    {item.label === "Dashboard" ? (
-                      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
-                        <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="9" y="9" width="5.5" height="5.5" rx="1.6" />
-                      </svg>
-                    ) : (
-                      <img src={item.icon} alt="" />
-                    )}
-                    <span>{item.label}</span>
-                    {item.showCount && (
-                      <span className="dash-nav-count">{invoices.length}</span>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            </div>
-            <div className="dash-nav-group">
-              <div className="dash-nav">
-                {preferences.map((item) => (
-                  <Link
-                    className="dash-nav-link"
-                    href={item.href}
-                    key={item.label}
-                    title={sidebarCollapsed ? undefined : item.label}
-                    onMouseEnter={(event) => showNavTooltip(item.label, event)}
-                    onMouseLeave={() => setNavTooltip(null)}
-                    onFocus={(event) => showNavTooltip(item.label, event)}
-                    onBlur={() => setNavTooltip(null)}
-                    onClick={() => setMobileNavigationOpen(false)}
-                  >
-                    {item.label === "Dashboard" ? (
-                      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
-                        <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.6" />
-                        <rect x="9" y="9" width="5.5" height="5.5" rx="1.6" />
-                      </svg>
-                    ) : (
-                      <img src={item.icon} alt="" />
-                    )}
-                    <span>{item.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </nav>
-
-          <div className="dash-quick-card">
-            <span className="dash-quick-inner">
-              <img
-                className="dash-quick-icon"
-                src="/figma/dashboard/quick-start.svg"
-                alt=""
-              />
-              <strong>Quick Start Guide</strong>
-              <span className="dash-quick-copy">
-                Learn how to send your first invoice in a few minutes
-              </span>
-              <button
-                type="button"
-                className="dash-quick-button"
-                onClick={() => router.push("/dashboard#help")}
-              >
-                Open guide
-                <svg
-                  className="dash-quick-arrow"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14" />
-                  <path d="m13 6 6 6-6 6" />
-                </svg>
-              </button>
-            </span>
-          </div>
-        </div>
-
-        <div className="dash-sidebar-bottom">
-          <div className="dash-sidebar-profile">
-            <UserAvatar className="dash-profile-avatar" name={displayName} photoURL={userPhotoURL} />
-            <span className="dash-profile-copy">
-              <strong title={displayName}>{formatOwnerName(displayName)}</strong>
-              <small>{userRole || "Owner"}</small>
-            </span>
-            <SignOutButton className="dash-profile-logout" />
-          </div>
-        </div>
-      </aside>
 
       <div className="dash-main">
         <header className="dash-topbar">

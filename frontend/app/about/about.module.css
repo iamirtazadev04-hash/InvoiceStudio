@@ -1,0 +1,185 @@
+.aboutShell {
+  position: relative;
+  width: 100%;
+  padding: 56px 24px 80px;
+}
+
+.aboutGlow {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  width: min(820px, 95vw);
+  height: 360px;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(214, 197, 167, 0.14) 0%,
+    rgba(182, 155, 115, 0.05) 48%,
+    transparent 74%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.aboutInner {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 960px);
+  margin: 0 auto;
+}
+
+.aboutHero {
+  text-align: center;
+  margin-bottom: 44px;
+}
+
+.aboutBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid rgba(214, 197, 167, 0.24);
+  border-radius: 999px;
+  background: rgba(43, 41, 38, 0.8);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.aboutTitle {
+  margin: 0 0 14px;
+  color: var(--white);
+  font-family: var(--display);
+  font-size: clamp(32px, 4.5vw, 48px);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.aboutSubtitle {
+  margin: 0 auto;
+  max-width: 660px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.aboutCard {
+  padding: clamp(24px, 4vw, 44px);
+  border: 1px solid rgba(214, 197, 167, 0.16);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(43, 41, 38, 0.72) 0%, rgba(30, 29, 27, 0.92) 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.aboutSection + .aboutSection {
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(214, 197, 167, 0.1);
+}
+
+.aboutSection h2 {
+  margin: 0 0 12px;
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.aboutSection p {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.75;
+}
+
+.aboutSection p:last-child {
+  margin-bottom: 0;
+}
+
+.valuesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.valueCard {
+  padding: 20px;
+  border: 1px solid rgba(214, 197, 167, 0.14);
+  border-radius: 12px;
+  background: rgba(23, 22, 21, 0.65);
+}
+
+.valueCard h3 {
+  margin: 0 0 8px;
+  color: var(--white);
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.valueCard p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.aboutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #171615;
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.primaryBtn:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 22px;
+  border-radius: 9px;
+  border: 1px solid rgba(214, 197, 167, 0.28);
+  background: #23211f;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.secondaryBtn:hover {
+  border-color: var(--gold);
+  color: var(--white);
+}
+
+@media (max-width: 768px) {
+  .valuesGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1024px) {
+  .aboutShell {
+    padding-top: 120px;
+  }
+}

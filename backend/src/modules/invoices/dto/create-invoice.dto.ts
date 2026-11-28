@@ -5,11 +5,13 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -20,9 +22,10 @@ import { Transform, Type } from 'class-transformer';
 import { InvoiceItemDto } from './invoice-item.dto';
 
 export class CreateInvoiceDto {
-  @IsNotEmpty({ message: 'Please select a client' })
-  @IsString({ message: 'Please select a client' })
-  clientId!: string;
+  @IsOptional()
+  @IsString({ message: 'Client ID must be a string' })
+  @IsUUID('4', { message: 'Choose a valid client' })
+  clientId?: string;
 
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty({ message: 'Invoice number is required' })
@@ -30,6 +33,7 @@ export class CreateInvoiceDto {
   @Matches(/^[a-zA-Z0-9-]+$/, {
     message: "Only letters, numbers and '-' are allowed",
   })
+  @MaxLength(32, { message: 'Invoice number must be 32 characters or fewer' })
   invoiceNumber!: string;
 
   @Transform(({ value, obj }) => value || obj?.issuedAt)
@@ -82,7 +86,9 @@ export class CreateInvoiceDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(32)
+  @IsIn(['classic', 'minimal', 'bold', 'studio', 'essential', 'executive'], {
+    message: 'Choose a valid invoice template',
+  })
   templateKey?: string;
 
   @IsOptional()
@@ -134,6 +140,11 @@ export class CreateInvoiceDto {
   @IsString()
   @MaxLength(2000)
   paymentTerms?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  paymentMethod?: string;
 
   @IsOptional()
   @IsObject()

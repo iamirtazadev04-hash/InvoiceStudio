@@ -22,7 +22,6 @@ export default function SignupForm({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
-  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
@@ -116,9 +115,9 @@ export default function SignupForm({
     oauthPopupPendingRef.current = true;
     setSocialSubmitting(true);
     try {
-      const idToken = await signInWithGooglePopup();
+      const googleProfile = await signInWithGooglePopup();
       stopPopupCloseWatch();
-      await socialLoginAuthUser(idToken);
+      await socialLoginAuthUser(googleProfile.idToken, googleProfile);
       router.push("/dashboard");
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "Google sign-up failed.");
@@ -184,29 +183,45 @@ export default function SignupForm({
     );
   }
 
-  const showPasswordRequirements = isPasswordFocused || password.length > 0;
-
   return (
     <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <div className="auth-form-row">
         <label className="auth-field" htmlFor="signup-name">
           <span>Full Name</span>
-          <input
-            id="signup-name"
-            type="text"
-            name="fullName"
-            value={fullName}
-            onChange={(event) => {
-              setFullName(event.target.value);
-              setError("");
-            }}
-            autoComplete="name"
-            minLength={2}
-            maxLength={160}
-            pattern=".*\S.*"
-            required
-          />
+          <span className="auth-input-wrap">
+            <svg
+              className="auth-input-icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M5 21v-1a7 7 0 0 1 14 0v1" />
+            </svg>
+            <input
+              id="signup-name"
+              type="text"
+              name="fullName"
+              value={fullName}
+              placeholder="John Doe"
+              onChange={(event) => {
+                setFullName(event.target.value);
+                setError("");
+              }}
+              autoComplete="name"
+              minLength={2}
+              maxLength={160}
+              pattern=".*\S.*"
+              required
+            />
+          </span>
         </label>
 
         <label className="auth-field" htmlFor="signup-email">
@@ -218,6 +233,7 @@ export default function SignupForm({
               type="email"
               name="email"
               value={email}
+              placeholder="john@gmail.com"
               onChange={(event) => {
                 setEmail(event.target.value);
                 setError("");
@@ -235,21 +251,17 @@ export default function SignupForm({
         label="Password"
         name="password"
         value={password}
+        placeholder="Type your password"
         onChange={(value) => {
           setPassword(value);
           setError("");
         }}
-        onFocus={() => setIsPasswordFocused(true)}
-        onBlur={() => setIsPasswordFocused(false)}
         autoComplete="new-password"
       />
 
-      {/* Password requirement buttons — shown when entering password */}
-      {showPasswordRequirements && (
-        <div className="auth-password-rules-wrapper">
-          <PasswordRequirements password={password} />
-        </div>
-      )}
+      <div className="auth-password-rules-wrapper">
+        <PasswordRequirements password={password} />
+      </div>
 
       <label className="auth-terms">
         <input

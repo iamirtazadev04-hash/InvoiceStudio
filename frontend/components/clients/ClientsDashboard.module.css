@@ -640,6 +640,7 @@
   font-weight: 700;
   color: var(--dash-ink);
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .metricSubtext {
@@ -678,7 +679,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 24px;
+  padding: 20px 24px 16px;
   gap: 16px;
 }
 
@@ -700,7 +701,7 @@
   align-items: center;
   gap: 9px;
   width: 220px;
-  height: 36px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
@@ -728,7 +729,7 @@
   flex: 0 0 150px;
   gap: 8px;
   width: 150px;
-  height: 36px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
@@ -753,29 +754,33 @@
 
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
 }
 
 .table th {
-  padding: 12px 20px;
+  padding: 14px 20px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.8px;
+  line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--dash-dim);
   border-top: 1px solid var(--dash-line);
   border-bottom: 1px solid var(--dash-line);
   background: rgba(0, 0, 0, 0.1);
   position: relative;
+  vertical-align: middle;
 }
 
 .table th:not(:last-child)::after {
   content: "";
   position: absolute;
   right: 0;
-  top: 25%;
-  height: 50%;
+  top: 0;
+  height: 100%;
   width: 1px;
   background: rgba(255, 255, 255, 0.05);
 }
@@ -784,16 +789,56 @@
   padding: 16px 20px;
   border-bottom: 1px solid rgba(57, 51, 45, 0.6);
   font-size: 13px;
+  line-height: 1.3;
   vertical-align: middle;
   position: relative;
+}
+
+.dataRow {
+  height: 72px;
+}
+
+.dataRow td {
+  height: 72px;
+  box-sizing: border-box;
+}
+
+.leftCell {
+  text-align: left;
+  padding-left: 20px;
+}
+
+.centerCell {
+  text-align: center;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.rightCell {
+  text-align: right;
+  padding-left: 20px;
+  padding-right: 24px;
+}
+
+.tabularCell {
+  font-variant-numeric: tabular-nums;
+}
+
+.numericCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.actionsCell {
+  text-align: center;
 }
 
 .table td:not(:last-child)::after {
   content: "";
   position: absolute;
   right: 0;
-  top: 20%;
-  height: 60%;
+  top: 0;
+  height: 100%;
   width: 1px;
   background: rgba(255, 255, 255, 0.04);
 }
@@ -850,6 +895,19 @@
   font-size: 13.5px;
   font-weight: 700;
   color: var(--dash-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.outstandingZero {
+  color: var(--dash-dim);
+}
+
+.outstandingPositive {
+  color: #e9b949;
+}
+
+.outstandingOverdue {
+  color: #f87171;
 }
 
 /* Status Badges */
@@ -869,7 +927,7 @@
   border: 1px solid rgba(34, 197, 94, 0.3);
 }
 
-.statusOverdue {
+.statusInactive {
   background: rgba(239, 68, 68, 0.12);
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.3);
@@ -912,6 +970,19 @@
   cursor: pointer;
   color: var(--dash-dim);
   transition: color 0.15s ease;
+  text-decoration: none;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.actionBtn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .actionBtn:hover {
@@ -989,10 +1060,85 @@
 
 .rowActions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 2px;
+}
+
+.rowMenuWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menuBtn:hover,
+.menuBtn[aria-expanded="true"] {
+  color: var(--dash-ink);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rowMenu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 176px;
+  padding: 6px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: #211f1c;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.rowMenuItem {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rowMenuItem:hover:not(:disabled),
+.rowMenuItem:focus-visible:not(:disabled) {
+  color: var(--dash-ink);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rowMenuItem:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rowMenuDanger {
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 0 6px 6px;
+  color: #f87171;
 }
 
 .linkBtn,
@@ -1165,7 +1311,7 @@
 }
 
 .dashboardCollapsed {
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 80px 1fr;
 }
 
 .dashboardCollapsed .sidebar {

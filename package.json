@@ -8,6 +8,12 @@
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit"
   },
+  "overrides": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "lodash": "4.18.1",
+    "valibot": "1.4.2"
+  },
   "devDependencies": {
     "@prisma/cli-engine": "^0.9.0",
     "@types/node": "^26.6.6",

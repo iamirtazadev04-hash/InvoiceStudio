@@ -4,7 +4,7 @@ NestJS REST API using TypeScript, PostgreSQL and Prisma.
 
 ## Local setup
 
-1. Use `.env.example` as a reference to configure `.env`; do not overwrite an existing `.env`. Set `DATABASE_URL`, matching PostgreSQL credentials, a private `JWT_ACCESS_SECRET`, and SMTP delivery settings (`MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, and optionally `MAIL_USER`/`MAIL_PASSWORD`). Set `APP_PUBLIC_URL` to the frontend origin used in email links.
+1. Use `.env.example` as a reference to configure `.env`; do not overwrite an existing `.env`. Set `DATABASE_URL`, matching PostgreSQL credentials, a private `JWT_ACCESS_SECRET`, and SMTP delivery settings (`MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, and optionally `MAIL_USER`/`MAIL_PASSWORD`). Set `APP_PUBLIC_URL` to the frontend origin used in email links, and include each deployed frontend origin in `CORS_ORIGINS`.
 2. Start local services with `docker compose up -d postgres redis`.
 3. Install packages and generate Prisma Client:
 

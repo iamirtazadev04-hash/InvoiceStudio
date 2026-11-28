@@ -7,6 +7,7 @@ type PasswordFieldProps = {
   label: string;
   name: string;
   value: string;
+  placeholder?: string;
   autoComplete: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
@@ -18,6 +19,7 @@ export default function PasswordField({
   label,
   name,
   value,
+  placeholder,
   autoComplete,
   onChange,
   onFocus,
@@ -39,6 +41,7 @@ export default function PasswordField({
           type={visible ? "text" : "password"}
           name={name}
           value={value}
+          placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           onFocus={onFocus}
           onBlur={onBlur}

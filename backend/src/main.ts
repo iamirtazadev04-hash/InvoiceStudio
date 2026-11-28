@@ -1,7 +1,13 @@
 import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApp } from './app-setup';
+import {
+  CORRELATION_ID_HEADER,
+  formatLogEvent,
+  resolveCorrelationId,
+} from './common/logging/log-redaction';
 import type { IncomingMessage, ServerResponse } from 'http';
 import type { INestApplication } from '@nestjs/common';
 
@@ -36,13 +42,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const expressInstance = app.getHttpAdapter().getInstance();
     return expressInstance(req, res);
   } catch (err: any) {
-    console.error('Nest Serverless Handler Error:', err);
+    new Logger('Serverless').error(formatLogEvent({
+      event: 'serverless_bootstrap_failed',
+      correlationId: resolveCorrelationId(req.headers[CORRELATION_ID_HEADER]),
+      errorName: err instanceof Error ? err.name : 'UnknownError',
+      error: err instanceof Error ? err.stack ?? err.message : String(err),
+    }));
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     res.end(
       JSON.stringify({
         error: 'NestJS Bootstrap Error',
-        message: err?.message || String(err),
+        message: 'Service unavailable',
       }),
     );
   }

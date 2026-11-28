@@ -25,6 +25,8 @@ type InvoiceShareActionsProps = {
   calculation: InvoiceCalculationResult;
   createPdfFile: () => Promise<File>;
   onDownloadPdf?: () => Promise<void>;
+  onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
+  onGetPublicLink?: () => Promise<{ publicUrl: string }>;
 };
 
 export default function InvoiceShareActions({
@@ -32,6 +34,8 @@ export default function InvoiceShareActions({
   calculation,
   createPdfFile,
   onDownloadPdf,
+  onSendEmail,
+  onGetPublicLink,
 }: InvoiceShareActionsProps) {
   const [shareState, setShareState] = useState<ShareState>("idle");
   const [shareMessage, setShareMessage] = useState("");
@@ -230,15 +234,93 @@ export default function InvoiceShareActions({
     }
   }
 
+  async function handleBackendSendEmail() {
+    if (isBusy || !onSendEmail) return;
+    resetShareStatus();
+    if (!invoice.client.email?.trim()) {
+      setShareState("error");
+      setShareMessage("Add a valid client email address before sending.");
+      return;
+    }
+
+    setShareState("sharing");
+    setShareMessage(`Sending invoice to ${invoice.client.email.trim()}…`);
+    try {
+      const result = await onSendEmail();
+      setShareState("handedOff");
+      setShareMessage(`Invoice sent to ${result.sentTo} (${result.status}).`);
+    } catch (error) {
+      setShareState("error");
+      setShareMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not send invoice email. Please try again.",
+      );
+    }
+  }
+
+  async function handleCopyPublicLink() {
+    if (isBusy || !onGetPublicLink) return;
+    resetShareStatus();
+    setShareState("preparing");
+    setShareMessage("Generating public invoice link…");
+    try {
+      const { publicUrl } = await onGetPublicLink();
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(publicUrl);
+        setShareState("handedOff");
+        setShareMessage(`Public link copied: ${publicUrl}`);
+      } else {
+        setShareState("opened");
+        setShareMessage(`Public link ready: ${publicUrl}`);
+      }
+    } catch (error) {
+      setShareState("error");
+      setShareMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not generate public invoice link.",
+      );
+    }
+  }
+
   return (
     <section className={styles.shareSection} aria-labelledby="invoice-share-title">
       <div className={styles.shareHeading}>
         <div>
           <h3 id="invoice-share-title">Share invoice</h3>
-          <p>Open your invoice PDF in WhatsApp, Email, or other sharing apps.</p>
+          <p>Send by email, copy a public view link, or share your PDF via WhatsApp.</p>
         </div>
       </div>
       <div className={styles.shareButtons}>
+        {onSendEmail ? (
+          <button
+            className={`${styles.shareButton} ${styles.emailButton}`}
+            type="button"
+            onClick={handleBackendSendEmail}
+            disabled={isBusy}
+            aria-busy={isBusy}
+            aria-label="Send invoice via email"
+            title="Send invoice directly to client email"
+          >
+            <span aria-hidden="true">✉</span>
+            Send Email
+          </button>
+        ) : null}
+        {onGetPublicLink ? (
+          <button
+            className={`${styles.shareButton} ${styles.deviceButton}`}
+            type="button"
+            onClick={handleCopyPublicLink}
+            disabled={isBusy}
+            aria-busy={isBusy}
+            aria-label="Copy public invoice link"
+            title="Generate and copy public invoice link"
+          >
+            <span aria-hidden="true">🔗</span>
+            Copy Public Link
+          </button>
+        ) : null}
         <button
           className={`${styles.shareButton} ${styles.whatsappButton}`}
           type="button"

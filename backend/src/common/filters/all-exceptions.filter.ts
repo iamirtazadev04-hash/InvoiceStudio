@@ -9,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 import {
   CORRELATION_ID_HEADER,
+  formatLogEvent,
   redactSensitiveData,
   resolveCorrelationId,
   sanitizeLogText,
@@ -52,10 +53,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const status = getHttpErrorStatus(exception);
     let message: unknown = 'An unexpected error occurred';
+    let fieldErrors: Record<string, string> | undefined;
     if (exception instanceof HttpException) {
       const res = exception.getResponse();
       if (typeof res === 'object' && res !== null && 'message' in res) {
-        message = (res as Record<string, unknown>).message;
+        const responseBody = res as Record<string, unknown>;
+        message = responseBody.message;
+        if (
+          responseBody.fieldErrors &&
+          typeof responseBody.fieldErrors === 'object' &&
+          !Array.isArray(responseBody.fieldErrors)
+        ) {
+          fieldErrors = responseBody.fieldErrors as Record<string, string>;
+        }
       } else {
         message = res;
       }
@@ -68,7 +78,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const rawStack =
         exception instanceof Error ? sanitizeLogText(exception.stack ?? exception.message) : undefined;
       this.logger.error(
-        JSON.stringify({
+        formatLogEvent({
           event: 'unhandled_exception',
           correlationId,
           method: request.method,
@@ -80,7 +90,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     } else {
       this.logger.warn(
-        JSON.stringify({
+        formatLogEvent({
           event: 'http_exception',
           correlationId,
           method: request.method,
@@ -94,6 +104,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       message,
+      ...(fieldErrors ? { fieldErrors } : {}),
       timestamp: new Date().toISOString(),
       path: request.url,
       correlationId,

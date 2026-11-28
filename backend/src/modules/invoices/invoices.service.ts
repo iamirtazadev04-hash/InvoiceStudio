@@ -17,6 +17,10 @@ import { ForwardInvoiceDto } from './dto/forward-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { calculateInvoice, InvoiceCalculationError } from './invoice-calculator';
 import {
+  INVOICE_TEMPLATE_FIELD_SCHEMAS,
+  validateInvoiceTemplateData,
+} from './template-schema';
+import {
   createPublicInvoiceToken,
   verifyPublicInvoiceToken,
 } from './public-invoice-token';
@@ -154,7 +158,10 @@ export class InvoicesService {
     const dueAt = rawDue ? new Date(rawDue) : new Date();
 
     if (dueAt < issuedAt) {
-      throw new BadRequestException('Due date must be after issue date');
+      throw new BadRequestException({
+        message: 'Please correct the invoice dates.',
+        fieldErrors: { dueDate: 'Due date must be after issue date.' },
+      });
     }
 
     const prepared = await this.prepare(user, dto);
@@ -224,12 +231,6 @@ export class InvoicesService {
         userId: user.userId,
         invoiceId: invoice.id,
         invoiceNumber: finalInvoiceNumber,
-      });
-      await this.notifications.createInvoiceCreated(transaction, {
-        organizationId: user.organizationId,
-        userId: user.userId,
-        invoiceId: invoice.id,
-        invoiceNumber,
       });
       return invoice;
     });
@@ -321,9 +322,10 @@ export class InvoicesService {
     const token = createPublicInvoiceToken(
       invoiceId,
       this.config.accessTokenSecret,
+      this.config.publicInvoiceTokenTtlSeconds,
     );
     const baseUrl = this.config.appPublicUrl.replace(/\/+$/, '');
-    return { token, publicUrl: `${baseUrl}/api/v1/public/invoices/${token}` };
+    return { token, publicUrl: `${baseUrl}/public/${token}` };
   }
 
   async getPublicLink(user: AuthenticatedUser, id: string) {
@@ -501,6 +503,23 @@ export class InvoicesService {
   }
 
   private async prepare(user: AuthenticatedUser, dto: CreateInvoiceDto) {
+    const templateKey = dto.templateKey ?? 'classic';
+    const fieldErrors = validateInvoiceTemplateData(
+      templateKey,
+      dto as unknown as Record<string, unknown>,
+    );
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new BadRequestException({
+        message: 'Invoice fields do not match the selected template.',
+        fieldErrors,
+      });
+    }
+    const templateFields = new Set(
+      INVOICE_TEMPLATE_FIELD_SCHEMAS[templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS].fields.map(
+        (field) => field.name,
+      ),
+    );
+
     const [client, settings] = await Promise.all([
       dto.clientId
         ? this.prisma.client.findFirst({
@@ -531,21 +550,45 @@ export class InvoicesService {
     const issuedAt = rawIssue ? new Date(rawIssue) : new Date();
     const dueAt = rawDue ? new Date(rawDue) : new Date();
     if (dueAt < issuedAt) {
-      throw new BadRequestException('Due date must be after issue date');
+      throw new BadRequestException({
+        message: 'Please correct the invoice dates.',
+        fieldErrors: { dueDate: 'Due date must be after issue date.' },
+      });
     }
-    const taxRate = dto.taxRate ?? toRateNumber(settings?.defaultTaxRate) ?? 0;
+    const taxRate = templateFields.has('taxRate')
+      ? dto.taxRate ?? toRateNumber(settings?.defaultTaxRate) ?? 0
+      : 0;
+    const globalDiscountType = templateFields.has('globalDiscountType')
+      ? dto.globalDiscountType
+      : DiscountType.NONE;
+    const globalDiscountValue = templateFields.has('globalDiscountValue')
+      ? dto.globalDiscountValue ?? 0
+      : 0;
+    const shippingAmount = templateFields.has('shippingAmount') ? dto.shippingAmount ?? 0 : 0;
+    const depositPaid = templateFields.has('depositPaid') ? dto.depositPaid ?? 0 : 0;
     let totals;
     try {
       totals = calculateInvoice(dto.items || [], {
         taxRate,
-        globalDiscountType: dto.globalDiscountType,
-        globalDiscountValue: dto.globalDiscountValue,
-        shippingAmount: dto.shippingAmount,
-        depositPaid: dto.depositPaid,
+        globalDiscountType,
+        globalDiscountValue,
+        shippingAmount,
+        depositPaid,
       });
     } catch (error) {
       if (error instanceof InvoiceCalculationError) {
-        throw new BadRequestException(error.message);
+        const candidate = error.message.match(/^([a-zA-Z][a-zA-Z0-9.]*)/)?.[1];
+        const field = candidate === 'depositPaid'
+          ? 'depositPaid'
+          : candidate === 'shippingAmount'
+            ? 'shippingAmount'
+            : candidate === 'globalDiscountValue' || candidate === 'taxRate'
+              ? candidate
+              : 'items';
+        throw new BadRequestException({
+          message: 'Please correct the highlighted invoice fields.',
+          fieldErrors: { [field]: error.message },
+        });
       }
       throw error;
     }
@@ -560,26 +603,30 @@ export class InvoicesService {
       dueAt,
       subtotal: totals.subtotal,
       globalDiscount: totals.globalDiscount,
-      globalDiscountType: dto.globalDiscountType ?? DiscountType.NONE,
-      globalDiscountValue: new Prisma.Decimal(dto.globalDiscountValue ?? 0),
+      globalDiscountType: globalDiscountType ?? DiscountType.NONE,
+      globalDiscountValue: new Prisma.Decimal(globalDiscountValue),
       taxRate: new Prisma.Decimal(taxRate),
       taxAmount: totals.taxAmount,
       shippingAmount: totals.shippingAmount,
       totalAmount: totals.totalAmount,
       depositPaid: totals.depositPaid,
       balanceDue: totals.balanceDue,
-      notes: dto.notes ?? settings?.defaultNotes ?? null,
-      paymentTerms: dto.paymentTerms ?? null,
-      bankDetails: dto.bankDetails as Prisma.InputJsonValue | undefined,
+      notes: templateFields.has('notes') ? dto.notes ?? settings?.defaultNotes ?? null : null,
+      paymentTerms: templateFields.has('paymentTerms')
+        ? [dto.paymentTerms, dto.paymentMethod].filter(Boolean).join(' · ') || null
+        : null,
+      bankDetails: templateFields.has('bankDetails')
+        ? dto.bankDetails as Prisma.InputJsonValue | undefined
+        : Prisma.DbNull,
       clientName,
       clientCompany: client?.company ?? dto.clientCompany ?? null,
       clientEmail: dto.clientEmail ?? client?.email ?? null,
       clientPhone: client?.phone ?? dto.clientPhone ?? null,
       clientAddress: client?.address ?? dto.clientAddress ?? null,
-      templateKey: dto.templateKey ?? 'classic',
+      templateKey,
       fontKey: dto.fontKey ?? 'studio',
       accentColor: dto.accentColor ?? '#F7F2E9',
-      brandTagline: dto.brandTagline?.trim() || null,
+      brandTagline: templateFields.has('brandTagline') ? dto.brandTagline?.trim() || null : null,
     };
 
     const items: Prisma.InvoiceItemCreateWithoutInvoiceInput[] = totals.items.map((item) => ({
@@ -603,6 +650,12 @@ export class InvoicesService {
     current: Awaited<ReturnType<InvoicesService['findOne']>>,
     dto: UpdateInvoiceDto,
   ): CreateInvoiceDto {
+    const templateKey = dto.templateKey ?? current.templateKey ?? 'classic';
+    const schema = INVOICE_TEMPLATE_FIELD_SCHEMAS[
+      templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS
+    ];
+    const supports = (name: string) => schema?.fields.some((field) => field.name === name) ?? false;
+    const savedPaymentParts = (current.paymentTerms ?? '').split(' · ');
     return {
       clientId: dto.clientId ?? current.clientId ?? '',
       invoiceNumber: current.invoiceNumber,
@@ -616,22 +669,39 @@ export class InvoicesService {
       currency: dto.currency ?? current.currency,
       issuedAt: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
       dueAt: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),
-      globalDiscountType: dto.globalDiscountType ?? current.globalDiscountType,
+      globalDiscountType: supports('globalDiscountType')
+        ? dto.globalDiscountType ?? current.globalDiscountType
+        : undefined,
       globalDiscountValue:
-        dto.globalDiscountValue ?? current.globalDiscountValue.toNumber(),
-      taxRate: dto.taxRate ?? current.taxRate.toNumber(),
-      shippingAmount: dto.shippingAmount ?? current.shippingAmount.toNumber(),
-      depositPaid: dto.depositPaid ?? current.depositPaid.toNumber(),
-      notes: dto.notes ?? current.notes ?? undefined,
-      paymentTerms: dto.paymentTerms ?? current.paymentTerms ?? undefined,
-      bankDetails:
+        supports('globalDiscountValue')
+          ? dto.globalDiscountValue ?? current.globalDiscountValue.toNumber()
+          : undefined,
+      taxRate: supports('taxRate') ? dto.taxRate ?? current.taxRate.toNumber() : undefined,
+      shippingAmount: supports('shippingAmount')
+        ? dto.shippingAmount ?? current.shippingAmount.toNumber()
+        : undefined,
+      depositPaid: supports('depositPaid')
+        ? dto.depositPaid ?? current.depositPaid.toNumber()
+        : undefined,
+      notes: supports('notes') ? dto.notes ?? current.notes ?? undefined : undefined,
+      paymentTerms: supports('paymentTerms')
+        ? dto.paymentTerms ?? savedPaymentParts[0] ?? undefined
+        : undefined,
+      paymentMethod: supports('paymentMethod')
+        ? dto.paymentMethod ?? savedPaymentParts[1] ?? undefined
+        : undefined,
+      bankDetails: supports('bankDetails')
+        ?
         dto.bankDetails ??
         (current.bankDetails as Record<string, string> | null | undefined) ??
-        undefined,
-      templateKey: dto.templateKey ?? current.templateKey,
+        undefined
+        : undefined,
+      templateKey,
       fontKey: dto.fontKey ?? current.fontKey,
       accentColor: dto.accentColor ?? current.accentColor,
-      brandTagline: dto.brandTagline ?? current.brandTagline ?? undefined,
+      brandTagline: supports('brandTagline')
+        ? dto.brandTagline ?? current.brandTagline ?? undefined
+        : undefined,
       items:
         dto.items ??
         current.items.map((item) => ({

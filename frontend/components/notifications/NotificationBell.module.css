@@ -26,23 +26,16 @@
   height: 16px;
 }
 
-.badge {
+.dot {
   position: absolute;
   top: -5px;
   right: -6px;
   display: flex;
-  min-width: 17px;
-  height: 17px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border: 2px solid var(--dash-card, #ffffff);
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--dash-card, #ffffff);
   border-radius: 999px;
-  background: #ef4444;
-  color: #ffffff;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
+  background: var(--dash-gold, #d6c5a7);
 }
 
 .screenReader {

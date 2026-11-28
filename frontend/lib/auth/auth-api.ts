@@ -340,6 +340,11 @@ export async function loginAuthUser(
 
 export async function socialLoginAuthUser(
   idToken: string,
+  providerProfile?: {
+    email: string | null;
+    name: string | null;
+    photoURL: string | null;
+  },
 ): Promise<LoginResponse> {
   const payload = await postAuth("social-login", { idToken });
   if (
@@ -360,17 +365,29 @@ export async function socialLoginAuthUser(
     throw new Error("The account service returned an unexpected response.");
   }
 
-  let photoURL: string | undefined;
+  if (
+    providerProfile?.email &&
+    user.email.toLowerCase() !== providerProfile.email.trim().toLowerCase()
+  ) {
+    throw new Error("The Google account did not match the verified account response.");
+  }
+
+  let photoURL: string | undefined =
+    providerProfile?.photoURL?.startsWith("https://")
+      ? providerProfile.photoURL
+      : undefined;
   try {
-    const encodedPayload = idToken.split(".")[1];
-    const payloadText = atob(encodedPayload.replace(/-/g, "+").replace(/_/g, "/"));
-    const claims: unknown = JSON.parse(payloadText);
-    if (
-      isRecord(claims) &&
-      typeof claims.picture === "string" &&
-      claims.picture.startsWith("https://")
-    ) {
-      photoURL = claims.picture;
+    if (!photoURL) {
+      const encodedPayload = idToken.split(".")[1];
+      const payloadText = atob(encodedPayload.replace(/-/g, "+").replace(/_/g, "/"));
+      const claims: unknown = JSON.parse(payloadText);
+      if (
+        isRecord(claims) &&
+        typeof claims.picture === "string" &&
+        claims.picture.startsWith("https://")
+      ) {
+        photoURL = claims.picture;
+      }
     }
   } catch {
     // Profile initials are used when the identity provider has no photo.
@@ -379,7 +396,11 @@ export async function socialLoginAuthUser(
   const userData = {
     id: user.id,
     email: user.email,
-    fullName: user.fullName,
+    fullName:
+      user.fullName.trim() ||
+      providerProfile?.name?.trim() ||
+      user.email.split("@")[0] ||
+      "User",
     photoURL,
   };
   persistSession(payload.accessToken, userData);

@@ -4,7 +4,7 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
 ).replace(/\/+$/, "");
 
-export type DashboardMetric = { amount: number; count: number };
+export type DashboardMetric = { amount: number; count: number; byCurrency?: Record<string, number> };
 export type DashboardStats = {
   currency: string;
   totalReceivables: DashboardMetric;

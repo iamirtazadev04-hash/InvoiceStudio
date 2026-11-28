@@ -1,8 +1,11 @@
 import { Body, Controller, Get, INestApplication, Logger, Post, Req } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { configureApp } from '../src/app-setup';
+import { RequirePermissions } from '../src/common/decorators/permissions.decorator';
+import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { AppConfig } from '../src/config/configuration';
 
 @Controller('test-hardening')
@@ -21,6 +24,12 @@ class TestHardeningController {
   fail() {
     throw new Error('Crash with Bearer secret.jwt.token');
   }
+
+  @Get('restricted')
+  @RequirePermissions('invoices:write')
+  restricted() {
+    return { ok: true };
+  }
 }
 
 describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () => {
@@ -36,6 +45,7 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     const moduleRef = await Test.createTestingModule({
       controllers: [TestHardeningController],
       providers: [
+        { provide: APP_GUARD, useClass: PermissionsGuard },
         {
           provide: AppConfig,
           useValue: {
@@ -48,6 +58,10 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     }).compile();
 
     app = moduleRef.createNestApplication();
+    app.use((req: Request & { user?: { permissions: string[] } }, _res: Response, next: NextFunction) => {
+      req.user = { permissions: ['invoices:read'] };
+      next();
+    });
     configureApp(app);
     await app.init();
   });
@@ -122,6 +136,11 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     expect(errorCalls).toContain(cid);
     expect(errorCalls).not.toContain('secret.jwt.token');
     expect(logSpy).toHaveBeenCalled();
+  });
+
+  it('returns 403 when an authenticated user lacks the required permission', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/test-hardening/restricted');
+    expect(res.status).toBe(403);
   });
 
   it('resolves client IP from X-Forwarded-For via trust proxy for rate limiting behind Nginx', async () => {

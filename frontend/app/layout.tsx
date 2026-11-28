@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import type { PropsWithChildren } from "react";
 import Script from "next/script";
 import { MotionProvider } from "../lib/motion/MotionProvider";
+import { WorkspaceSidebarStateProvider } from "../components/layout/WorkspaceSidebarState";
+import WorkspaceRouteTransition from "../components/layout/WorkspaceRouteTransition";
 import { publicSiteOrigin } from "../lib/seo";
 import { invoiceFontVariables } from "./fonts";
 import "../styles/landing.css";
+import "../styles/dashboard.css";
+import "../styles/sidebar-collapse.css";
 
 const GTM_ID = "GTM-WPG5PPD2";
 
@@ -61,7 +65,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             style={{ display: "none", visibility: "hidden" }}
           />
         </noscript>
-        <MotionProvider>{children}</MotionProvider>
+        <MotionProvider>
+          <WorkspaceSidebarStateProvider>
+            <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>
+          </WorkspaceSidebarStateProvider>
+        </MotionProvider>
       </body>
     </html>
   );

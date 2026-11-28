@@ -7,6 +7,7 @@ import nodemailer, { type Transporter, type SendMailOptions } from 'nodemailer';
 import { AppConfig } from '../../../config/configuration';
 import { passwordResetEmail } from '../email-templates/password-reset-email';
 import { verificationEmail } from '../email-templates/verification-email';
+import { formatLogEvent } from '../../../common/logging/log-redaction';
 
 @Injectable()
 export class AuthMailService {
@@ -80,10 +81,12 @@ export class AuthMailService {
         html: options.html,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error('Could not send email: ' + detail);
+      this.logger.error(formatLogEvent({
+        event: 'smtp_delivery_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      }));
       throw new ServiceUnavailableException(
-        `Email delivery failed: ${detail}`,
+        'Email delivery failed. Please try again later.',
       );
     }
   }
@@ -104,10 +107,12 @@ export class AuthMailService {
         attachments,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error('Could not send account email: ' + detail);
+      this.logger.error(formatLogEvent({
+        event: 'account_email_delivery_failed',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      }));
       throw new ServiceUnavailableException(
-        `Email delivery failed: ${detail}`,
+        'Email delivery failed. Please try again later.',
       );
     }
   }

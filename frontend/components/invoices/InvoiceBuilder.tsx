@@ -2,6 +2,7 @@
 
 import { useMemo, useReducer, useState, type ChangeEvent, type ReactNode } from "react";
 import { calculateInvoice } from "../../lib/invoice/calculations";
+import { formatUsdAmount } from "../../lib/format/usd";
 import type {
   ClientDetails,
   DiscountType,
@@ -14,15 +15,6 @@ import {
 } from "./invoiceBuilderState";
 import InvoicePreview from "./InvoicePreview";
 import styles from "./InvoiceBuilder.module.css";
-
-const CURRENCIES = [
-  { code: "USD", label: "USD — US Dollar" },
-  { code: "PKR", label: "PKR — Pakistani Rupee" },
-  { code: "EUR", label: "EUR — Euro" },
-  { code: "GBP", label: "GBP — British Pound" },
-  { code: "CAD", label: "CAD — Canadian Dollar" },
-  { code: "AUD", label: "AUD — Australian Dollar" },
-] as const;
 
 type TextControlProps = {
   id: string;
@@ -183,16 +175,8 @@ function describeIssueField(field: string): string {
   return labels[field] ?? field;
 }
 
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 4,
-    }).format(value);
-  } catch {
-    return currency + " " + value.toFixed(2);
-  }
+function formatMoney(value: number, _currency: string): string {
+  return formatUsdAmount(value);
 }
 
 export default function InvoiceBuilder() {
@@ -351,24 +335,8 @@ export default function InvoiceBuilder() {
                 }
               />
               <div className={styles.field}>
-                <label htmlFor="invoice-currency">Currency</label>
-                <select
-                  id="invoice-currency"
-                  name="currency"
-                  value={invoice.currency}
-                  onChange={(event) =>
-                    dispatch({
-                      type: "invoice.patch",
-                      patch: { currency: event.currentTarget.value },
-                    })
-                  }
-                >
-                  {CURRENCIES.map((currency) => (
-                    <option value={currency.code} key={currency.code}>
-                      {currency.label}
-                    </option>
-                  ))}
-                </select>
+                <label>Currency</label>
+                <span className={styles.currencyBadge}>USD ($)</span>
               </div>
               <TextControl
                 id="invoice-issued-at"
@@ -447,7 +415,7 @@ export default function InvoiceBuilder() {
                       id={"item-" + item.id + "-unit-price"}
                       label={"Item " + (index + 1) + " unit price"}
                       value={item.unitPrice}
-                      suffix={invoice.currency}
+                      suffix="USD"
                       step="0.0001"
                       invalidMessage={priceIssue}
                       onChange={(value) =>
@@ -513,7 +481,7 @@ export default function InvoiceBuilder() {
                     : "Discount amount"
                 }
                 value={invoice.discountValue}
-                suffix={invoice.discountType === "PERCENTAGE" ? "%" : invoice.currency}
+                suffix={invoice.discountType === "PERCENTAGE" ? "%" : "USD"}
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "discountValue")}
                 onChange={(value) =>
@@ -534,7 +502,7 @@ export default function InvoiceBuilder() {
                 id="invoice-shipping"
                 label="Shipping"
                 value={invoice.shippingAmount}
-                suffix={invoice.currency}
+                suffix="USD"
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "shippingAmount")}
                 onChange={(value) =>
@@ -545,7 +513,7 @@ export default function InvoiceBuilder() {
                 id="invoice-paid"
                 label="Paid amount"
                 value={invoice.paidAmount}
-                suffix={invoice.currency}
+                suffix="USD"
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "paidAmount")}
                 onChange={(value) =>
@@ -563,7 +531,7 @@ export default function InvoiceBuilder() {
               <p className={styles.eyebrow}>LIVE TOTALS</p>
               <h2 id="invoice-summary-title">Invoice summary</h2>
             </div>
-            <span className={styles.currencyBadge}>{invoice.currency}</span>
+            <span className={styles.currencyBadge}>USD ($)</span>
           </div>
 
           {!calculation.isValid ? (

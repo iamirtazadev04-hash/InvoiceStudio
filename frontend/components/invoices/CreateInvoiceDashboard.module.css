@@ -408,6 +408,7 @@
 
 /* Main Area */
 .main {
+  color: var(--dash-ink);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -428,12 +429,12 @@
 }
 
 .main::-webkit-scrollbar-thumb {
-  background: rgba(214, 197, 167, 0.2);
+  background: rgba(104, 82, 54, 0.2);
   border-radius: 999px;
 }
 
 .main::-webkit-scrollbar-thumb:hover {
-  background: rgba(214, 197, 167, 0.4);
+  background: rgba(104, 82, 54, 0.4);
 }
 
 /* Topbar */
@@ -748,6 +749,118 @@
 .currencyIndicator {
   color: var(--dash-dim);
   font-size: 12px;
+}
+
+.templateChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.templateChoice {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--dash-line);
+  border-radius: 9px;
+  background: var(--dash-card);
+  color: var(--dash-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.templateChoiceActive {
+  border-color: var(--dash-bronze);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dash-bronze) 18%, transparent);
+}
+
+.templateThumbnail {
+  display: flex;
+  height: 54px;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  padding: 7px;
+  border: 1px solid #e7e1d8;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.templateThumbnail span {
+  color: #26231f;
+  font-size: 6px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.templateThumbnail i {
+  display: block;
+  width: 75%;
+  height: 3px;
+  background: #e4ded5;
+}
+
+.templateThumbnail i:nth-of-type(2) {
+  width: 48%;
+}
+
+.templateThumbnail b {
+  display: block;
+  width: 45%;
+  height: 8px;
+  align-self: flex-end;
+  margin-top: auto;
+  background: var(--dash-gold);
+}
+
+.templateThumbnailMinimal {
+  align-items: center;
+  text-align: center;
+}
+
+.templateThumbnailMinimal i {
+  width: 45%;
+}
+
+.templateThumbnailBold {
+  background: #171615;
+  border-color: #171615;
+}
+
+.templateThumbnailBold span {
+  color: #fff;
+}
+
+.templateThumbnailBold b,
+.templateThumbnailStudio b {
+  background: #d6c5a7;
+}
+
+.templateThumbnailStudio {
+  background: #171615;
+  border-color: #171615;
+}
+
+.templateThumbnailStudio span {
+  color: #f8f3e9;
+}
+
+.templateThumbnailEssential {
+  border: 2px double #b8a16e;
+}
+
+.templateThumbnailExecutive {
+  background: #f2f5fb;
+  border-color: #d7deea;
+}
+
+.templateChoiceName {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 650;
+  text-overflow: ellipsis;
 }
 
 /* Compact Currency Selector Badge */
@@ -1329,15 +1442,20 @@
 
 /* Right Column (Live Preview + Customizer) */
 .previewColumn {
-  position: sticky;
-  top: 110px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  position: sticky;
+  top: 110px;
+}
+
+.previewColumn > section:first-child {
+  order: 2;
 }
 
 /* Spacer between live preview card and customiser cards */
 .previewColumnSpacer {
+  order: 1;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1893,7 +2011,7 @@
 }
 
 .dashboardCollapsed {
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 80px 1fr;
 }
 
 .dashboardCollapsed .sidebar {

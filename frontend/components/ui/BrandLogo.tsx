@@ -1,19 +1,25 @@
 import Link from "next/link";
+import type { MouseEventHandler } from "react";
 
 interface BrandLogoProps {
   href?: string;
   className?: string;
+  ariaLabel?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 }
 
 export default function BrandLogo({
   href = "/dashboard",
   className = "",
+  ariaLabel = "Invoice XD Home",
+  onClick,
 }: BrandLogoProps) {
   return (
     <Link
       href={href}
       className={`dash-brand ${className}`}
-      aria-label="Invoice XD Home"
+      aria-label={ariaLabel}
+      onClick={onClick}
     >
       <img
         src="/logo.png"

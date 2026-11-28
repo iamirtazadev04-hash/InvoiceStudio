@@ -90,16 +90,12 @@ export default function ForgotPasswordForm() {
               ? `Resend reset link (${resendSeconds}s)`
               : "Resend reset link"}
         </button>
-        <button
+        <Link
           className="auth-success-action auth-success-action--secondary"
-          type="button"
-          onClick={() => {
-            setSent(false);
-            setError("");
-          }}
+          href={`/verify-email?email=${encodeURIComponent(email.trim())}`}
         >
-          Use a different email
-        </button>
+          Change Email
+        </Link>
         <Link className="auth-success-login" href="/login">
           Back to log in
         </Link>

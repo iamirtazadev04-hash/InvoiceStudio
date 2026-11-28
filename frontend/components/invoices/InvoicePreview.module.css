@@ -141,6 +141,328 @@
   overflow-wrap: anywhere;
 }
 
+.compactPreviewSection {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.compactPreviewSection .previewToolbar,
+.compactPreviewSection .printInstructions,
+.compactPreviewSection .printStatus,
+.compactPreviewSection .printError {
+  display: none !important;
+}
+
+.compactPreviewSection .previewViewport {
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+.compactPreviewSection .previewViewport > div {
+  width: 100%;
+  height: 100%;
+}
+
+.paper.compactPaper {
+  width: 794px;
+  min-width: 794px;
+  max-width: none;
+  min-height: 1123px;
+  margin: 0;
+  transform-origin: top left;
+}
+
+.paperMinimal {
+  border: 0;
+  padding-top: 78px;
+}
+
+.paperClassic {}
+
+.paperClassic .itemsTable th:nth-child(2),
+.paperClassic .itemsTable th:nth-child(3),
+.paperClassic .itemsTable td:nth-child(2),
+.paperClassic .itemsTable td:nth-child(3) {
+  display: none;
+}
+
+.paperClassic .itemsTable th:first-child {
+  width: 72%;
+}
+
+.paperMinimal .documentHeader {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 0;
+  padding-bottom: 8px;
+}
+
+.paperMinimal .documentMark {
+  display: none;
+}
+
+.paperMinimal .documentEyebrow {
+  display: none;
+}
+
+.paperMinimal .invoiceTitleRow {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: 4px 0 28px;
+}
+
+.paperMinimal .invoiceTitleRow h4 {
+  font-size: 46px;
+}
+
+.paperMinimal .invoiceTitleRow strong {
+  font-family: var(--invoice-display, Georgia, serif);
+  font-size: 23px;
+}
+
+.paperMinimal .itemsTable th:nth-child(2),
+.paperMinimal .itemsTable th:nth-child(3),
+.paperMinimal .itemsTable td:nth-child(2),
+.paperMinimal .itemsTable td:nth-child(3) {
+  display: none;
+}
+
+.paperMinimal .itemsTable th:first-child {
+  width: 72%;
+}
+
+.paperMinimal .grandTotal {
+  border: 2px solid var(--invoice-accent, #b69b73) !important;
+  padding: 16px !important;
+}
+
+.paperBold .invoiceTitleRow h4 {
+  font-size: 48px;
+  font-style: italic;
+}
+
+.paperBold .documentHeader {
+  border-bottom: 0;
+}
+
+.paperBold .grandTotal {
+  width: 52%;
+  margin-left: auto;
+  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  border: 0 !important;
+  border-radius: 30px;
+}
+
+.paperBold .grandTotal dt {
+  color: var(--invoice-accent-block-ink, #fff);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.paperBold .grandTotal dd {
+  color: var(--invoice-accent-block-ink, #fff);
+  font-size: 28px;
+}
+
+.paperStudio .invoiceTitleRow h4 {
+  font-size: 42px;
+  font-style: italic;
+}
+
+.paperStudio .itemsTable thead th {
+  background: transparent;
+  color: #d6c5a7;
+  border-color: #49443d;
+}
+
+.paperStudio .grandTotal {
+  border: 0 !important;
+  border-radius: 28px;
+  background: #d6c5a7;
+  color: #171615;
+}
+
+.paperStudio .grandTotal dt,
+.paperStudio .grandTotal dd {
+  color: #171615;
+}
+
+.paperEssential .documentHeader {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 0;
+}
+
+.paperEssential .documentEyebrow {
+  display: none;
+}
+
+.paperEssential .invoiceTitleRow {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 6px 0 26px;
+}
+
+.paperEssential .invoiceTitleRow h4 {
+  font-size: 36px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.paperEssential .itemsTable thead th {
+  background: #171615;
+  color: #fff;
+}
+
+.paperExecutive .invoiceTitleRow {
+  justify-content: flex-start;
+}
+
+.paperExecutive .invoiceTitleRow h4 {
+  font-size: 48px;
+}
+
+.paperExecutive .itemsTable th:nth-child(2),
+.paperExecutive .itemsTable th:nth-child(3),
+.paperExecutive .itemsTable td:nth-child(2),
+.paperExecutive .itemsTable td:nth-child(3) {
+  display: none;
+}
+
+.paperExecutive .itemsTable th:first-child {
+  width: 72%;
+}
+
+.paperExecutive .grandTotal {
+  border: 0 !important;
+  font-family: var(--invoice-display, Georgia, serif);
+}
+
+.paperExecutive .grandTotal dd {
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.paperMinimal .documentHeader {
+  border-bottom-width: 1px;
+}
+
+.paperMinimal .invoiceTitleRow h4,
+.paperExecutive .invoiceTitleRow h4 {
+  font-family: var(--invoice-display, Georgia, serif);
+  font-size: 42px;
+}
+
+.paperBold .documentHeader {
+  border-bottom: 8px solid var(--invoice-accent, #171615);
+}
+
+.paperBold .documentEyebrow,
+.paperBold .invoiceTitleRow h4 {
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.paperBold .itemsTable thead th {
+  background: #171615;
+  color: #fff;
+}
+
+.paperBold .grandTotal {
+  background: var(--invoice-accent, #171615);
+  padding: 14px !important;
+}
+
+.paperBold .grandTotal dt,
+.paperBold .grandTotal dd {
+  color: var(--invoice-accent-block-ink, #fff);
+}
+
+.paperStudio {
+  border: 0;
+  background: #171615;
+  color: #f8f3e9;
+}
+
+.paperStudio .documentHeader h3,
+.paperStudio .invoiceTitleRow h4,
+.paperStudio .parties strong,
+.paperStudio .itemsTable tbody th,
+.paperStudio .itemsTable tbody td:last-child,
+.paperStudio .documentTotals dd,
+.paperStudio .grandTotal dt,
+.paperStudio .grandTotal dd {
+  color: #f8f3e9;
+}
+
+.paperStudio .documentHeader p,
+.paperStudio .parties p,
+.paperStudio .itemsTable tbody td,
+.paperStudio .documentNotes p,
+.paperStudio .documentTotals dt {
+  color: #c6bcae;
+}
+
+.paperStudio .itemsTable thead th,
+.paperStudio .grandTotal {
+  background: #d6c5a7;
+  color: #171615;
+}
+
+.paperStudio .itemsTable tbody tr,
+.paperStudio .documentTotals > div {
+  border-color: #49443d;
+}
+
+.paperEssential {
+  border: 2px solid var(--invoice-accent-line, #d8f5e5);
+  outline: 1px solid var(--invoice-accent, #548568);
+  outline-offset: -9px;
+  padding: 76px 68px 48px;
+}
+
+.paperEssential .documentHeader,
+.paperEssential .invoiceTitleRow {
+  justify-content: center;
+  text-align: center;
+}
+
+.paperEssential .documentMark {
+  display: none;
+}
+
+.paperExecutive {
+  background: #f2f5fb;
+  border: 0;
+  padding: 76px 68px 48px;
+}
+
+.paperExecutive .documentHeader {
+  border-bottom: 3px solid var(--invoice-text-ink, #26231f);
+}
+
+.paperExecutive .documentHeader h3,
+.paperExecutive .invoiceTitleRow h4 {
+  font-family: var(--invoice-display, Georgia, serif);
+  font-style: italic;
+}
+
+.paperExecutive .itemsTable thead th {
+  background: #e3e9f3;
+}
+
 .documentHeader {
   display: flex;
   align-items: flex-start;
@@ -594,15 +916,16 @@
 .paper.pdfExport {
   width: 794px !important;
   max-width: 794px !important;
-  min-height: auto !important;
+  min-height: 1123px !important;
   height: auto !important;
   border: none !important;
   box-shadow: none !important;
   box-sizing: border-box !important;
   aspect-ratio: auto !important;
   margin: 0 !important;
-  padding: 40px 48px 20px !important;
+  padding: 66px 62px 40px !important;
   font-size: 13px !important;
+  line-height: 1.5 !important;
 }
 
 .paper.pdfExport .documentHeader {
@@ -616,7 +939,7 @@
 
 .paper.pdfExport .documentHeader p,
 .paper.pdfExport .parties p {
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .paper.pdfExport .documentMark {
@@ -644,7 +967,7 @@
 }
 
 .paper.pdfExport .itemsTable {
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .paper.pdfExport .itemsTable th,
@@ -678,7 +1001,7 @@
 .paper.pdfExport .documentTotals > div {
   gap: 12px;
   padding: 7px 0;
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .paper.pdfExport .grandTotal {
@@ -687,13 +1010,13 @@
 }
 
 .paper.pdfExport .balance {
-  font-size: 13px !important;
+  font-size: 12px !important;
   padding: 11px 9px !important;
 }
 
 .paper.pdfExport .documentFooter {
-  padding-top: 14px;
-  font-size: 11px;
+  padding-top: 28px;
+  font-size: 8px;
 }
 
 :global(body.invoice-print-active) {

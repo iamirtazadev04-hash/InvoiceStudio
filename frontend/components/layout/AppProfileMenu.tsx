@@ -11,6 +11,7 @@ interface AppProfileMenuProps {
   photoURL?: string;
   triggerClassName?: string;
   avatarClassName?: string;
+  triggerVariant?: "account" | "more";
 }
 
 export default function AppProfileMenu({
@@ -18,6 +19,7 @@ export default function AppProfileMenu({
   photoURL,
   triggerClassName,
   avatarClassName,
+  triggerVariant = "account",
 }: AppProfileMenuProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -54,32 +56,27 @@ export default function AppProfileMenu({
     <div className={styles.root} ref={rootRef}>
       <button
         type="button"
-        className={`${styles.trigger}${triggerClassName ? ` ${triggerClassName}` : ""}`}
-        aria-label="Account menu"
+        className={`${styles.trigger}${triggerVariant === "more" ? ` ${styles.moreTrigger}` : ""}${triggerClassName ? ` ${triggerClassName}` : ""}`}
+        aria-label={triggerVariant === "more" ? "Profile actions" : "Account menu"}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <UserAvatar
-          name={name}
-          photoURL={photoURL}
-          className={avatarClassName ?? ""}
-        />
-        <span>{name || "—"}</span>
-        <svg
-          className={styles.chevron}
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        {triggerVariant === "more" ? (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.7" />
+            <circle cx="12" cy="12" r="1.7" />
+            <circle cx="19" cy="12" r="1.7" />
+          </svg>
+        ) : (
+          <>
+            <UserAvatar name={name} photoURL={photoURL} className={avatarClassName ?? ""} />
+            <span>{name || "?"}</span>
+            <svg className={styles.chevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </>
+        )}
       </button>
       {open && (
         <div className={styles.menu} role="menu">

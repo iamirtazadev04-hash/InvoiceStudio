@@ -1,4 +1,5 @@
 import {
+  formatLogEvent,
   redactSensitiveData,
   resolveCorrelationId,
   sanitizeLogText,
@@ -43,7 +44,7 @@ describe('log-redaction (P2)', () => {
     };
 
     const redacted = redactSensitiveData(input) as Record<string, any>;
-    expect(redacted.email).toBe('user@example.com');
+    expect(redacted.email).toBe('[REDACTED]');
     expect(redacted.password).toBe('[REDACTED]');
     expect(redacted.authorization).toBe('[REDACTED]');
     expect(redacted.refreshToken).toBe('[REDACTED]');
@@ -51,7 +52,7 @@ describe('log-redaction (P2)', () => {
     expect(redacted.smtpPassword).toBe('[REDACTED]');
     expect(redacted.nested.accessToken).toBe('[REDACTED]');
     expect(redacted.nested.apiKey).toBe('[REDACTED]');
-    expect(redacted.nested.note).toBe('Authorization: Bearer [REDACTED]');
+    expect(redacted.nested.note).toBe('Authorization: [REDACTED]');
   });
 
   it('redacts public invoice tokens and sensitive query params from URLs', () => {
@@ -64,6 +65,11 @@ describe('log-redaction (P2)', () => {
     expect(sanitizeLogText('Bearer abc.def.ghi failed')).toBe(
       'Bearer [REDACTED] failed',
     );
+    expect(
+      sanitizeLogText(
+        'Token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLWlkIiwiaWF0IjoxNzAwMDAwMDAwfQ.signaturepayload12345 rejected',
+      ),
+    ).toContain('[REDACTED_JWT]');
   });
 
   it('redacts DATABASE_URL, E2E_DATABASE_URL, and PostgreSQL URI credentials', () => {
@@ -91,5 +97,19 @@ describe('log-redaction (P2)', () => {
     expect(nested.nested.error).toBe(
       'Error connecting to postgres://[REDACTED]@host:5432/db',
     );
+  });
+
+  it('redacts personal data and secrets embedded in exception text and structured events', () => {
+    expect(sanitizeLogText('SMTP failed for user@example.com with password=top-secret')).toBe(
+      'SMTP failed for [REDACTED_EMAIL] with password=[REDACTED]',
+    );
+    const event = formatLogEvent({
+      event: 'auth_error',
+      email: 'user@example.com',
+      message: 'Cookie: invoice_studio_refresh=refresh-secret',
+    });
+    expect(event).toContain('"email":"[REDACTED]"');
+    expect(event).not.toContain('user@example.com');
+    expect(event).not.toContain('refresh-secret');
   });
 });

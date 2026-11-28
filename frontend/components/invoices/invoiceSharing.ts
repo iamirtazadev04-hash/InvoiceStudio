@@ -1,5 +1,6 @@
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
+import { formatUsdAmount } from "../../lib/format/usd";
 
 export interface InvoiceShareContent {
   subject: string;
@@ -15,17 +16,8 @@ export type WebShareResult =
   | "shared-details"
   | "canceled";
 
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
+function formatMoney(value: number, _currency: string): string {
+  return formatUsdAmount(value);
 }
 
 function shareDate(value: string): string {

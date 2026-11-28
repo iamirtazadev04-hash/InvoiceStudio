@@ -1,6 +1,7 @@
 import type { InvoiceStatus } from "../dashboard/types";
 import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { getTemplateSchema, hasTemplateField } from "../invoice/templateSchemas";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
@@ -69,6 +70,7 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
   dueAt?: string;
   notes?: string;
   paymentTerms?: string;
+  paymentMethod?: string;
   taxRate?: number;
   globalDiscountType?: "NONE" | "PERCENTAGE" | "FIXED";
   globalDiscountValue?: number;
@@ -81,23 +83,42 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
 export type UpdateInvoiceInput = Partial<CreateInvoiceInput>;
 
 export class InvoiceApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fieldErrors: Record<string, string> = {},
+  ) {
     super(message);
     this.name = "InvoiceApiError";
   }
 }
 
-const frontendOnlyInvoiceFields = [
-  "templateKey",
-  "fontKey",
-  "accentColor",
-  "brandTagline",
-] as const;
-
 function toInvoiceApiPayload(dto: CreateInvoiceInput | UpdateInvoiceInput): Record<string, unknown> {
   const payload: Record<string, unknown> = { ...dto };
-  for (const field of frontendOnlyInvoiceFields) {
-    delete payload[field];
+  if (typeof payload.templateKey === "string") {
+    const schema = getTemplateSchema(payload.templateKey);
+    for (const fieldName of [
+      "brandTagline",
+      "globalDiscountType",
+      "globalDiscountValue",
+      "taxRate",
+      "shippingAmount",
+      "depositPaid",
+      "bankDetails",
+      "paymentTerms",
+      "paymentMethod",
+      "notes",
+    ]) {
+      if (!hasTemplateField(schema, fieldName)) delete payload[fieldName];
+    }
+  }
+  if (typeof payload.brandTagline === "string") {
+    const trimmed = payload.brandTagline.trim();
+    if (trimmed) {
+      payload.brandTagline = trimmed;
+    } else {
+      delete payload.brandTagline;
+    }
   }
   return payload;
 }
@@ -129,9 +150,18 @@ async function readInvoiceResponse(response: Response, action: string): Promise<
   if (!response.ok) {
     if (response.status === 401) clearAuthSession();
     const errorMessage = isRecord(payload) ? payload.message : payload;
+    const fieldErrors =
+      isRecord(payload) && isRecord(payload.fieldErrors)
+        ? Object.fromEntries(
+            Object.entries(payload.fieldErrors).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string",
+            ),
+          )
+        : {};
     throw new InvoiceApiError(
       getInvoiceRequestErrorMessage(errorMessage, action, response.status),
       response.status,
+      fieldErrors,
     );
   }
   return payload;
@@ -211,6 +241,151 @@ export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Pr
   }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
   return payload as InvoiceSummary;
+}
+
+export type ForwardInvoiceInput = {
+  to?: string;
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+  message?: string;
+};
+
+export type ForwardInvoiceResult = {
+  invoice: InvoiceSummary;
+  sentTo: string;
+  publicUrl: string;
+};
+
+export type PublicInvoiceLinkResult = {
+  token: string;
+  publicUrl: string;
+};
+
+export type PublicInvoiceDetail = {
+  id: string;
+  invoiceNumber: string;
+  status: InvoiceStatus;
+  currency: string;
+  issuedAt: string;
+  dueAt: string;
+  subtotal: string | number;
+  globalDiscount: string | number;
+  taxAmount: string | number;
+  shippingAmount: string | number;
+  totalAmount: string | number;
+  depositPaid: string | number;
+  balanceDue: string | number;
+  notes?: string | null;
+  paymentTerms?: string | null;
+  bankDetails?: Record<string, string> | null;
+  templateKey?: string | null;
+  fontKey?: string | null;
+  accentColor?: string | null;
+  brandTagline?: string | null;
+  clientName: string;
+  clientCompany?: string | null;
+  organization: { name: string };
+  viewedAt?: string | null;
+  paidAt?: string | null;
+  cancelledAt?: string | null;
+  items: Array<{
+    description: string;
+    quantity: string | number;
+    unitPrice: string | number;
+    discountType?: "NONE" | "PERCENTAGE" | "FIXED";
+    discountValue?: string | number;
+    taxRate?: string | number;
+    lineTotal: string | number;
+  }>;
+};
+
+export async function getPublicInvoice(token: string): Promise<PublicInvoiceDetail> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/public/invoices/${encodeURIComponent(token)}`,
+      { cache: "no-store" },
+    );
+  } catch {
+    throw new Error("Could not connect to the server to load this invoice.");
+  }
+  const payload = await readInvoiceResponse(response, "Could not load invoice");
+  if (!isRecord(payload) || typeof payload.id !== "string" || !Array.isArray(payload.items)) {
+    throw new Error("The invoice service returned an unexpected invoice.");
+  }
+  return payload as unknown as PublicInvoiceDetail;
+}
+
+export async function getPublicLink(id: string): Promise<PublicInvoiceLinkResult> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/invoices/${encodeURIComponent(id)}/public-link`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error("Could not connect to the server to generate a public link.");
+  }
+
+  const payload = await readInvoiceResponse(response, "Could not generate public invoice link");
+  if (!isRecord(payload) || typeof payload.publicUrl !== "string") {
+    throw new Error("The invoice service returned an unexpected public link response.");
+  }
+  return {
+    token: typeof payload.token === "string" ? payload.token : "",
+    publicUrl: payload.publicUrl,
+  };
+}
+
+export async function forwardInvoice(
+  id: string,
+  input: ForwardInvoiceInput = {},
+): Promise<ForwardInvoiceResult> {
+  const token = getAccessToken();
+  if (!token) throw new Error("Your session has expired. Please sign in again.");
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/invoices/${encodeURIComponent(id)}/forward`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        credentials: "include",
+        body: JSON.stringify(input),
+      },
+    );
+  } catch {
+    throw new Error("Could not connect to the server to send this invoice.");
+  }
+
+  const payload = await readInvoiceResponse(response, "Failed to send invoice");
+  if (
+    !isRecord(payload) ||
+    !isInvoiceSummary(payload.invoice) ||
+    typeof payload.sentTo !== "string" ||
+    typeof payload.publicUrl !== "string"
+  ) {
+    throw new Error("The invoice service returned an unexpected send response.");
+  }
+
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("invoice-data-changed"));
+  return {
+    invoice: payload.invoice,
+    sentTo: payload.sentTo,
+    publicUrl: payload.publicUrl,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

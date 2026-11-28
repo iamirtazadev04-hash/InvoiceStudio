@@ -39,6 +39,9 @@ export const app: FirebaseApp =
 export const firebaseAuth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
+googleProvider.addScope("openid");
+googleProvider.addScope("email");
+googleProvider.addScope("profile");
 
 export const githubProvider = new GithubAuthProvider();
 githubProvider.addScope("user:email");
@@ -63,12 +66,22 @@ if (typeof window !== "undefined") {
     });
 }
 
-export async function signInWithGooglePopup(): Promise<string> {
+export async function signInWithGooglePopup(): Promise<{
+  idToken: string;
+  email: string | null;
+  name: string | null;
+  photoURL: string | null;
+}> {
   if (typeof window !== "undefined") {
     await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
   }
   const result = await signInWithPopup(firebaseAuth, googleProvider);
-  return result.user.getIdToken();
+  return {
+    idToken: await result.user.getIdToken(),
+    email: result.user.email,
+    name: result.user.displayName,
+    photoURL: result.user.photoURL,
+  };
 }
 
 export async function signInWithGithubPopup(): Promise<string> {

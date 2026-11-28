@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { AuthGuard } from './common/guards/auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AppConfig, validateEnvironment } from './config/configuration';
@@ -31,7 +32,10 @@ import { PrismaModule } from './database/prisma.module';
       inject: [AppConfig],
       useFactory: (config: AppConfig) => ({
         secret: config.accessTokenSecret,
-        signOptions: { expiresIn: config.accessTokenTtlSeconds },
+        signOptions: {
+          expiresIn: config.accessTokenTtlSeconds,
+          algorithm: 'HS256',
+        },
       }),
     }),
     ThrottlerModule.forRoot([
@@ -51,7 +55,7 @@ import { PrismaModule } from './database/prisma.module';
     HealthModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

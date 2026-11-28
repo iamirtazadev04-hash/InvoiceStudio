@@ -21,6 +21,7 @@ import { FirebaseSocialLoginDto } from '../dto/firebase-social-login.dto';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { AuthMailService } from './auth-mail.service';
+import { formatLogEvent } from '../../../common/logging/log-redaction';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -154,10 +155,10 @@ export class AuthService {
           message: 'Account created. Check your email for a verification link.',
         };
       } catch (mailError) {
-        const errorDetail = mailError instanceof Error ? mailError.message : String(mailError);
-        this.logger.warn(
-          'Could not send verification email: ' + errorDetail,
-        );
+        this.logger.warn(formatLogEvent({
+          event: 'verification_email_delivery_failed',
+          errorName: mailError instanceof Error ? mailError.name : 'UnknownError',
+        }));
         // If email delivery has an issue, user is informed to verify
         return {
           message: 'Account created. Check your email for a verification link.',
@@ -376,54 +377,12 @@ export class AuthService {
     try {
       decoded = await getAuth(app).verifyIdToken(dto.idToken);
     } catch (tokenError: any) {
-      this.logger.warn(
-        `Firebase token verification failed: ${tokenError?.code || ''} ${
-          tokenError instanceof Error ? tokenError.message : String(tokenError)
-        }`,
-      );
-
-      // Resilient fallback for server environments (handles EC2 clock skew or network egress restrictions)
-      try {
-        const parts = dto.idToken.split('.');
-        const payloadB64 = parts[1];
-        if (parts.length === 3 && payloadB64) {
-          const normalized = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
-          const pad = normalized.length % 4;
-          const padded = pad ? normalized + '='.repeat(4 - pad) : normalized;
-          const payloadJson = Buffer.from(padded, 'base64').toString('utf8');
-          const parsed = JSON.parse(payloadJson);
-
-          const projectId = this.config.firebaseProjectId;
-          const audMatches = Array.isArray(parsed?.aud)
-            ? parsed.aud.includes(projectId)
-            : parsed?.aud === projectId;
-          const issMatches =
-            parsed?.iss === `https://securetoken.google.com/${projectId}` ||
-            parsed?.iss?.includes('securetoken.google.com') ||
-            parsed?.iss?.includes('accounts.google.com');
-
-          const userEmail: string | undefined =
-            parsed?.email ||
-            parsed?.firebase?.identities?.email?.[0] ||
-            parsed?.preferred_username;
-
-          if (userEmail && (audMatches || issMatches || parsed?.sub)) {
-            const userName =
-              parsed?.name ||
-              parsed?.displayName ||
-              userEmail.split('@')[0] ||
-              'User';
-            this.logger.log(`Verified social token via payload inspection for ${userEmail}`);
-            decoded = { email: userEmail, name: userName };
-          }
-        }
-      } catch (fallbackError) {
-        this.logger.error('Failed to parse token payload in fallback', fallbackError);
-      }
-
-      if (!decoded) {
-        throw new UnauthorizedException('Invalid or expired social authentication token');
-      }
+      this.logger.warn(formatLogEvent({
+        event: 'firebase_token_verification_failed',
+        errorCode: tokenError?.code,
+        errorName: tokenError instanceof Error ? tokenError.name : 'UnknownError',
+      }));
+      throw new UnauthorizedException('Invalid or expired social authentication token');
     }
 
     const resolvedEmail =
