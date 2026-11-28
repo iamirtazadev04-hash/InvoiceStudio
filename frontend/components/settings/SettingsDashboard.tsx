@@ -19,9 +19,9 @@ import {
 } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
-import BrandLogo from "../ui/BrandLogo";
+import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import SignOutButton from "../layout/SignOutButton";
 
 type SettingsForm = {
   businessName: string;
@@ -163,7 +163,7 @@ export default function SettingsDashboard() {
   }, []);
   const [userRole, setUserRole] = useState("");
   const [organizationId, setOrganizationId] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
@@ -173,14 +173,6 @@ export default function SettingsDashboard() {
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
-    } catch {
-      setSidebarCollapsed(false);
-    }
-  }, []);
 
   const normalizedRole = userRole.toLowerCase();
   const readOnly = !normalizedRole.includes("owner") && !normalizedRole.includes("admin");
@@ -200,18 +192,6 @@ export default function SettingsDashboard() {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
-
-  function toggleSidebarCollapsed() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
-      } catch {
-        setSidebarCollapsed(next);
-      }
-      return next;
-    });
-  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -391,112 +371,31 @@ export default function SettingsDashboard() {
   }
 
   return (
-    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
-      <button
-        className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
-        type="button"
-        aria-label="Close workspace navigation"
-        tabIndex={mobileNavigationOpen ? 0 : -1}
-        onClick={() => setMobileNavigationOpen(false)}
+    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
+      <WorkspaceSidebar
+        isCollapsed={sidebarCollapsed}
+        isMobileOpen={mobileNavigationOpen}
+        workspaceInitials={workspaceInfo.initials}
+        workspaceName={workspaceInfo.name}
+        userName={formatOwnerName(userName || "—")}
+        userRole={userRole}
+        userPhotoURL={userPhotoURL}
+        onToggleCollapsed={toggleSidebarCollapsed}
+        onCloseMobile={() => setMobileNavigationOpen(false)}
+        onOpenGuide={() => router.push("/dashboard")}
+        onNavigate={handleSidebarNavigate}
       />
-      <aside className={`${styles.sidebar}${mobileNavigationOpen ? ` ${styles.sidebarOpen}` : ""}`}>
-        <div className={styles.sidebarMain}>
-          <div className={styles.sidebarHeader}>
-            <BrandLogo href="/dashboard" />
-            <button
-              type="button"
-              className={styles.sidebarToggle}
-              onClick={toggleSidebarCollapsed}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="18" height="18" x="3" y="3" rx="4" />
-                <path d="M9 3v18" />
-              </svg>
-            </button>
-          </div>
-
-          <div className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>{workspaceInfo.initials}</span>
-            <div className={styles.workspaceCopy}>
-              <small>WORKSPACE</small>
-              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
-            </div>
-          </div>
-
-          <div className={styles.navGroups}>
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/dashboard")} href="/dashboard" className={styles.navLink} title="Dashboard">
-                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
-                  <span>Dashboard</span>
-                </Link>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/create")} href="/create" className={styles.navLink} title="Create Invoice">
-                  <img src="/figma/dashboard/nav-create.svg" alt="" className={styles.navIcon} />
-                  <span>Create Invoice</span>
-                </Link>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/clients")} href="/clients" className={styles.navLink} title="Clients">
-                  <img src="/figma/dashboard/nav-clients.svg" alt="" className={styles.navIcon} />
-                  <span>Clients</span>
-                </Link>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/templates")} href="/templates" className={styles.navLink} title="Templates">
-                  <img src="/figma/dashboard/nav-templates.svg" alt="" className={styles.navIcon} />
-                  <span>Templates</span>
-                </Link>
-              </div>
-            </div>
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/settings")} href="/settings" className={`${styles.navLink} ${styles.navLinkActive}`} title="Settings">
-                  <img src="/figma/dashboard/nav-settings.svg" alt="" className={styles.navIcon} />
-                  <span>Settings</span>
-                </Link>
-                <Link onClick={(event) => handleSidebarNavigate(event, "/help")} href="/help" className={styles.navLink} title="Help &amp; Support">
-                  <img src="/figma/dashboard/nav-help.svg" alt="" className={styles.navIcon} />
-                  <span>Help &amp; Support</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.quickGuideCard}>
-            <img src="/figma/dashboard/quick-start.svg" alt="" className={styles.quickGuideIcon} />
-            <h4>Quick Start Guide</h4>
-            <p>Learn how to send your first invoice in a few minutes</p>
-            <button
-              type="button"
-              className={styles.quickGuideBtn}
-              onClick={() => {
-                if (!confirmDiscardUnsavedChanges()) return;
-                setMobileNavigationOpen(false);
-                router.push("/dashboard");
-              }}
-            >
-              <span>Open guide</span>
-              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m13 6 6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div className={styles.sidebarBottom}>
-          <div className={styles.profileRow}>
-            <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
-            <div className={styles.profileCopy}>
-              <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
-              <small>{userRole || "Owner"}</small>
-            </div>
-            <SignOutButton className={styles.profileLogoutBtn} />
-          </div>
-        </div>
-      </aside>
-
       <main className={styles.main}>
-        <header className={styles.topbar}>
-          <div className={styles.topbarActions}>
+        <header className="dash-topbar">
+          <label className="dash-global-search">
+            <img src="/figma/dashboard/table-search.svg" alt="" />
+            <input
+              type="search"
+              placeholder="Search all invoices and clients..."
+              aria-label="Search all invoices and clients"
+            />
+          </label>
+          <div className="dash-topbar-actions">
             <button
               type="button"
               className={styles.mobileMenu}
@@ -508,10 +407,10 @@ export default function SettingsDashboard() {
               <span />
               <span />
             </button>
-            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
+            <NotificationBell className="dash-notification" />
             <AppProfileMenu
-              triggerClassName={styles.profileMenu}
-              avatarClassName={styles.profileMenuAvatar}
+              triggerClassName="dash-account"
+              avatarClassName="dash-account-avatar"
               name={userName || "—"}
               photoURL={userPhotoURL}
             />

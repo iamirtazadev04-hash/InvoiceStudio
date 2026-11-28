@@ -7,8 +7,10 @@ import styles from "./CreateInvoiceDashboard.module.css";
 import { createClient, listClients, type BackendClient } from "../../lib/api/clients";
 import {
   createInvoice,
+  forwardInvoice,
   getInvoice,
   getNextInvoiceNumber,
+  getPublicLink,
   InvoiceApiError,
   updateInvoice,
   type InvoiceDetail,
@@ -21,21 +23,27 @@ import { getAccessToken, getCachedAuthUser, restoreAuthSession } from "../../lib
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
-import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
-import BrandLogo from "../ui/BrandLogo";
+import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import SignOutButton from "../layout/SignOutButton";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
 import {
   getInvoiceFontPreset,
   INVOICE_FONT_PRESETS,
-  invoiceThemeStyle,
+  isInvoiceTemplateId,
   presetForTemplate,
-  resolveInvoiceTheme,
 } from "../../lib/invoice/theme";
+import {
+  getTemplateField,
+  getTemplateSchema,
+  hasTemplateField,
+  INVOICE_TEMPLATE_SCHEMAS,
+  validateTemplateFieldValues,
+} from "../../lib/invoice/templateSchemas";
 import type { Invoice } from "../../lib/invoice/types";
+import { formatUsdAmount } from "../../lib/format/usd";
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 
@@ -116,30 +124,6 @@ const EMPTY_CLIENT: ClientOption = {
   company: "",
   initials: "",
 };
-
-const CURRENCY_OPTIONS = [
-  { code: "USD", label: "USD ($)", symbol: "$" },
-  { code: "PKR", label: "PKR (₨)", symbol: "₨" },
-  { code: "EUR", label: "EUR (€)", symbol: "€" },
-  { code: "GBP", label: "GBP (£)", symbol: "£" },
-  { code: "INR", label: "INR (₹)", symbol: "₹" },
-  { code: "CAD", label: "CAD ($)", symbol: "CA$" },
-  { code: "AUD", label: "AUD ($)", symbol: "AU$" },
-  { code: "AED", label: "AED (AED)", symbol: "AED " },
-  { code: "SAR", label: "SAR (SAR)", symbol: "SAR " },
-  { code: "JPY", label: "JPY (¥)", symbol: "¥" },
-  { code: "CNY", label: "CNY (¥)", symbol: "¥" },
-  { code: "CHF", label: "CHF (CHF)", symbol: "CHF " },
-  { code: "SGD", label: "SGD ($)", symbol: "SG$" },
-  { code: "NZD", label: "NZD ($)", symbol: "NZ$" },
-  { code: "BRL", label: "BRL (R$)", symbol: "R$" },
-  { code: "ZAR", label: "ZAR (R)", symbol: "R " },
-];
-
-function getCurrencySymbol(currCode: string): string {
-  const found = CURRENCY_OPTIONS.find((c) => c.code === currCode);
-  return found ? found.symbol : currCode + " ";
-}
 
 const MAX_ITEM_NAME_LENGTH = 100;
 const MAX_SUBDESCRIPTION_LENGTH = 150;
@@ -400,9 +384,8 @@ function addDaysIso(iso: string, days: number): string {
   return date.toISOString().split("T")[0];
 }
 
-function formatDisplayMoney(value: number, currencySymbol: string): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  return `${safe < 0 ? "-" : ""}${currencySymbol}${Math.abs(safe).toFixed(2)}`;
+function formatDisplayMoney(value: number, _currencySymbol: string): string {
+  return formatUsdAmount(value);
 }
 
 function validateItem(item: ItemRow): ItemValidation {
@@ -542,7 +525,18 @@ export default function CreateInvoiceDashboard() {
   const [shippingAmount, setShippingAmount] = useState<number>(0);
   const [depositPaid, setDepositPaid] = useState<number>(0);
   const [bankDetails, setBankDetails] = useState<Record<string, string> | undefined>();
-  const [currency, setCurrency] = useState<string>("USD");
+  const bankName = bankDetails?.bankName ?? "";
+  const bankAccountNumber = bankDetails?.bankAccountNumber ?? "";
+  function setBankDetail(key: string, value: string) {
+    setBankDetails((current) => ({ ...current, [key]: value }));
+  }
+  function setBankName(value: string) {
+    setBankDetail("bankName", value);
+  }
+  function setBankAccountNumber(value: string) {
+    setBankDetail("bankAccountNumber", value);
+  }
+  const currency = "USD";
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
   const [noteToClient, setNoteToClient] = useState<string>("");
@@ -620,34 +614,60 @@ export default function CreateInvoiceDashboard() {
   const [fontPreset, setFontPreset] = useState<string>("studio");
   const [templateKey, setTemplateKey] = useState<string>("classic");
   const [brandTagline, setBrandTagline] = useState("");
+  const activeTemplateSchema = useMemo(
+    () => getTemplateSchema(templateKey),
+    [templateKey],
+  );
+  const hasField = (name: string) => hasTemplateField(activeTemplateSchema, name);
+  const fieldLabel = (name: string, fallback: string) =>
+    getTemplateField(activeTemplateSchema, name)?.label ?? fallback;
+  function handleTemplateChange(nextTemplateKey: string) {
+    const schema = getTemplateSchema(nextTemplateKey);
+    setTemplateFieldErrors({});
+    setTemplateKey(schema.id);
+    setFontPreset(schema.defaultFontPreset);
+    setAccentColor(schema.defaultAccentColor);
+    if (!hasTemplateField(schema, "taxRate")) {
+      setDiscountPercent(0);
+      setTaxPercent(0);
+    }
+    if (!hasTemplateField(schema, "shippingAmount")) setShippingAmount(0);
+    if (!hasTemplateField(schema, "depositPaid")) setDepositPaid(0);
+    if (!hasTemplateField(schema, "brandTagline")) setBrandTagline("");
+    if (!hasTemplateField(schema, "bankDetails")) {
+      setBankDetails(undefined);
+    }
+    if (!hasTemplateField(schema, "paymentTerms")) {
+      setPaymentTerms("");
+      setPaymentMethod("");
+    }
+    if (!hasTemplateField(schema, "notes")) setNoteToClient("");
+  }
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
   const [savedDigest, setSavedDigest] = useState<string>("");
   const [formError, setFormError] = useState<string>("");
-  const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  function toggleSidebarCollapsed() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
+  const [templateFieldErrors, setTemplateFieldErrors] = useState<Record<string, string>>({});
+  const showTemplateFieldError = (name: string, alias?: string) => {
+    const nestedName = Object.keys(templateFieldErrors).find((key) => key.startsWith(`${name}.`));
+    const message = templateFieldErrors[name] ?? (alias ? templateFieldErrors[alias] : undefined) ??
+      (nestedName ? templateFieldErrors[nestedName] : undefined);
+    return message ? <span className={styles.fieldError} role="alert">{message}</span> : null;
+  };
+  const clearTemplateFieldError = (...names: string[]) => {
+    setTemplateFieldErrors((current) => {
+      const next = { ...current };
+      names.forEach((name) => {
+        delete next[name];
+        Object.keys(next).filter((key) => key.startsWith(`${name}.`)).forEach((key) => delete next[key]);
+      });
       return next;
     });
-  }
+  };
+  const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
+  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   // Load clients and query params on mount
   useEffect(() => {
@@ -674,15 +694,18 @@ export default function CreateInvoiceDashboard() {
       if (workspaceSettings) {
         if (workspaceSettings.businessName) setWorkspaceName(workspaceSettings.businessName);
         setBrandTagline(workspaceSettings.brandTagline ?? "");
-        if (workspaceSettings.defaultCurrency) {
-          const code = workspaceSettings.defaultCurrency.split(" ")[0].trim();
-          if (code) setCurrency(code);
-        }
         if (workspaceSettings.defaultTaxRate !== null && workspaceSettings.defaultTaxRate !== undefined) {
           const rate = Number(workspaceSettings.defaultTaxRate);
           setTaxPercent(rate <= 1 && rate > 0 ? rate * 100 : rate);
         }
         if (workspaceSettings.defaultNotes) setNoteToClient(workspaceSettings.defaultNotes);
+        const workspaceDefaultTemplate = (workspaceSettings as { defaultTemplate?: string | null }).defaultTemplate;
+        if (!requestedId && !searchParams.get("template") && isInvoiceTemplateId(workspaceDefaultTemplate)) {
+          const schema = getTemplateSchema(workspaceDefaultTemplate);
+          setTemplateKey(schema.id);
+          setFontPreset(schema.defaultFontPreset);
+          setAccentColor(schema.defaultAccentColor);
+        }
       }
       if (clients.status === "fulfilled") {
         setClientOptions(clients.value.map((client) => ({
@@ -761,7 +784,6 @@ export default function CreateInvoiceDashboard() {
           setInvoiceNumber(detail.invoiceNumber);
           setIssueDate(issue);
           setDueDate(due);
-          setCurrency(detail.currency || "USD");
           setDiscountType(detail.globalDiscountType === "FIXED" ? "FIXED" : "PERCENTAGE");
           setDiscountPercent(Number(detail.globalDiscountValue ?? 0));
           setTaxPercent(Number(detail.taxRate ?? 0) * 100);
@@ -941,12 +963,7 @@ export default function CreateInvoiceDashboard() {
     () => ({ template: templateKey, fontPreset, accentColor }),
     [templateKey, fontPreset, accentColor],
   );
-  const miniPreviewThemeStyle = useMemo(
-    () => invoiceThemeStyle(resolveInvoiceTheme(invoiceThemeSelection)),
-    [invoiceThemeSelection],
-  );
-
-  const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
+  const currencySymbol = "$";
   const displayMoney = (value: number) => formatDisplayMoney(value, currencySymbol);
   const clientAddressWithCountry = [selectedClient.address, selectedClient.country].filter(Boolean).join(", ");
   const previewExtras = useMemo(
@@ -964,6 +981,8 @@ export default function CreateInvoiceDashboard() {
     () => JSON.stringify({
       formDirty: isDirty,
       clientId: selectedClientId,
+      clientName: selectedClient.name,
+      clientCompany: selectedClient.company,
       invoiceNumber,
       issueDate,
       dueDate,
@@ -1094,7 +1113,8 @@ export default function CreateInvoiceDashboard() {
       shippingAmount,
       paidAmount: depositPaid,
       notes: normalizeNotes(noteToClient),
-      paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · "),
+      paymentTerms,
+      paymentMethod,
       theme: invoiceThemeSelection,
     }),
     [
@@ -1130,6 +1150,7 @@ export default function CreateInvoiceDashboard() {
 
 
   function handleAddItem() {
+    clearTemplateFieldError("items");
     setItems((prev) => [
       ...prev,
       {
@@ -1144,6 +1165,7 @@ export default function CreateInvoiceDashboard() {
   const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
 
   function handleRemoveItem(id: string) {
+    clearTemplateFieldError("items");
     if (items.length <= 1) {
       setDeleteWarning("At least one item is required");
       setTimeout(() => setDeleteWarning(null), 2000);
@@ -1153,6 +1175,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   function handleUpdateItem(id: string, field: keyof ItemRow, value: string | number) {
+    clearTemplateFieldError("items");
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -1181,6 +1204,7 @@ export default function CreateInvoiceDashboard() {
 
   async function handleSaveDraft(values: InvoiceFormValues) {
     setFormError("");
+    setTemplateFieldErrors({});
     setItemsSubmitted(true);
     let savedInvoiceId = invoiceId;
     if (hasItemValidationErrors) {
@@ -1225,6 +1249,45 @@ export default function CreateInvoiceDashboard() {
     }
 
     const invoiceNumberValue = values.invoiceNumber.trim();
+    const schemaErrors = validateTemplateFieldValues(activeTemplateSchema, {
+      clientId: selectedClientId,
+      invoiceNumber: invoiceNumberValue,
+      issueDate: values.issueDate,
+      dueDate: values.dueDate,
+      currency,
+      fontKey: fontPreset,
+      accentColor,
+      items: finalItems,
+      clientCompany: selectedClient.company,
+      clientEmail: trimmedClientEmail,
+      clientPhone: selectedClient.phone,
+      clientAddress: clientAddressWithCountry,
+      brandTagline,
+      globalDiscountType: discountPercent > 0 ? discountType : "NONE",
+      globalDiscountValue: discountPercent,
+      taxRate: taxPercent / 100,
+      shippingAmount,
+      depositPaid,
+      bankDetails: { bankName, bankAccountNumber },
+      paymentTerms,
+      paymentMethod,
+      notes: normalizeNotes(noteToClient),
+    });
+    if (Object.keys(schemaErrors).length > 0) {
+      setTemplateFieldErrors(schemaErrors);
+      const [firstField, firstMessage] = Object.entries(schemaErrors)[0];
+      setFormError(firstMessage);
+      const formFieldMap: Record<string, keyof InvoiceFormValues> = {
+        clientId: "clientId",
+        invoiceNumber: "invoiceNumber",
+        issueDate: "issueDate",
+        dueDate: "dueDate",
+      };
+      if (formFieldMap[firstField]) {
+        setError(formFieldMap[firstField], { type: "template-schema", message: firstMessage });
+      }
+      return;
+    }
     const token = getAccessToken();
     if (!token || invoiceSource === "local") {
       try {
@@ -1322,7 +1385,8 @@ export default function CreateInvoiceDashboard() {
         shippingAmount,
         depositPaid,
         bankDetails,
-        paymentTerms: [paymentTerms, paymentMethod].filter(Boolean).join(" · ") || undefined,
+        paymentTerms: paymentTerms || undefined,
+        paymentMethod: paymentMethod || undefined,
         notes: normalizeNotes(noteToClient) || undefined,
         templateKey,
         fontKey: fontPreset,
@@ -1345,6 +1409,19 @@ export default function CreateInvoiceDashboard() {
         setInvoiceSource("backend");
         setInvoiceStatus(saved.status);
       } catch (error) {
+        if (error instanceof InvoiceApiError) {
+          setTemplateFieldErrors(error.fieldErrors);
+          const formFieldMap: Record<string, keyof InvoiceFormValues> = {
+            clientId: "clientId",
+            invoiceNumber: "invoiceNumber",
+            issueDate: "issueDate",
+            dueDate: "dueDate",
+          };
+          for (const [fieldName, message] of Object.entries(error.fieldErrors)) {
+            const formField = formFieldMap[fieldName];
+            if (formField) setError(formField, { type: "server", message });
+          }
+        }
         if (error instanceof InvoiceApiError && error.status === 409) {
           setError("invoiceNumber", { type: "duplicate", message: error.message });
           setFormError("Please choose a different invoice number.");
@@ -1420,142 +1497,33 @@ export default function CreateInvoiceDashboard() {
   }
 
   return (
-    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
+    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
       {/* Sidebar Navigation */}
-      <button
-        className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
-        type="button"
-        aria-label="Close workspace navigation"
-        tabIndex={mobileNavigationOpen ? 0 : -1}
-        onClick={() => setMobileNavigationOpen(false)}
+      <WorkspaceSidebar
+        isCollapsed={sidebarCollapsed}
+        isMobileOpen={mobileNavigationOpen}
+        workspaceInitials={workspaceInfo.initials}
+        workspaceName={workspaceInfo.name}
+        userName={formatOwnerName(userName || "—")}
+        userRole={userRole}
+        userPhotoURL={userPhotoURL}
+        onToggleCollapsed={toggleSidebarCollapsed}
+        onCloseMobile={() => setMobileNavigationOpen(false)}
+        onOpenGuide={() => router.push("/dashboard")}
       />
-      <aside className={`${styles.sidebar}${mobileNavigationOpen ? ` ${styles.sidebarOpen}` : ""}`}>
-        <div className={styles.sidebarMain}>
-          <div className={styles.sidebarHeader}>
-            <BrandLogo href="/dashboard" />
-            <button
-              type="button"
-              className={styles.sidebarToggle}
-              onClick={toggleSidebarCollapsed}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="18" height="18" x="3" y="3" rx="4" />
-                <path d="M9 3v18" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Workspace Switcher */}
-          <div className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>
-              {workspaceInfo.initials}
-            </span>
-            <div className={styles.workspaceCopy}>
-              <small>WORKSPACE</small>
-              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
-            </div>
-          </div>
-
-          {/* Navigation Items */}
-          <div className={styles.navGroups}>
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/dashboard" className={styles.navLink} title="Dashboard">
-                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
-                  <span>Dashboard</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)}
-                  href="/create"
-                  className={`${styles.navLink} ${styles.navLinkActive}`}
-                  title="Create Invoice"
-                >
-                  <img
-                    src="/figma/dashboard/nav-create.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Create Invoice</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
-                  <img
-                    src="/figma/dashboard/nav-clients.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Clients</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/templates" className={styles.navLink} title="Templates">
-                  <img
-                    src="/figma/dashboard/nav-templates.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Templates</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={styles.navLink} title="Settings">
-                  <img
-                    src="/figma/dashboard/nav-settings.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Settings</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
-                  <img
-                    src="/figma/dashboard/nav-help.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Help &amp; Support</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Start Guide Card */}
-          <div className={styles.quickGuideCard}>
-            <img
-              src="/figma/dashboard/quick-start.svg"
-              alt=""
-              className={styles.quickGuideIcon}
-            />
-            <h4>Quick Start Guide</h4>
-            <p>Learn how to send your first invoice in a few minutes</p>
-            <button type="button" className={styles.quickGuideBtn} onClick={() => router.push("/dashboard")}>
-              <span>Open guide</span>
-              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m13 6 6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div className={styles.sidebarBottom}>
-          {/* User Profile */}
-          <div className={styles.profileRow}>
-            <UserAvatar name={userName} photoURL={userPhotoURL} className={styles.profileAvatar} />
-            <div className={styles.profileCopy}>
-              <strong title={userName}>{formatOwnerName(userName)}</strong>
-              <small>{userRole || "Owner"}</small>
-            </div>
-            <SignOutButton className={styles.profileLogoutBtn} />
-          </div>
-        </div>
-      </aside>
-
       {/* Main Content Area */}
       <main className={styles.main}>
         {/* Topbar */}
-        <header className={styles.topbar}>
-          <div className={styles.topbarActions}>
+        <header className="dash-topbar">
+          <label className="dash-global-search">
+            <img src="/figma/dashboard/table-search.svg" alt="" />
+            <input
+              type="search"
+              placeholder="Search all invoices and clients..."
+              aria-label="Search all invoices and clients"
+            />
+          </label>
+          <div className="dash-topbar-actions">
             <button
               type="button"
               className={styles.mobileMenu}
@@ -1567,10 +1535,10 @@ export default function CreateInvoiceDashboard() {
               <span />
               <span />
             </button>
-            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
+            <NotificationBell className="dash-notification" />
             <AppProfileMenu
-              triggerClassName={styles.profileMenu}
-              avatarClassName={styles.profileMenuAvatar}
+              triggerClassName="dash-account"
+              avatarClassName="dash-account-avatar"
               name={userName}
               photoURL={userPhotoURL}
             />
@@ -1871,25 +1839,7 @@ export default function CreateInvoiceDashboard() {
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Items &amp; services</h3>
-                  <div className={styles.currencyBadgeWrap}>
-                    <select
-                      className={styles.currencyBadgeSelect}
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                      aria-label="Currency"
-                    >
-                      {CURRENCY_OPTIONS.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span className={styles.currencyBadgeChevron}>
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <polyline points="6 9 12 15 18 9" />
-                      </svg>
-                    </span>
-                  </div>
+<span className={styles.currencyIndicator}>USD ($)</span>
                 </div>
 
                 <div className={styles.itemsTable}>
@@ -1901,7 +1851,7 @@ export default function CreateInvoiceDashboard() {
                     <span></span>
                   </div>
 
-                  {items.map((item) => {
+                  {items.map((item, itemIndex) => {
                     const q = item.quantity > 0 ? item.quantity : 1;
                     const rowTotal = item.rate > 0 ? q * item.rate : 0;
                     const defaultDescPlaceholder = "Item Name";
@@ -1977,6 +1927,9 @@ export default function CreateInvoiceDashboard() {
                             </svg>
                           </button>
                         </div>
+                        {showTemplateFieldError(`items.${itemIndex}.description`) ??
+                          showTemplateFieldError(`items.${itemIndex}.quantity`) ??
+                          showTemplateFieldError(`items.${itemIndex}.unitPrice`)}
                         {showSubdesc[item.id] ? (
                           <input
                             type="text"
@@ -2014,18 +1967,22 @@ export default function CreateInvoiceDashboard() {
                     </div>
                   )}
                 </div>
+                {templateFieldErrors.items ? <span className={styles.fieldError} role="alert">{templateFieldErrors.items}</span> : null}
 
                 {/* Discount & Tax Dropdowns */}
-                <div className={styles.summaryRow}>
+                {hasField("taxRate") && hasField("globalDiscountValue") && <div className={styles.summaryRow}>
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="discount-type-select" className={styles.fieldLabel}>Discount</label>
+                    <label htmlFor="discount-type-select" className={styles.fieldLabel}>{fieldLabel("globalDiscountValue", "Discount")}</label>
                     <div className={styles.selectWrap}>
                       <select
                         id="discount-type-select"
                         className={styles.selectInput}
                         aria-label="Discount type"
                         value={discountType}
-                        onChange={(event) => setDiscountType(event.target.value as "PERCENTAGE" | "FIXED")}
+                        onChange={(event) => {
+                          setDiscountType(event.target.value as "PERCENTAGE" | "FIXED");
+                          clearTemplateFieldError("globalDiscountType");
+                        }}
                       >
                         <option value="PERCENTAGE">Percentage</option>
                         <option value="FIXED">Fixed amount</option>
@@ -2036,7 +1993,10 @@ export default function CreateInvoiceDashboard() {
                         id="discount-percent-select"
                         className={styles.selectInput}
                         value={discountPercent}
-                        onChange={(e) => setDiscountPercent(Number(e.target.value))}
+                        onChange={(e) => {
+                          setDiscountPercent(Number(e.target.value));
+                          clearTemplateFieldError("globalDiscountValue");
+                        }}
                       >
                         <option value={0}>0%</option>
                         <option value={5}>5%</option>
@@ -2055,19 +2015,27 @@ export default function CreateInvoiceDashboard() {
                         className={`${styles.textInput} ${styles.discountInputField}`}
                         aria-label="Fixed discount amount"
                         value={discountPercent === 0 ? "" : discountPercent}
-                        onChange={(event) => setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0))}
+                        onChange={(event) => {
+                          setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0));
+                          clearTemplateFieldError("globalDiscountValue");
+                        }}
                       />
                     )}
+                    {showTemplateFieldError("globalDiscountValue")}
+                    {showTemplateFieldError("globalDiscountType")}
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="tax-select" className={styles.fieldLabel}>Tax</label>
+                    <label htmlFor="tax-select" className={styles.fieldLabel}>{fieldLabel("taxRate", "Tax")}</label>
                     <div className={styles.selectWrap}>
                       <select
                         id="tax-select"
                         className={styles.selectInput}
                         value={taxPercent}
-                        onChange={(e) => setTaxPercent(Number(e.target.value))}
+                        onChange={(e) => {
+                          setTaxPercent(Number(e.target.value));
+                          clearTemplateFieldError("taxRate");
+                        }}
                       >
                         <option value={0}>No tax (0%)</option>
                         <option value={5}>VAT (5%)</option>
@@ -2076,25 +2044,72 @@ export default function CreateInvoiceDashboard() {
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
+                    {showTemplateFieldError("taxRate")}
                   </div>
-                </div>
+                </div>}
+
+                {(hasField("shippingAmount") || hasField("depositPaid")) && (
+                  <div className={styles.paymentTermsRow} style={{ marginTop: 14 }}>
+                    {hasField("shippingAmount") && (
+                      <div className={styles.fieldGroup}>
+                        <label htmlFor="shipping-amount-input" className={styles.fieldLabel}>{fieldLabel("shippingAmount", "Shipping")}</label>
+                        <input
+                          id="shipping-amount-input"
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="0.00"
+                          className={styles.textInput}
+                          value={shippingAmount === 0 ? "" : shippingAmount}
+                          onChange={(e) => {
+                            setShippingAmount(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0));
+                            clearTemplateFieldError("shippingAmount");
+                          }}
+                        />
+                        {showTemplateFieldError("shippingAmount")}
+                      </div>
+                    )}
+                    {hasField("depositPaid") && (
+                      <div className={styles.fieldGroup}>
+                        <label htmlFor="deposit-paid-input" className={styles.fieldLabel}>{fieldLabel("depositPaid", "Deposit paid")}</label>
+                        <input
+                          id="deposit-paid-input"
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="0.00"
+                          className={styles.textInput}
+                          value={depositPaid === 0 ? "" : depositPaid}
+                          onChange={(e) => {
+                            setDepositPaid(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0));
+                            clearTemplateFieldError("depositPaid");
+                          }}
+                        />
+                        {showTemplateFieldError("depositPaid")}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
               {/* Card 3: Payment & notes */}
-              <section className={styles.card}>
+              {(hasField("paymentTerms") || hasField("notes") || hasField("brandTagline") || hasField("bankDetails")) && <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Payment &amp; notes</h3>
                 </div>
 
-                <div className={styles.paymentTermsRow}>
+                {hasField("paymentTerms") && <div className={styles.paymentTermsRow}>
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="payment-terms-select" className={styles.fieldLabel}>Payment terms</label>
+                    <label htmlFor="payment-terms-select" className={styles.fieldLabel}>{fieldLabel("paymentTerms", "Payment terms")}</label>
                     <div className={styles.selectWrap}>
                       <select
                         id="payment-terms-select"
                         className={styles.selectInput}
                         value={paymentTerms}
-                        onChange={(e) => applyPaymentTerm(e.target.value)}
+                        onChange={(e) => {
+                          applyPaymentTerm(e.target.value);
+                          clearTemplateFieldError("paymentTerms");
+                        }}
                       >
                         {PAYMENT_TERMS.map((term) => (
                           <option key={term.label} value={term.label}>{term.label}</option>
@@ -2105,13 +2120,16 @@ export default function CreateInvoiceDashboard() {
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="payment-method-select" className={styles.fieldLabel}>Payment method</label>
+                    <label htmlFor="payment-method-select" className={styles.fieldLabel}>{fieldLabel("paymentMethod", "Payment method")}</label>
                     <div className={styles.selectWrap}>
                       <select
                         id="payment-method-select"
                         className={styles.selectInput}
                         value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        onChange={(e) => {
+                          setPaymentMethod(e.target.value);
+                          clearTemplateFieldError("paymentTerms");
+                        }}
                       >
                         <option value="Bank transfer">Bank transfer</option>
                         <option value="Credit card">Credit card</option>
@@ -2122,24 +2140,83 @@ export default function CreateInvoiceDashboard() {
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
                   </div>
-                </div>
+                </div>}
+                {showTemplateFieldError("paymentTerms")}
+                {showTemplateFieldError("paymentMethod")}
 
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="notes-textarea" className={styles.fieldLabel}>Note to client</label>
+                {hasField("brandTagline") && (
+                  <div className={styles.fieldGroup} style={{ marginTop: 14 }}>
+                    <label htmlFor="brand-tagline-input" className={styles.fieldLabel}>{fieldLabel("brandTagline", "Brand tagline")}</label>
+                    <input
+                      id="brand-tagline-input"
+                      type="text"
+                      maxLength={getTemplateField(activeTemplateSchema, "brandTagline")?.validation?.maxLength ?? 255}
+                      placeholder={activeTemplateSchema.labels.taglinePlaceholder}
+                      className={styles.textInput}
+                      value={brandTagline}
+                      onChange={(e) => {
+                        setBrandTagline(e.target.value.slice(0, 255));
+                        clearTemplateFieldError("brandTagline");
+                      }}
+                    />
+                    {showTemplateFieldError("brandTagline")}
+                  </div>
+                )}
+
+                {hasField("bankDetails") && (
+                  <div className={styles.paymentTermsRow} style={{ marginTop: 14 }}>
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="bank-name-input" className={styles.fieldLabel}>Bank name</label>
+                      <input
+                        id="bank-name-input"
+                        type="text"
+                        maxLength={120}
+                        placeholder="e.g. Mercury / Wise"
+                        className={styles.textInput}
+                        value={bankName}
+                        onChange={(e) => {
+                          setBankName(e.target.value.slice(0, 120));
+                          clearTemplateFieldError("bankDetails", "bankDetails.bankName");
+                        }}
+                      />
+                    </div>
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="bank-account-input" className={styles.fieldLabel}>Account / IBAN</label>
+                      <input
+                        id="bank-account-input"
+                        type="text"
+                        maxLength={120}
+                        placeholder="Account or IBAN"
+                        className={styles.textInput}
+                        value={bankAccountNumber}
+                        onChange={(e) => {
+                          setBankAccountNumber(e.target.value.slice(0, 120));
+                          clearTemplateFieldError("bankDetails", "bankDetails.bankAccountNumber");
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {showTemplateFieldError("bankDetails")}
+
+                {hasField("notes") && <div className={styles.fieldGroup} style={{ marginTop: 14 }}>
+                  <label htmlFor="notes-textarea" className={styles.fieldLabel}>{activeTemplateSchema.labels.notesLabel}</label>
                   <textarea
                     id="notes-textarea"
                     rows={3}
-                    maxLength={500}
-                    placeholder="Add a note for your client"
+                    maxLength={getTemplateField(activeTemplateSchema, "notes")?.validation?.maxLength ?? 500}
+                    placeholder={activeTemplateSchema.labels.notesPlaceholder}
                     className={styles.textareaInput}
                     value={noteToClient}
                     onChange={(e) => {
                       const next = e.target.value.slice(0, 500).replace(/\n{3,}/g, "\n\n");
                       setNoteToClient(next);
+                      clearTemplateFieldError("notes");
                     }}
                   />
-                </div>
-              </section>
+                  {showTemplateFieldError("notes")}
+                </div>}
+              </section>}
             </div>
 
             {/* Right Preview & Customization Column */}
@@ -2163,111 +2240,46 @@ export default function CreateInvoiceDashboard() {
                   </button>
                 </div>
 
-                {/* Miniature A4 Invoice Paper (Soft Warm Cream default matching Figma) */}
-                <div
-                  className={styles.paperContainer}
-                  style={miniPreviewThemeStyle}
-                >
-                  <div className={styles.paperHeader}>
-                    <div className={styles.paperBrand}>
-                      <h4>{workspaceName}</h4>
-                    </div>
-                    <div className={styles.paperInvoiceTitle}>INVOICE</div>
-                  </div>
-
-                  <div className={styles.paperDivider} />
-
-                  <div className={styles.paperMetaRow}>
-                    <div>
-                      <div className={styles.paperMetaLabel}>BILL TO</div>
-                      <div className={styles.paperMetaVal}>{selectedClient.name}</div>
-                      {selectedClient.company ? <div className={styles.paperMetaSub}>{selectedClient.company}</div> : null}
-                      {clientEmail.trim() ? <div className={styles.paperMetaSub}>{clientEmail.trim()}</div> : null}
-                      {selectedClient.phone ? <div className={styles.paperMetaSub}>{selectedClient.phone}</div> : null}
-                      {clientAddressWithCountry ? <div className={styles.paperMetaSub}>{clientAddressWithCountry}</div> : null}
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div className={styles.paperMetaVal}>
-                        {invoiceNumber || "—"}
-                      </div>
-                      <div className={styles.paperMetaSub}>
-                        Issued {formatDate(issueDate) || "—"}
-                      </div>
-                      <div className={styles.paperMetaSub}>
-                        Due {formatDate(dueDate) || "—"}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Items Preview */}
-                  <div className={styles.paperTable}>
-                    <div className={styles.paperTableHeader}>
-                      <span>ITEM</span>
-                      <span>QTY</span>
-                      <span>AMOUNT</span>
-                    </div>
-                    {items.map((it) => {
-                      const q = it.quantity > 0 ? it.quantity : 1;
-                      const rowTotal = it.rate > 0 ? q * it.rate : 0;
-                      return (
-                        <div key={it.id} className={styles.paperTableRow}>
-                          <div className={!it.description.trim() ? styles.paperItemEmpty : styles.paperItemCell}>
-                            <span className={styles.paperItemName}>{it.description.trim() || "⚠ Item name required"}</span>
-                            {it.subDescription?.trim() ? <span className={styles.paperItemDesc}>{it.subDescription.trim()}</span> : null}
-                          </div>
-                          <span>{q}</span>
-                          <strong>{displayMoney(rowTotal)}</strong>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Subtotal / Discount / Tax breakdown */}
-                  {(discountPercent > 0 || taxPercent > 0) && (
-                    <div className={styles.paperBreakdown}>
-                      <div className={styles.paperBreakdownRow}>
-                        <span>Subtotal</span>
-                        <span>{displayMoney(subtotal)}</span>
-                      </div>
-                      {discountPercent > 0 && (
-                        <div className={styles.paperBreakdownRow}>
-                          <span>Discount ({discountType === "FIXED" ? displayMoney(discountPercent) : `${discountPercent}%`})</span>
-                          <span>−{displayMoney(discountAmount)}</span>
-                        </div>
-                      )}
-                      {taxPercent > 0 && (
-                        <div className={styles.paperBreakdownRow}>
-                          <span>{taxLabel.trim() || "Tax"} ({taxPercent}%)</span>
-                          <span>+{displayMoney(taxAmount)}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Total row */}
-                  <div className={styles.paperTotalRow}>
-                    <span className={styles.paperTotalLabel}>Total due</span>
-                    <span className={styles.paperTotalValue}>
-                      {displayMoney(totalDue)}
-                    </span>
-                  </div>
-
-                  {/* Footer note */}
-                  <div className={styles.paperFooterNote}>
-                    <div className={styles.paperNotes}>
-                      <p className={styles.paperNotesLabel}>Payment</p>
-                      <p className={styles.paperNotesBody}>{[paymentTerms, paymentMethod].filter(Boolean).join(" · ") || "—"}</p>
-                    </div>
-                    <div className={styles.paperNotes}>
-                      <p className={styles.paperNotesLabel}>Note to client</p>
-                      <p className={styles.paperNotesBody}>{noteToClient.trim() ? noteToClient.replace(/\n{3,}/g, "\n\n") : "—"}</p>
-                    </div>
-                  </div>
+                <InvoicePreview
+                  compact
+                  invoice={previewInvoice}
+                  calculation={previewCalculation}
+                  fallbackTheme={invoiceThemeSelection}
+                  taxLabel={taxLabel}
+                  workspaceInitials={workspaceInfo.initials}
+                  bankDetails={bankDetails}
+                  showShareActions={false}
+                />
+              </section>
+              {/* Card 2: Template & Colors */}
+              <div className={styles.previewColumnSpacer}>
+              <section className={styles.card}>
+                <div className={styles.cardHeader}>
+                  <h3>Template</h3>
+                  <span className={styles.currencyIndicator}>{activeTemplateSchema.label}</span>
                 </div>
+                <div className={styles.templateChoiceGrid} role="group" aria-label="Choose invoice template">
+                  {Object.values(INVOICE_TEMPLATE_SCHEMAS).map((schema) => (
+                    <button
+                      key={schema.id}
+                      type="button"
+                      className={`${styles.templateChoice} ${activeTemplateSchema.id === schema.id ? styles.templateChoiceActive : ""}`}
+                      aria-pressed={activeTemplateSchema.id === schema.id}
+                      onClick={() => handleTemplateChange(schema.id)}
+                    >
+                      <span className={`${styles.templateThumbnail} ${styles[`templateThumbnail${schema.id[0].toUpperCase()}${schema.id.slice(1)}`]}`} aria-hidden="true">
+                        <span>INVOICE</span>
+                        <i />
+                        <i />
+                        <b />
+                      </span>
+                      <span className={styles.templateChoiceName}>{schema.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className={styles.typeSubtext}>{activeTemplateSchema.description}</p>
               </section>
 
-              {/* Card 2: Colors */}
-              <div className={styles.previewColumnSpacer}>
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Colors</h3>
@@ -2600,6 +2612,30 @@ export default function CreateInvoiceDashboard() {
               fallbackTheme={invoiceThemeSelection}
               taxLabel={taxLabel}
               workspaceInitials={workspaceInfo.initials}
+              bankDetails={bankDetails}
+              onSendEmail={
+                invoiceId && invoiceSource === "backend"
+                  ? async () => {
+                      const result = await forwardInvoice(invoiceId, {
+                        to: clientEmail.trim() || undefined,
+                      });
+                      setInvoiceStatus(result.invoice.status);
+                      return {
+                        sentTo: result.sentTo,
+                        publicUrl: result.publicUrl,
+                        status: result.invoice.status,
+                      };
+                    }
+                  : undefined
+              }
+              onGetPublicLink={
+                invoiceId && invoiceSource === "backend"
+                  ? async () => {
+                      const res = await getPublicLink(invoiceId);
+                      return { publicUrl: res.publicUrl };
+                    }
+                  : undefined
+              }
             />
           </div>
         </div>

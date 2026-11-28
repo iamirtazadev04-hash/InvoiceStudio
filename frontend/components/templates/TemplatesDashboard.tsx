@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getCachedAuthUser } from "../../lib/auth/auth-api";
@@ -8,11 +8,10 @@ import { fetchUserProfile, updateWorkspaceBranding } from "../../lib/api/setting
 import { getSettings } from "../../services/settings";
 import { listInvoices } from "../../lib/api/invoices";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
-import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
-import BrandLogo from "../ui/BrandLogo";
+import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import SignOutButton from "../layout/SignOutButton";
 import styles from "./TemplatesDashboard.module.css";
 
 interface TemplateItem {
@@ -27,7 +26,7 @@ const TEMPLATES: TemplateItem[] = [
   {
     id: "classic",
     name: "Classic",
-    description: "Less noise. More focus on your work.",
+    description: "Timeless and professional and more focus on your work.",
     styleClass: "classic",
     highlighted: true,
   },
@@ -76,30 +75,12 @@ export default function TemplatesDashboard() {
     if (cached.photoURL) setUserPhotoURL(cached.photoURL);
   }, []);
   const [userRole, setUserRole] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
-  useEffect(() => {
-    try {
-      setSidebarCollapsed(localStorage.getItem("invoicestudio_sidebar_collapsed") === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  function toggleSidebarCollapsed() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("invoicestudio_sidebar_collapsed", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }
-
   const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
+  const [templateSearch, setTemplateSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [showBrandingModal, setShowBrandingModal] = useState(false);
   const [brandTagline, setBrandTagline] = useState("");
   const [organizationId, setOrganizationId] = useState<string>();
@@ -224,152 +205,59 @@ export default function TemplatesDashboard() {
   }
 
   const displayedTemplates = activeTab === "all" ? TEMPLATES : recentTemplates;
+  const filteredTemplates = displayedTemplates.filter((template) =>
+    `${template.name} ${template.description}`
+      .toLowerCase()
+      .includes(templateSearch.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
 
   const workspaceInfo = useMemo(() => {
     return formatWorkspaceDisplay(workspaceName, userName);
   }, [workspaceName, userName]);
 
   return (
-    <div className={`${styles.dashboard}${sidebarCollapsed ? ` ${styles.dashboardCollapsed}` : ""}`}>
+    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
       {/* Sidebar */}
-      <button
-        className={`${styles.mobileScrim}${mobileNavigationOpen ? ` ${styles.mobileScrimOpen}` : ""}`}
-        type="button"
-        aria-label="Close workspace navigation"
-        tabIndex={mobileNavigationOpen ? 0 : -1}
-        onClick={() => setMobileNavigationOpen(false)}
+      <WorkspaceSidebar
+        isCollapsed={sidebarCollapsed}
+        isMobileOpen={mobileNavigationOpen}
+        workspaceInitials={workspaceInfo.initials}
+        workspaceName={workspaceInfo.name}
+        userName={formatOwnerName(userName || "—")}
+        userRole={userRole}
+        userPhotoURL={userPhotoURL}
+        onToggleCollapsed={toggleSidebarCollapsed}
+        onCloseMobile={() => setMobileNavigationOpen(false)}
+        onOpenGuide={() => router.push("/dashboard#help")}
       />
-      <aside className={`${styles.sidebar}${mobileNavigationOpen ? ` ${styles.sidebarOpen}` : ""}`}>
-        <div className={styles.sidebarMain}>
-          <div className={styles.sidebarHeader}>
-            <BrandLogo href="/dashboard" />
-            <button
-              type="button"
-              className={styles.sidebarToggle}
-              onClick={toggleSidebarCollapsed}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="18" height="18" x="3" y="3" rx="4" />
-                <path d="M9 3v18" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Workspace Switcher */}
-          <div className={styles.workspaceCard}>
-            <span className={styles.workspaceAvatar}>
-              {workspaceInfo.initials}
-            </span>
-            <div className={styles.workspaceCopy}>
-              <small>WORKSPACE</small>
-              <strong title={workspaceInfo.name}>{workspaceInfo.name}</strong>
-            </div>
-          </div>
-
-          {/* Nav Groups */}
-          <div className={styles.navGroups}>
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/dashboard" className={styles.navLink} title="Dashboard">
-                  <img src="/figma/dashboard/nav-dashboard.svg" alt="" className={styles.navIcon} />
-                  <span>Dashboard</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/create" className={styles.navLink} title="Create Invoice">
-                  <img
-                    src="/figma/dashboard/nav-create.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Create Invoice</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/clients" className={styles.navLink} title="Clients">
-                  <img
-                    src="/figma/dashboard/nav-clients.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Clients</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)}
-                  href="/templates"
-                  className={`${styles.navLink} ${styles.navLinkActive}`}
-                  title="Templates"
-                >
-                  <img
-                    src="/figma/dashboard/nav-templates.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Templates</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className={styles.navGroup}>
-              <div className={styles.navList}>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/settings" className={styles.navLink} title="Settings">
-                  <img
-                    src="/figma/dashboard/nav-settings.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Settings</span>
-                </Link>
-                <Link onClick={() => setMobileNavigationOpen(false)} href="/help" className={styles.navLink} title="Help &amp; Support">
-                  <img
-                    src="/figma/dashboard/nav-help.svg"
-                    alt=""
-                    className={styles.navIcon}
-                  />
-                  <span>Help &amp; Support</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Start Guide Card */}
-          <div className={styles.quickGuideCard}>
-            <img
-              src="/figma/dashboard/quick-start.svg"
-              alt=""
-              className={styles.quickGuideIcon}
-            />
-            <h4>Quick Start Guide</h4>
-            <p>Learn how to send your first invoice in a few minutes</p>
-            <button
-              type="button"
-              className={styles.quickGuideBtn}
-              onClick={() => router.push("/dashboard")}
-            >
-              <span>Open guide</span>
-              <svg className={styles.quickGuideBtnArrow} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m13 6 6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div className={styles.sidebarBottom}>
-          {/* Profile Row */}
-          <div className={styles.profileRow}>
-            <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profileAvatar} />
-            <div className={styles.profileCopy}>
-              <strong title={userName || "—"}>{formatOwnerName(userName)}</strong>
-              <small>{userRole || "Owner"}</small>
-            </div>
-            <SignOutButton className={styles.profileLogoutBtn} />
-          </div>
-        </div>
-      </aside>
-
       {/* Main Container */}
       <main className={styles.main}>
         {/* Topbar */}
-        <header className={styles.topbar}>
-          <div className={styles.topbarActions}>
+        <header className="dash-topbar">
+          <label className="dash-global-search">
+            <img src="/figma/dashboard/table-search.svg" alt="" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={templateSearch}
+              onChange={(event) => setTemplateSearch(event.target.value)}
+              placeholder="Search all invoices and clients..."
+              aria-label="Search all invoices and clients"
+            />
+          </label>
+          <div className="dash-topbar-actions">
             <button
               type="button"
               className={styles.mobileMenu}
@@ -381,11 +269,11 @@ export default function TemplatesDashboard() {
               <span />
               <span />
             </button>
-            <NotificationBell className={styles.bellBtn} iconClassName={styles.bellIcon} />
+            <NotificationBell className="dash-notification" />
             <AppProfileMenu
-              triggerClassName={styles.profileMenu}
-              avatarClassName={styles.profileMenuAvatar}
-              name={userName || "—"}
+              triggerClassName="dash-account"
+              avatarClassName="dash-account-avatar"
+              name={userName}
               photoURL={userPhotoURL}
             />
           </div>
@@ -445,8 +333,12 @@ export default function TemplatesDashboard() {
             <p role="status">Loading recently used templates…</p>
           ) : activeTab === "recent" && recentTemplates.length === 0 ? (
             <p role="status">{recentError ? `Could not load recent templates: ${recentError}` : "No recently used templates yet."}</p>
+          ) : filteredTemplates.length === 0 ? (
+            <p className={styles.emptyTemplates} role="status">
+              {templateSearch ? "No templates match your search." : "No templates to show."}
+            </p>
           ) : <div className={styles.templatesGrid}>
-            {displayedTemplates.map((template) => (
+            {filteredTemplates.map((template) => (
               <div
                 key={template.id}
                 className={`${styles.templateCard} ${
@@ -461,8 +353,8 @@ export default function TemplatesDashboard() {
                       <div>
                         <div className={styles.classicHeader}>
                           <div className={styles.classicBrand}>
-                            <h5>{workspaceName || "—"}</h5>
-                            <p>{brandTagline}</p>
+                            <h5>{workspaceName || "Jackson Studio"}</h5>
+                            <p>{brandTagline || "Design with purpose."}</p>
                           </div>
                           <div className={styles.classicTitle}>INVOICE</div>
                         </div>
@@ -470,15 +362,13 @@ export default function TemplatesDashboard() {
                         <div className={styles.classicMetaRow}>
                           <div>
                             <strong>BILL TO</strong>
-                            <div>Client</div>
-                            <div style={{ color: "#78716c", fontSize: "6.5px" }}>
-                              client email
-                            </div>
+                            <div>Olivia Rhye</div>
+                            <div className={styles.previewEmail}>olivia@rhye.design</div>
                           </div>
                           <div style={{ textAlign: "right" }}>
-                            <strong>INV #</strong>
-                            <div>Issued —</div>
-                            <div>Due —</div>
+                            <strong>INV#13</strong>
+                            <div>Issued Nov 01, 2026</div>
+                            <div>Due Nov 14, 2026</div>
                           </div>
                         </div>
 
@@ -488,18 +378,18 @@ export default function TemplatesDashboard() {
                         </div>
 
                         <div className={styles.classicItemRow}>
-                          <span>Item</span>
-                          <span>$0.00</span>
+                          <span>Brand strategy workshop</span>
+                          <span>$500.00</span>
                         </div>
                       </div>
 
                       <div>
                         <div className={styles.classicTotalRow}>
                           <span>Total due</span>
-                          <strong>$0.00</strong>
+                          <strong>$500.00</strong>
                         </div>
                         <div className={styles.classicFooterNote}>
-                          Thank you for your business.
+                          Thank you for trusting {workspaceName || "Jackson Studio"} with your brand.
                         </div>
                       </div>
                     </div>
@@ -509,27 +399,29 @@ export default function TemplatesDashboard() {
                   {template.styleClass === "minimal" && (
                     <div className={`${styles.miniPaper} ${styles.paperMinimal}`}>
                       <div>
-                        <div className={styles.minimalBrand}>{workspaceName || "—"}</div>
-                        {brandTagline ? <p>{brandTagline}</p> : null}
+                        <div className={styles.minimalSeal}>JS</div>
+                        <div className={styles.minimalBrand}>{workspaceName || "Jackson Studio"}</div>
+                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
                         <div className={styles.minimalTitle}>Invoice.</div>
+                        <div className={styles.minimalNumber}>INV#13</div>
                         <div className={styles.minimalDates}>
-                          <span>INV # · —</span>
-                          <span>Due —</span>
+                          <span>Olivia Rhye<br />18 Market Street</span>
+                          <span>Issued Nov 01, 2026<br />Due Nov 14, 2026</span>
                         </div>
                         <div className={styles.minimalItems}>
                           <div className={styles.minimalRow}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
                           </div>
                           <div className={styles.minimalRow}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
                           </div>
                         </div>
                       </div>
                       <div className={styles.minimalTotal}>
                         <span>TOTAL DUE</span>
-                        <strong>$0.00</strong>
+                        <strong>$860.00</strong>
                       </div>
                     </div>
                   )}
@@ -538,30 +430,30 @@ export default function TemplatesDashboard() {
                   {template.styleClass === "bold" && (
                     <div className={`${styles.miniPaper} ${styles.paperBold}`}>
                       <div>
-                        <div className={styles.boldBrand}>{workspaceName || "—"}</div>
-                        {brandTagline ? <p>{brandTagline}</p> : null}
-                        <div className={styles.boldTitle}>Invoice.</div>
+                        <div className={styles.boldBrand}>{workspaceName || "Jackson Studio"}</div>
+                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
+                        <div className={styles.boldTitle}>INVOICE</div>
                         <div className={styles.boldMeta}>
-                          <span>INV # · —</span>
-                          <span>Due —</span>
+                          <span>Olivia Rhye<br />olivia@rhye.design</span>
+                          <span>INV#13<br />Due Nov 14, 2026</span>
                         </div>
                         <div style={{ fontSize: "7px", color: "#8c8276", margin: "4px 0" }}>
-                          BILL TO: Client · USD ($)
+                          BILL TO: OLIVIA RHYE · USD ($)
                         </div>
                         <div className={styles.boldItems}>
                           <div className={styles.boldRow}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
                           </div>
                           <div className={styles.boldRow}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
                           </div>
                         </div>
                       </div>
                       <div className={styles.boldTotal}>
                         <span>TOTAL DUE</span>
-                        <strong>$0.00</strong>
+                        <strong>$860.00</strong>
                       </div>
                     </div>
                   )}
@@ -572,30 +464,32 @@ export default function TemplatesDashboard() {
                       <div>
                         <div className={styles.studioHeader}>
                           <div className={styles.studioBrand}>
-                            {workspaceName || "—"}
+                            {workspaceName || "Jackson Studio"}
                           </div>
                           <div className={styles.studioTitle}>INVOICE</div>
                         </div>
-                        {brandTagline ? <p>{brandTagline}</p> : null}
+                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
+                        <div className={styles.studioInvoiceTitle}>Invoice.</div>
+                        <div className={styles.studioInvoiceMeta}>INV#13 <span>Due Nov 14, 2026</span></div>
                         <div className={styles.studioLine} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e" }}>
-                          <span>BILL TO: Client</span>
-                          <span>Due —</span>
+                          <span>BILL TO: Olivia Rhye</span>
+                          <span>USD ($)</span>
                         </div>
                         <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "3px" }}>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
                           </div>
                         </div>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
                         <span>TOTAL DUE</span>
-                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$0.00</strong>
+                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
                       </div>
                     </div>
                   )}
@@ -604,28 +498,30 @@ export default function TemplatesDashboard() {
                   {template.styleClass === "essential" && (
                     <div className={`${styles.miniPaper} ${styles.paperEssential}`}>
                       <div>
-                        <div className={styles.essentialBrand}>{workspaceName || "—"}</div>
-                        {brandTagline ? <p>{brandTagline}</p> : null}
+                        <div className={styles.essentialSeal}>JS</div>
+                        <div className={styles.essentialBrand}>{workspaceName || "Jackson Studio"}</div>
+                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
                         <div className={styles.essentialTitle}>INVOICE</div>
+                        <div className={styles.essentialNumber}>INV#13</div>
                         <div className={styles.essentialDivider} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#78716c", marginBottom: "6px" }}>
-                          <span>BILL TO: Client</span>
-                          <span>USD ($)</span>
+                          <span>Olivia Rhye<br />18 Market Street, San Francisco</span>
+                          <span>Issued Nov 01, 2026<br />Due Nov 14, 2026</span>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
                           </div>
                         </div>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
                         <span>TOTAL DUE</span>
-                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$0.00</strong>
+                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
                       </div>
                     </div>
                   )}
@@ -635,23 +531,24 @@ export default function TemplatesDashboard() {
                     <div className={`${styles.miniPaper} ${styles.paperExecutive}`}>
                       <div>
                         <div className={styles.executiveHeader}>
-                          <div className={styles.executiveTitle}>INVOICE</div>
-                          <div className={styles.executiveBrand}>{workspaceName || "—"}</div>
+                          <div className={styles.executiveBrand}>{workspaceName || "Jackson Studio"}</div>
                         </div>
-                        {brandTagline ? <p>{brandTagline}</p> : null}
+                        <div className={styles.executiveInvoiceTitle}>Invoice</div>
+                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
+                        <div className={styles.executiveMeta}>BILLED TO <strong>Olivia Rhye</strong><span>ISSUED Nov 01, 2026</span><span>DUE Nov 14, 2026</span></div>
                         <div className={styles.executiveRule} />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e", marginBottom: "6px" }}>
-                          <span>BILL TO: Client</span>
-                          <span>USD ($)</span>
+                          <span>DESCRIPTION</span>
+                          <span>AMOUNT</span>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Brand strategy workshop</span>
+                            <span>$500.00</span>
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Item</span>
-                            <span>$0.00</span>
+                            <span>Visual identity refinements</span>
+                            <span>$360.00</span>
                           </div>
                         </div>
                       </div>
@@ -659,7 +556,7 @@ export default function TemplatesDashboard() {
                         <div className={styles.executiveTotalRule} />
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingTop: "4px" }}>
                           <span>TOTAL DUE</span>
-                          <strong style={{ fontSize: "12px", fontWeight: 800, color: "#000" }}>$0.00</strong>
+                          <strong style={{ fontSize: "20px", fontWeight: 500, color: "#000" }}>$860.00</strong>
                         </div>
                       </div>
                     </div>
