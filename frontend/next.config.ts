@@ -13,6 +13,8 @@ const securityHeaders = [
     : []),
 ];
 
+const isProduction = process.env.NEXT_PUBLIC_VERCEL_ENV === "production";
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
@@ -21,7 +23,13 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: securityHeaders,
+        headers: [
+          ...securityHeaders,
+          // Block crawlers on staging/preview — only production gets indexed
+          ...(!isProduction
+            ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
+            : []),
+        ],
       },
     ];
   },

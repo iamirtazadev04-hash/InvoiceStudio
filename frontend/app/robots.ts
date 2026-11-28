@@ -2,22 +2,39 @@ import type { MetadataRoute } from "next";
 import { publicSiteOrigin } from "../lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const base = publicSiteOrigin || "https://invoice-studio-lyart.vercel.app";
+  // Block all crawlers on non-production environments (staging, preview, etc.)
+  if (process.env.NEXT_PUBLIC_VERCEL_ENV !== "production") {
+    return {
+      rules: { userAgent: "*", disallow: "/" },
+    };
+  }
+
+  const base = publicSiteOrigin || "https://invoicexd.com";
 
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/create", "/templates", "/help"],
+      allow: [
+        "/",
+        "/about",
+        "/create",
+        "/templates",
+        "/help",
+        "/login",
+        "/signup",
+        "/privacy-policy",
+        "/terms",
+        "/cookie-policy",
+      ],
       disallow: [
         "/dashboard",
         "/clients",
         "/settings",
-        "/login",
-        "/signup",
         "/logout",
         "/forgot-password",
         "/reset-password",
         "/verify-email",
+        "/api/",
       ],
     },
     sitemap: new URL("/sitemap.xml", base).href,
