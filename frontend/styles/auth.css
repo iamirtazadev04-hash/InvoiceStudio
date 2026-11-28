@@ -1577,3 +1577,19 @@
   font-weight: 800;
   color: #171615;
 }
+
+/* Keep the password recovery pages' spacing consistent at every viewport size. */
+.auth-page--reset .auth-brand,
+.auth-page--verify .auth-brand {
+  margin-bottom: 34px;
+}
+
+.auth-page--reset .auth-intro,
+.auth-page--verify .auth-intro {
+  margin-bottom: 34px;
+}
+
+.auth-page--reset .auth-intro h1 + .auth-description,
+.auth-page--verify .auth-intro h1 + .auth-description {
+  margin-top: 12px;
+}
