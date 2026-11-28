@@ -20,20 +20,6 @@ export function GET() {
     <priority>1.0</priority>
   </url>
 
-  <!-- Core Invoice Tools - High Priority -->
-  <url>
-    <loc>${base}/create</loc>
-    <lastmod>${LAST_MODIFIED}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${base}/templates</loc>
-    <lastmod>${LAST_MODIFIED}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-
   <!-- Authentication Pages -->
   <url>
     <loc>${base}/login</loc>
@@ -48,18 +34,12 @@ export function GET() {
     <priority>0.7</priority>
   </url>
 
-  <!-- Information & Support Pages -->
+  <!-- About -->
   <url>
     <loc>${base}/about</loc>
     <lastmod>${LAST_MODIFIED}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>${base}/help</loc>
-    <lastmod>${LAST_MODIFIED}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
   </url>
 
   <!-- Legal Pages -->
