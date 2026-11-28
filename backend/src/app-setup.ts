@@ -59,13 +59,17 @@ export function configureApp(app: INestApplication): AppConfig {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
-  const allowedOrigins = config.corsOrigins.filter((origin) => origin !== '*');
+  const allowedOrigins = new Set([
+    ...config.corsOrigins.filter((origin) => origin !== '*'),
+    'https://invoicexd.com',
+    'https://www.invoicexd.com',
+  ]);
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         callback(null, true);
       } else {
         callback(null, false);
