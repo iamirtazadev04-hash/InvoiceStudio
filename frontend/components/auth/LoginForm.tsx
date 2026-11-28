@@ -195,6 +195,7 @@ export default function LoginForm() {
           disabled={submitting || socialSubmitting}
         >
           <img src="/figma/351aa.svg" alt="" />
+          <span>Google</span>
         </button>
         <button
           type="button"
@@ -203,6 +204,7 @@ export default function LoginForm() {
           disabled={submitting || socialSubmitting}
         >
           <img src="/figma/github.svg" alt="" />
+          <span>GitHub</span>
         </button>
       </div>
 
