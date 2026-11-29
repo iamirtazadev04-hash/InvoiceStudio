@@ -1,0 +1,319 @@
+.backdrop {
+  --confirm-ink: #f4efe6;
+  --confirm-muted: #aaa49a;
+  --confirm-gold: #d6c5a7;
+  --confirm-line: rgba(214, 197, 167, 0.3);
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(7, 7, 7, 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: fadeIn 180ms ease-out;
+}
+
+.dialog {
+  position: relative;
+  display: grid;
+  width: min(460px, 100%);
+  grid-template-columns: 1fr;
+  overflow: hidden;
+  border: 1px solid rgba(214, 197, 167, 0.24);
+  border-radius: 20px;
+  background: #1d1b19;
+  color: var(--confirm-ink);
+  font-family: var(--font-archivo, "Archivo"), Arial, sans-serif;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  animation: modalIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dangerDialog {
+  width: min(600px, 100%);
+  height: 400px;
+  min-height: 400px;
+  max-height: 400px;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  border: 1px solid rgba(214, 197, 167, 0.58);
+  border-radius: 18px;
+  background: #191817;
+  box-shadow: 0 0 0 1px rgba(214, 197, 167, 0.1), 0 22px 60px rgba(0, 0, 0, 0.62), 0 0 30px rgba(214, 197, 167, 0.06);
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 56px 1px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  align-items: start;
+  gap: 20px 16px;
+  padding: 32px 28px;
+}
+
+.mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  grid-column: 1;
+  grid-row: 1;
+  place-items: center;
+  border: 1px solid var(--confirm-line);
+  border-radius: 12px;
+  background: rgba(214, 197, 167, 0.08);
+  color: var(--confirm-gold);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dangerMark {
+  width: 56px;
+  height: 56px;
+  border-color: rgba(214, 197, 167, 0.65);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(214, 197, 167, 0.1), rgba(25, 24, 23, 0.8));
+  color: #f2e2c8;
+  box-shadow: 0 0 24px rgba(214, 197, 167, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dangerMark svg {
+  width: 28px;
+  height: 28px;
+}
+
+.divider {
+  width: 1px;
+  height: 60px;
+  grid-column: 2;
+  grid-row: 1;
+  background: linear-gradient(180deg, rgba(214, 197, 167, 0.54), rgba(214, 197, 167, 0.04));
+}
+
+.copy {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  max-width: 620px;
+}
+
+.copy h2 {
+  margin: 0 0 12px;
+  color: var(--confirm-ink);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.copy h2 span {
+  color: var(--confirm-gold);
+}
+
+.copy p {
+  margin: 0;
+  color: var(--confirm-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.copy p strong {
+  color: #e7e0d4;
+}
+
+.dangerDialog .copy h2 {
+  margin-bottom: 10px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.dangerDialog .copy p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  gap: 10px;
+}
+
+.cancel,
+.confirm {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 42px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 1px solid var(--confirm-line);
+  border-radius: 10px;
+  background: #242220;
+  color: var(--confirm-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.cancel svg,
+.confirm svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.cancel:hover {
+  border-color: rgba(214, 197, 167, 0.55);
+  background: #2b2824;
+}
+
+.confirm {
+  border-color: transparent;
+  background: var(--confirm-gold);
+  color: #171615;
+}
+
+.confirm:hover {
+  background: #e0cfb1;
+}
+
+.danger {
+  background: var(--confirm-gold);
+  color: #171615;
+}
+
+.danger:hover {
+  background: #e0cfb1;
+}
+
+.dangerDialog .actions {
+  gap: 10px;
+}
+
+.dangerDialog .actions > button {
+  min-height: 50px;
+  gap: 9px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.dangerDialog .actions svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dangerDialog .cancel {
+  border-color: rgba(244, 239, 230, 0.28);
+  background: rgba(26, 25, 24, 0.78);
+  color: var(--confirm-ink);
+}
+
+.dangerDialog .cancel:hover {
+  border-color: var(--confirm-gold);
+  background: rgba(214, 197, 167, 0.08);
+}
+
+.dangerDialog .confirm {
+  border: 1px solid rgba(255, 234, 202, 0.8);
+  background: linear-gradient(135deg, #ead7b8, #c9ad84);
+  color: #171513;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.44), 0 8px 24px rgba(191, 158, 112, 0.16);
+}
+
+.dangerDialog .confirm:hover {
+  background: linear-gradient(135deg, #f2e2c8, #d5bb95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 10px 28px rgba(191, 158, 112, 0.24);
+}
+
+.cancel:active,
+.confirm:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(244, 239, 230, 0.56);
+  border-radius: 50%;
+  background: rgba(8, 8, 8, 0.72);
+  color: #fff;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.close svg {
+  width: 19px;
+  height: 19px;
+}
+
+.close:hover {
+  transform: rotate(90deg);
+  border-color: var(--confirm-gold);
+  background: #25221e;
+}
+
+.illustration {
+  display: none;
+  display: grid;
+  min-width: 0;
+  min-height: 100%;
+  grid-column: 2;
+  grid-row: 1;
+  place-items: center;
+  overflow: hidden;
+  border-left: 1px solid rgba(214, 197, 167, 0.14);
+  background:
+    radial-gradient(ellipse at 50% 68%, rgba(214, 197, 167, 0.15), transparent 42%),
+    repeating-linear-gradient(90deg, rgba(214, 197, 167, 0.13) 0 58px, rgba(14, 14, 13, 0.16) 58px 116px),
+    #27231e;
+}
+
+.illustration svg {
+  display: block;
+  width: min(92%, 330px);
+  max-height: 86%;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.42));
+}
+
+.cancel:focus-visible,
+.confirm:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--confirm-gold);
+  outline-offset: 4px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog {
+    animation: none;
+  }
+
+  .close,
+  .cancel,
+  .confirm {
+    transition: none;
+  }
+}

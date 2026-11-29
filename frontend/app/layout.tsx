@@ -4,6 +4,7 @@ import Script from "next/script";
 import { MotionProvider } from "../lib/motion/MotionProvider";
 import { WorkspaceSidebarStateProvider } from "../components/layout/WorkspaceSidebarState";
 import WorkspaceRouteTransition from "../components/layout/WorkspaceRouteTransition";
+import ConfirmationProvider from "../components/ui/ConfirmationProvider";
 import { publicSiteOrigin } from "../lib/seo";
 import { invoiceFontVariables } from "./fonts";
 import "../styles/landing.css";
@@ -66,9 +67,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           />
         </noscript>
         <MotionProvider>
-          <WorkspaceSidebarStateProvider>
-            <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>
-          </WorkspaceSidebarStateProvider>
+          <ConfirmationProvider>
+            <WorkspaceSidebarStateProvider>
+              <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>
+            </WorkspaceSidebarStateProvider>
+          </ConfirmationProvider>
         </MotionProvider>
       </body>
     </html>

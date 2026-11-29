@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { logoutAuthUser } from "../../lib/auth/auth-api";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 interface SignOutButtonProps {
   className?: string;
@@ -13,13 +14,14 @@ export default function SignOutButton({
   label = "Sign out",
 }: SignOutButtonProps) {
   const router = useRouter();
+  const confirm = useConfirmation();
 
   async function signOut() {
     const message =
       typeof window !== "undefined" && window.location.pathname === "/create"
         ? "Sign out? Unsaved invoice changes will be lost."
         : "Are you sure you want to sign out?";
-    if (!window.confirm(message)) return;
+    if (!await confirm({ title: "Sign out?", message, confirmLabel: "Sign out" })) return;
     await logoutAuthUser();
     router.replace("/login");
   }

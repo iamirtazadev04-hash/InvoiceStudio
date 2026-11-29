@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { loginAuthUser, socialLoginAuthUser } from "../../lib/auth/auth-api";
+import {
+  getPostLoginRedirect,
+  loginAuthUser,
+  socialLoginAuthUser,
+} from "../../lib/auth/auth-api";
 import {
   signInWithGooglePopup,
   signInWithGithubPopup,
@@ -63,7 +67,7 @@ export default function LoginForm() {
         String(formData.get("email") ?? "").trim(),
         String(formData.get("password") ?? ""),
       );
-      router.push("/dashboard");
+      router.push(getPostLoginRedirect());
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -83,7 +87,7 @@ export default function LoginForm() {
       const googleProfile = await signInWithGooglePopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(googleProfile.idToken, googleProfile);
-      router.push("/dashboard");
+      router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");
       if (msg) setError(msg);
@@ -101,7 +105,7 @@ export default function LoginForm() {
       const idToken = await signInWithGithubPopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
-      router.push("/dashboard");
+      router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "GitHub sign-in failed.");
       if (msg) setError(msg);

@@ -32,6 +32,7 @@ type InvoicePreviewProps = {
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
   compact?: boolean;
+  sectionClassName?: string;
   taxLabel?: string;
   workspaceInitials?: string;
   onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
@@ -128,6 +129,7 @@ export default function InvoicePreview({
   onExportStateChange,
   showShareActions = true,
   compact = false,
+  sectionClassName,
   taxLabel,
   workspaceInitials,
   onSendEmail,
@@ -327,11 +329,15 @@ export default function InvoicePreview({
           : "";
 
   return (
-    <section className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}`} aria-labelledby={compact ? "invoice-preview-title-compact" : "invoice-preview-title"}>
+    <section
+      className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}${sectionClassName ? ` ${sectionClassName}` : ""}`}
+      aria-labelledby={compact ? undefined : "invoice-preview-title"}
+      aria-label={compact ? `Invoice ${displayValue(preview.invoiceNumber)} preview` : undefined}
+    >
       <div className={styles.previewToolbar}>
         <div>
           <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
-          <h2 id={compact ? "invoice-preview-title-compact" : "invoice-preview-title"}>A4 invoice</h2>
+          <h2 id={compact ? undefined : "invoice-preview-title"}>A4 invoice</h2>
         </div>
         <div className={styles.previewActions}>
           <button

@@ -334,7 +334,7 @@ export default function HelpDashboard() {
           <div className="dash-topbar-actions">
             <button
               type="button"
-              className={styles.mobileMenu}
+              className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
               onClick={() => setMobileNavigationOpen((open) => !open)}

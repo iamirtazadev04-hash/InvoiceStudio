@@ -12,13 +12,14 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import TemplateInvoicePreview from "./TemplateInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
+import { isInvoiceTemplateId, type InvoiceTemplateId } from "../../lib/invoice/theme";
 
 interface TemplateItem {
-  id: string;
+  id: InvoiceTemplateId;
   name: string;
   description: string;
-  styleClass: string;
   highlighted?: boolean;
 }
 
@@ -27,38 +28,32 @@ const TEMPLATES: TemplateItem[] = [
     id: "classic",
     name: "Classic",
     description: "Timeless and professional and more focus on your work.",
-    styleClass: "classic",
     highlighted: true,
   },
   {
     id: "minimal",
     name: "Minimal",
     description: "Less noise. More focus on your work.",
-    styleClass: "minimal",
   },
   {
     id: "bold",
     name: "Bold",
     description: "A confident first impression, every time.",
-    styleClass: "bold",
   },
   {
     id: "studio",
     name: "Studio",
     description: "For creative work with a personal touch.",
-    styleClass: "studio",
   },
   {
     id: "essential",
     name: "Essential",
     description: "Refined typography and generous space.",
-    styleClass: "essential",
   },
   {
     id: "executive",
     name: "Executive",
     description: "Detailed line items, beautifully organized.",
-    styleClass: "executive",
   },
 ];
 
@@ -152,7 +147,7 @@ export default function TemplatesDashboard() {
         });
         for (const invoice of mostRecentInvoices) {
           const key = invoice.templateKey || "classic";
-          const template = byId.get(key);
+          const template = isInvoiceTemplateId(key) ? byId.get(key) : undefined;
           if (template && !seen.has(key)) {
             seen.add(key);
             used.push(template);
@@ -260,7 +255,7 @@ export default function TemplatesDashboard() {
           <div className="dash-topbar-actions">
             <button
               type="button"
-              className={styles.mobileMenu}
+              className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
               onClick={() => setMobileNavigationOpen((open) => !open)}
@@ -337,247 +332,49 @@ export default function TemplatesDashboard() {
             <p className={styles.emptyTemplates} role="status">
               {templateSearch ? "No templates match your search." : "No templates to show."}
             </p>
-          ) : <div className={styles.templatesGrid}>
-            {filteredTemplates.map((template) => (
-              <div
-                key={template.id}
-                className={`${styles.templateCard} ${
-                  template.highlighted ? styles.templateCardHighlighted : ""
-                }`}
-              >
-                {/* Paper Preview Canvas */}
-                <div className={styles.previewCanvas}>
-                  {/* Card 1: Classic */}
-                  {template.styleClass === "classic" && (
-                    <div className={`${styles.miniPaper} ${styles.paperClassic}`}>
-                      <div>
-                        <div className={styles.classicHeader}>
-                          <div className={styles.classicBrand}>
-                            <h5>{workspaceName || "Jackson Studio"}</h5>
-                            <p>{brandTagline || "Design with purpose."}</p>
+          ) : (
+            <div className={styles.templateGallery}>
+              {Array.from(
+                { length: Math.ceil(filteredTemplates.length / 3) },
+                (_, rowIndex) => (
+                  <div className={styles.templateRow} key={`template-row-${rowIndex}`}>
+                    {filteredTemplates
+                      .slice(rowIndex * 3, rowIndex * 3 + 3)
+                      .map((template) => (
+                        <div
+                          key={template.id}
+                          className={`${styles.templateCard} ${
+                            template.highlighted ? styles.templateCardHighlighted : ""
+                          }`}
+                        >
+                          {/* Render the same prebuilt invoice design used by the editor and PDF. */}
+                          <div className={styles.previewCanvas}>
+                            <TemplateInvoicePreview
+                              templateId={template.id}
+                              workspaceName={workspaceName}
+                              brandTagline={brandTagline}
+                              workspaceInitials={workspaceInfo.initials}
+                            />
                           </div>
-                          <div className={styles.classicTitle}>INVOICE</div>
-                        </div>
-
-                        <div className={styles.classicMetaRow}>
-                          <div>
-                            <strong>BILL TO</strong>
-                            <div>Olivia Rhye</div>
-                            <div className={styles.previewEmail}>olivia@rhye.design</div>
-                          </div>
-                          <div style={{ textAlign: "right" }}>
-                            <strong>INV#13</strong>
-                            <div>Issued Nov 01, 2026</div>
-                            <div>Due Nov 14, 2026</div>
-                          </div>
-                        </div>
-
-                        <div className={styles.classicBanner}>
-                          <span>DESCRIPTION</span>
-                          <span>AMOUNT</span>
-                        </div>
-
-                        <div className={styles.classicItemRow}>
-                          <span>Brand strategy workshop</span>
-                          <span>$500.00</span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className={styles.classicTotalRow}>
-                          <span>Total due</span>
-                          <strong>$500.00</strong>
-                        </div>
-                        <div className={styles.classicFooterNote}>
-                          Thank you for trusting {workspaceName || "Jackson Studio"} with your brand.
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 2: Minimal */}
-                  {template.styleClass === "minimal" && (
-                    <div className={`${styles.miniPaper} ${styles.paperMinimal}`}>
-                      <div>
-                        <div className={styles.minimalSeal}>JS</div>
-                        <div className={styles.minimalBrand}>{workspaceName || "Jackson Studio"}</div>
-                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
-                        <div className={styles.minimalTitle}>Invoice.</div>
-                        <div className={styles.minimalNumber}>INV#13</div>
-                        <div className={styles.minimalDates}>
-                          <span>Olivia Rhye<br />18 Market Street</span>
-                          <span>Issued Nov 01, 2026<br />Due Nov 14, 2026</span>
-                        </div>
-                        <div className={styles.minimalItems}>
-                          <div className={styles.minimalRow}>
-                            <span>Brand strategy workshop</span>
-                            <span>$500.00</span>
-                          </div>
-                          <div className={styles.minimalRow}>
-                            <span>Visual identity refinements</span>
-                            <span>$360.00</span>
+                          {/* Card Info Below Preview */}
+                          <div className={styles.cardInfo}>
+                            <h3 className={styles.cardTitle}>{template.name}</h3>
+                            <p className={styles.cardDesc}>{template.description}</p>
+                            <Link
+                              href={`/create?template=${template.id}`}
+                              className={styles.useLink}
+                            >
+                              <span>Use template</span>
+                              <span aria-hidden="true">→</span>
+                            </Link>
                           </div>
                         </div>
-                      </div>
-                      <div className={styles.minimalTotal}>
-                        <span>TOTAL DUE</span>
-                        <strong>$860.00</strong>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 3: Bold */}
-                  {template.styleClass === "bold" && (
-                    <div className={`${styles.miniPaper} ${styles.paperBold}`}>
-                      <div>
-                        <div className={styles.boldBrand}>{workspaceName || "Jackson Studio"}</div>
-                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
-                        <div className={styles.boldTitle}>INVOICE</div>
-                        <div className={styles.boldMeta}>
-                          <span>Olivia Rhye<br />olivia@rhye.design</span>
-                          <span>INV#13<br />Due Nov 14, 2026</span>
-                        </div>
-                        <div style={{ fontSize: "7px", color: "#8c8276", margin: "4px 0" }}>
-                          BILL TO: OLIVIA RHYE · USD ($)
-                        </div>
-                        <div className={styles.boldItems}>
-                          <div className={styles.boldRow}>
-                            <span>Brand strategy workshop</span>
-                            <span>$500.00</span>
-                          </div>
-                          <div className={styles.boldRow}>
-                            <span>Visual identity refinements</span>
-                            <span>$360.00</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className={styles.boldTotal}>
-                        <span>TOTAL DUE</span>
-                        <strong>$860.00</strong>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 4: Studio */}
-                  {template.styleClass === "studio" && (
-                    <div className={`${styles.miniPaper} ${styles.paperStudio}`}>
-                      <div>
-                        <div className={styles.studioHeader}>
-                          <div className={styles.studioBrand}>
-                            {workspaceName || "Jackson Studio"}
-                          </div>
-                          <div className={styles.studioTitle}>INVOICE</div>
-                        </div>
-                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
-                        <div className={styles.studioInvoiceTitle}>Invoice.</div>
-                        <div className={styles.studioInvoiceMeta}>INV#13 <span>Due Nov 14, 2026</span></div>
-                        <div className={styles.studioLine} />
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e" }}>
-                          <span>BILL TO: Olivia Rhye</span>
-                          <span>USD ($)</span>
-                        </div>
-                        <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "3px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Brand strategy workshop</span>
-                            <span>$500.00</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Visual identity refinements</span>
-                            <span>$360.00</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
-                        <span>TOTAL DUE</span>
-                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 5: Essential */}
-                  {template.styleClass === "essential" && (
-                    <div className={`${styles.miniPaper} ${styles.paperEssential}`}>
-                      <div>
-                        <div className={styles.essentialSeal}>JS</div>
-                        <div className={styles.essentialBrand}>{workspaceName || "Jackson Studio"}</div>
-                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
-                        <div className={styles.essentialTitle}>INVOICE</div>
-                        <div className={styles.essentialNumber}>INV#13</div>
-                        <div className={styles.essentialDivider} />
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#78716c", marginBottom: "6px" }}>
-                          <span>Olivia Rhye<br />18 Market Street, San Francisco</span>
-                          <span>Issued Nov 01, 2026<br />Due Nov 14, 2026</span>
-                        </div>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Brand strategy workshop</span>
-                            <span>$500.00</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Visual identity refinements</span>
-                            <span>$360.00</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(0,0,0,0.1)", paddingTop: "6px" }}>
-                        <span>TOTAL DUE</span>
-                        <strong style={{ fontSize: "12px", fontWeight: 800 }}>$860.00</strong>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 6: Executive */}
-                  {template.styleClass === "executive" && (
-                    <div className={`${styles.miniPaper} ${styles.paperExecutive}`}>
-                      <div>
-                        <div className={styles.executiveHeader}>
-                          <div className={styles.executiveBrand}>{workspaceName || "Jackson Studio"}</div>
-                        </div>
-                        <div className={styles.executiveInvoiceTitle}>Invoice</div>
-                        <p className={styles.previewTagline}>DESIGN WITH PURPOSE</p>
-                        <div className={styles.executiveMeta}>BILLED TO <strong>Olivia Rhye</strong><span>ISSUED Nov 01, 2026</span><span>DUE Nov 14, 2026</span></div>
-                        <div className={styles.executiveRule} />
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "7px", color: "#57534e", marginBottom: "6px" }}>
-                          <span>DESCRIPTION</span>
-                          <span>AMOUNT</span>
-                        </div>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Brand strategy workshop</span>
-                            <span>$500.00</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span>Visual identity refinements</span>
-                            <span>$360.00</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div>
-                        <div className={styles.executiveTotalRule} />
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingTop: "4px" }}>
-                          <span>TOTAL DUE</span>
-                          <strong style={{ fontSize: "20px", fontWeight: 500, color: "#000" }}>$860.00</strong>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Info Below Preview */}
-                <div className={styles.cardInfo}>
-                  <h3 className={styles.cardTitle}>{template.name}</h3>
-                  <p className={styles.cardDesc}>{template.description}</p>
-                  <Link
-                    href={`/create?template=${template.id}`}
-                    className={styles.useLink}
-                  >
-                    <span>Use template</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>}
+                      ))}
+                  </div>
+                ),
+              )}
+            </div>
+          )}
         </div>
       </main>
 

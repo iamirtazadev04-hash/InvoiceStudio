@@ -12,7 +12,7 @@ import { useReducedMotionPreference } from "../../animations/hooks/useReducedMot
 const templates = [
   {
     name: "The Nevon Executive",
-    status: "TEMPLATE",
+    status: "ACTIVE TEMPLATE",
     style: "executive",
     templateId: "executive",
   },
@@ -53,7 +53,7 @@ function ExecutiveTemplate() {
       <div className="executive-meta">
         <span>
           <small>ISSUE DATE</small>
-          <strong>—</strong>
+          <strong>Oct 24, 2026</strong>
         </span>
         <span>
           <small>TERMS</small>
@@ -68,7 +68,7 @@ function ExecutiveTemplate() {
         alt=""
       />
       <span className="executive-total-label">Total Amount Due</span>
-      <strong className="executive-total">$0.00</strong>
+      <strong className="executive-total">$3,500.00</strong>
     </div>
   );
 }
@@ -83,13 +83,13 @@ function ModernTemplate() {
         height="24"
         alt=""
       />
-      <strong className="modern-company">YOUR BUSINESS</strong>
-      <h3>Invoice</h3>
+      <strong className="modern-company">MODERN STUDIO</strong>
+      <h3>Invoice <span>#84</span></h3>
       <p>Design &amp; Development Sprint</p>
       <p>Milestone Phase II Completed</p>
       <div className="modern-balance">
         <span>Due Balance:</span>
-        <strong>$0.00</strong>
+        <strong>$3,500.00</strong>
       </div>
     </div>
   );
@@ -99,8 +99,8 @@ function CorporateTemplate() {
   return (
     <div className="template-paper corporate-paper">
       <div className="corporate-header">
-        <strong>YOUR BUSINESS</strong>
-        <span>INV #</span>
+        <strong>ACME GLOBAL CORP</strong>
+        <span>INV-2026</span>
       </div>
       <h3>Statement of Service</h3>
       <p className="corporate-subtitle">Professional corporate billing document</p>
@@ -111,11 +111,11 @@ function CorporateTemplate() {
         </div>
         <div>
           <span>Consulting Services</span>
-          <strong>$0.00</strong>
+          <strong>$1,000.00</strong>
         </div>
         <div>
           <span>System Integration</span>
-          <strong>$0.00</strong>
+          <strong>$1,500.00</strong>
         </div>
         <img
           src="/figma/template-corporate-divider.svg"
@@ -125,7 +125,7 @@ function CorporateTemplate() {
         />
         <div className="corporate-total">
           <strong>TOTAL DUE:</strong>
-          <strong>$0.00</strong>
+          <strong>$2,500.00</strong>
         </div>
       </div>
     </div>

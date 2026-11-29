@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { logoutAuthUser } from "../../lib/auth/auth-api";
 import UserAvatar from "../auth/UserAvatar";
 import styles from "./AppProfileMenu.module.css";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 interface AppProfileMenuProps {
   name: string;
@@ -22,6 +23,7 @@ export default function AppProfileMenu({
   triggerVariant = "account",
 }: AppProfileMenuProps) {
   const router = useRouter();
+  const confirm = useConfirmation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -46,7 +48,7 @@ export default function AppProfileMenu({
       typeof window !== "undefined" && window.location.pathname === "/create"
         ? "Sign out? Unsaved invoice changes will be lost."
         : "Are you sure you want to sign out?";
-    if (!window.confirm(message)) return;
+    if (!await confirm({ title: "Sign out?", message, confirmLabel: "Sign out" })) return;
     setOpen(false);
     await logoutAuthUser();
     router.replace("/login");

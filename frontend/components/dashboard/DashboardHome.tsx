@@ -25,6 +25,7 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 const PAGE_SIZE = 5;
 
@@ -196,6 +197,7 @@ function pageNumbers(current: number, total: number): number[] {
 
 export default function DashboardHome() {
   const router = useRouter();
+  const confirm = useConfirmation();
   const [displayName, setDisplayName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
   useEffect(() => {
@@ -352,9 +354,12 @@ export default function DashboardHome() {
     if (!manualStatusTransitions[currentStatus].includes(newStatus)) return;
     if (
       newStatus === "CANCELLED" &&
-      !window.confirm(
-        `Cancel invoice ${invoice?.invoiceNumber ?? ""}? This cannot be undone.`,
-      )
+      !await confirm({
+        title: "Cancel this invoice?",
+        message: `Invoice ${invoice?.invoiceNumber ?? ""} will be marked cancelled. This cannot be undone.`,
+        confirmLabel: "Cancel invoice",
+        tone: "danger",
+      })
     ) {
       return;
     }
@@ -415,8 +420,13 @@ export default function DashboardHome() {
     }
   }
 
-  function handleDeleteInvoice(id: string) {
-    if (!confirm("Are you sure you want to delete this invoice?")) return;
+  async function handleDeleteInvoice(id: string) {
+    if (!await confirm({
+      title: "Delete invoice?",
+      message: "This invoice will be permanently removed.",
+      confirmLabel: "Delete invoice",
+      tone: "danger",
+    })) return;
     setInvoices((prev) => prev.filter((inv) => inv.id !== id));
     try {
       const raw = localStorage.getItem("invoicestudio_local_invoices");

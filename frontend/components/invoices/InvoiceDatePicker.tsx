@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { DayPicker } from "react-day-picker";
+import dayPickerStyles from "react-day-picker/style.module.css";
 import { isValidIsoDate } from "../../lib/invoice/dateInput";
 import styles from "./InvoiceDatePicker.module.css";
-
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 interface InvoiceDatePickerProps {
   id: string;
@@ -24,22 +20,48 @@ interface InvoiceDatePickerProps {
   iconClassName: string;
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
 function toIso(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function fromIso(value: string): Date | null {
-  if (!isValidIsoDate(value)) {
-    return null;
-  }
-
+function fromIso(value: string): Date | undefined {
+  if (!isValidIsoDate(value)) return undefined;
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, month - 1, day);
 }
+
+const calendarClassNames = {
+  ...dayPickerStyles,
+  root: `${dayPickerStyles.root} ${styles.calendar}`,
+  month_caption: `${dayPickerStyles.month_caption} ${styles.calendarCaption}`,
+  caption_label: `${dayPickerStyles.caption_label} ${styles.calendarMonth}`,
+  nav: `${dayPickerStyles.nav} ${styles.calendarNav}`,
+  button_previous: `${dayPickerStyles.button_previous} ${styles.calendarNavButton}`,
+  button_next: `${dayPickerStyles.button_next} ${styles.calendarNavButton}`,
+  weekday: `${dayPickerStyles.weekday} ${styles.calendarWeekday}`,
+  day: `${dayPickerStyles.day} ${styles.calendarDay}`,
+  day_button: `${dayPickerStyles.day_button} ${styles.calendarDayButton}`,
+  selected: `${dayPickerStyles.selected} ${styles.calendarSelected}`,
+  today: `${dayPickerStyles.today} ${styles.calendarToday}`,
+  outside: `${dayPickerStyles.outside} ${styles.calendarOutside}`,
+  disabled: `${dayPickerStyles.disabled} ${styles.calendarDisabled}`,
+};
+
+const calendarStyle = {
+  "--rdp-accent-color": "var(--dash-gold)",
+  "--rdp-accent-background-color": "rgba(214, 197, 167, 0.12)",
+  "--rdp-day-width": "32px",
+  "--rdp-day-height": "32px",
+  "--rdp-day_button-width": "32px",
+  "--rdp-day_button-height": "32px",
+  "--rdp-day_button-border-radius": "8px",
+  "--rdp-day_button-border": "2px solid transparent",
+  "--rdp-selected-border": "2px solid transparent",
+  "--rdp-nav_button-width": "28px",
+  "--rdp-nav_button-height": "28px",
+  "--rdp-nav-height": "34px",
+} as CSSProperties;
 
 export default function InvoiceDatePicker({
   id,
@@ -55,34 +77,28 @@ export default function InvoiceDatePicker({
   iconClassName,
 }: InvoiceDatePickerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const selectedDate = fromIso(value);
+  const minDate = fromIso(minIso ?? "");
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => {
-    const base = fromIso(value) ?? new Date();
-    return new Date(base.getFullYear(), base.getMonth(), 1);
+    const initialDate = selectedDate ?? new Date();
+    return new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
   });
 
   useEffect(() => {
-    const parsed = fromIso(value);
-    if (parsed) {
-      setView(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
-    }
+    const date = fromIso(value);
+    if (date) setView(new Date(date.getFullYear(), date.getMonth(), 1));
   }, [value]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!open) return;
 
     function handlePointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
+      if (event.key === "Escape") setOpen(false);
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -93,113 +109,63 @@ export default function InvoiceDatePicker({
     };
   }, [open]);
 
-  const year = view.getFullYear();
-  const month = view.getMonth();
-  const todayIso = toIso(new Date());
-
-  const cells = useMemo(() => {
-    const offset = (new Date(year, month, 1).getDay() + 6) % 7;
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const count = Math.ceil((offset + daysInMonth) / 7) * 7;
-
-    return Array.from({ length: count }, (_, index) => {
-      const date = new Date(year, month, index - offset + 1);
-      return {
-        iso: toIso(date),
-        day: date.getDate(),
-        inMonth: date.getMonth() === month,
-      };
-    });
-  }, [year, month]);
-
-  function shiftMonth(delta: number) {
-    setView(new Date(year, month + delta, 1));
-  }
-
-  function selectDay(iso: string) {
+  function selectDate(date: Date | undefined) {
+    if (date && minDate && toIso(date) < toIso(minDate)) return;
     setOpen(false);
-    onChange(iso);
+    onChange(date ? toIso(date) : "");
   }
+
+  const today = new Date();
+  const todayIso = toIso(today);
 
   return (
     <div className={styles.fieldGroup} ref={rootRef}>
       <label id={`${id}-label`} className={labelClassName}>
         {label}
       </label>
-      <div
-        className={triggerClassName}
-        role="button"
-        tabIndex={0}
-        aria-labelledby={`${id}-label`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setOpen((current) => !current);
-          }
-        }}
-      >
-        <span className={value ? displayClassName : placeholderClassName}>
-          {displayValue}
-        </span>
-        <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={iconClassName} />
+      <div className={styles.pickerAnchor}>
+        <button
+          type="button"
+          className={triggerClassName}
+          aria-labelledby={`${id}-label`}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={`${id}-calendar`}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <span className={value ? displayClassName : placeholderClassName}>
+            {displayValue}
+          </span>
+          <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={iconClassName} />
+        </button>
         {open ? (
-          <div className={styles.popover} role="dialog" aria-label={`Choose ${label.toLowerCase()}`} onClick={(event) => event.stopPropagation()}>
-            <div className={styles.header}>
-              <button type="button" className={styles.navButton} onClick={() => shiftMonth(-1)} aria-label="Previous month">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <polyline points="15 18 9 12 15 6" />
-                </svg>
-              </button>
-              <span className={styles.monthLabel}>{MONTHS[month]} {year}</span>
-              <button type="button" className={styles.navButton} onClick={() => shiftMonth(1)} aria-label="Next month">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-            </div>
-            <div className={styles.weekdays}>
-              {WEEKDAYS.map((weekday) => (
-                <span key={weekday}>{weekday}</span>
-              ))}
-            </div>
-            <div className={styles.grid}>
-              {cells.map((cell) => {
-                const disabled = Boolean(minIso && cell.iso < minIso);
-                const classNames = [
-                  styles.day,
-                  cell.inMonth ? "" : styles.dayOutside,
-                  cell.iso === todayIso ? styles.dayToday : "",
-                  cell.iso === value ? styles.daySelected : "",
-                ].filter(Boolean).join(" ");
-
-                return (
-                  <button
-                    key={cell.iso}
-                    type="button"
-                    className={classNames}
-                    disabled={disabled}
-                    aria-label={cell.iso}
-                    aria-pressed={cell.iso === value}
-                    onClick={() => selectDay(cell.iso)}
-                  >
-                    {cell.day}
-                  </button>
-                );
-              })}
-            </div>
+          <div className={styles.popover} id={`${id}-calendar`} role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+            <DayPicker
+              mode="single"
+              selected={selectedDate}
+              onSelect={(date) => {
+                if (date) selectDate(date);
+              }}
+              month={view}
+              onMonthChange={setView}
+              weekStartsOn={1}
+              showOutsideDays
+              fixedWeeks
+              disabled={minDate ? { before: minDate } : undefined}
+              classNames={calendarClassNames}
+              style={calendarStyle}
+              aria-label={`${label} calendar`}
+            />
             <div className={styles.footer}>
               <button
                 type="button"
                 className={styles.textButton}
-                disabled={Boolean(minIso && todayIso < minIso)}
-                onClick={() => selectDay(todayIso)}
+                disabled={Boolean(minDate && todayIso < toIso(minDate))}
+                onClick={() => selectDate(today)}
               >
                 Today
               </button>
-              <button type="button" className={styles.textButton} onClick={() => selectDay("")}>
+              <button type="button" className={styles.textButton} onClick={() => selectDate(undefined)}>
                 Clear
               </button>
             </div>

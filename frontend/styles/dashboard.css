@@ -502,6 +502,7 @@
   top: 0;
   z-index: 30;
   display: flex;
+  box-sizing: border-box;
   height: 89px;
   flex: none;
   align-items: center;
@@ -513,9 +514,11 @@
 
 .dash-global-search {
   display: flex;
-  width: min(420px, 100%);
+  box-sizing: border-box;
+  width: 420px;
+  max-width: 420px;
   height: 44px;
-  flex: 1 1 320px;
+  flex: 0 1 420px;
   align-items: center;
   gap: 12px;
   padding: 0 14px;
@@ -569,6 +572,7 @@
 
 .dash-topbar-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 24px;
 }
@@ -615,6 +619,8 @@
 
 .dash-account {
   display: flex;
+  box-sizing: border-box;
+  width: 220px;
   height: 41px;
   flex: none;
   align-items: center;
@@ -624,6 +630,7 @@
   border-radius: 66px;
   background: var(--dash-card);
   color: var(--dash-muted);
+  overflow: hidden;
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
@@ -638,7 +645,10 @@
   object-fit: cover;
 }
 
-.dash-account span {
+.dash-account > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1759,10 +1769,12 @@
   }
 
   .dash-account {
-    padding-right: 8px;
+    width: 88px;
+    justify-content: center;
+    padding: 0 6px;
   }
 
-  .dash-account span {
+  .dash-account > span {
     display: none;
   }
 

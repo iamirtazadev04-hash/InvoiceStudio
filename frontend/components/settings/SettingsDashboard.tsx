@@ -22,6 +22,7 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 type SettingsForm = {
   businessName: string;
@@ -151,6 +152,7 @@ function validateForm(form: SettingsForm): Record<string, string> {
 
 export default function SettingsDashboard() {
   const router = useRouter();
+  const confirm = useConfirmation();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -182,16 +184,6 @@ export default function SettingsDashboard() {
     () => formatWorkspaceDisplay(workspaceName, userName),
     [workspaceName, userName],
   );
-
-  useEffect(() => {
-    if (!isDirty) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -345,29 +337,38 @@ export default function SettingsDashboard() {
     await save();
   }
 
-  function confirmDiscardUnsavedChanges(): boolean {
+  async function confirmDiscardUnsavedChanges(): Promise<boolean> {
     if (!isDirty) return true;
-    return window.confirm("You have unsaved changes. Discard them?");
+    return confirm({
+      title: "Discard unsaved changes?",
+      message: "Your settings edits will be lost.",
+      confirmLabel: "Discard changes",
+      tone: "danger",
+    });
   }
 
-  function handleDiscard() {
-    if (!confirmDiscardUnsavedChanges()) return;
+  async function handleDiscard() {
+    if (!await confirmDiscardUnsavedChanges()) return;
     setForm(savedForm);
     setFieldErrors({});
     setErrorMessage(null);
     setSavedNotice(false);
   }
 
-  function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  async function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
     if (href === "/settings") {
       setMobileNavigationOpen(false);
       return;
     }
-    if (!confirmDiscardUnsavedChanges()) {
-      event.preventDefault();
+    if (!isDirty) {
+      setMobileNavigationOpen(false);
       return;
     }
+    event.preventDefault();
+    event.stopPropagation();
+    if (!await confirmDiscardUnsavedChanges()) return;
     setMobileNavigationOpen(false);
+    router.push(href);
   }
 
   return (
@@ -398,7 +399,7 @@ export default function SettingsDashboard() {
           <div className="dash-topbar-actions">
             <button
               type="button"
-              className={styles.mobileMenu}
+              className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
               onClick={() => setMobileNavigationOpen((open) => !open)}

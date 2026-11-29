@@ -522,8 +522,9 @@
 .titleArea h1 {
   margin: 0 0 6px;
   color: var(--dash-ink);
+  font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 

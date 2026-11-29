@@ -46,6 +46,7 @@ import type { Invoice } from "../../lib/invoice/types";
 import { formatUsdAmount } from "../../lib/format/usd";
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 interface ClientOption {
   id: string;
@@ -83,6 +84,10 @@ function isUuid(value: string): boolean {
 
 function makeLocalId(): string {
   return globalThis.crypto.randomUUID();
+}
+
+function countryFlag(iso2: string): string {
+  return String.fromCodePoint(...iso2.toUpperCase().split("").map((letter) => 127397 + letter.charCodeAt(0)));
 }
 
 function dateInputValue(value: string | null | undefined, fallback: string): string {
@@ -323,10 +328,10 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const ACCENT_COLORS = [
   { label: "White", value: "#FFFFFF", bg: "#FFFFFF", border: "#D4D4D8" },
-  { label: "Soft Mint", value: "#D8F5E5", bg: "#D8F5E5", border: "#B5EDCD" },
-  { label: "Soft Blue", value: "#D5E4F8", bg: "#D5E4F8", border: "#B9D4F5" },
-  { label: "Soft Cream", value: "#F7F2E9", bg: "#F7F2E9", border: "#EADFCB" },
-  { label: "Soft Lavender", value: "#EBD8F8", bg: "#EBD8F8", border: "#DDC0F5" },
+  { label: "Soft Green", value: "#A7F3D0", bg: "#A7F3D0", border: "#6EE7B7" },
+  { label: "Muted Blue", value: "#BFDBFE", bg: "#BFDBFE", border: "#93C5FD" },
+  { label: "Champagne", value: "#FEF3C7", bg: "#FEF3C7", border: "#FDE68A" },
+  { label: "Lavender", value: "#DDD6FE", bg: "#DDD6FE", border: "#C4B5FD" },
 ];
 
 type ItemValidation = { description?: string; quantity?: string; rate?: string; discountValue?: string };
@@ -455,7 +460,12 @@ function CustomSelect({ id, ariaLabel, value, options, open, onToggle, onSelect 
 
 export default function CreateInvoiceDashboard() {
   const router = useRouter();
+  const confirm = useConfirmation();
   const searchParams = useSearchParams();
+  const requestedTemplateKey = searchParams.get("template");
+  const requestedTemplateSchema = isInvoiceTemplateId(requestedTemplateKey)
+    ? getTemplateSchema(requestedTemplateKey)
+    : null;
 
   // Workspace & User
   const [workspaceName, setWorkspaceName] = useState("");
@@ -513,33 +523,39 @@ export default function CreateInvoiceDashboard() {
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [clientEmail, setClientEmail] = useState<string>("");
-  const [clientEmailError, setClientEmailError] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
+  const [invoiceNumberEdited, setInvoiceNumberEdited] = useState(false);
+  const [issueDateEdited, setIssueDateEdited] = useState(false);
+  const [dueDateEdited, setDueDateEdited] = useState(false);
   const [issueDate, setIssueDate] = useState<string>(todayIso);
   const [dueDate, setDueDate] = useState<string>(initialDueIso);
   const colorInputRef = useRef<HTMLInputElement>(null);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
+  const [discountOptionEdited, setDiscountOptionEdited] = useState(false);
   const [taxPercent, setTaxPercent] = useState<number>(0);
+  const [taxOptionEdited, setTaxOptionEdited] = useState(false);
   const [taxLabel, setTaxLabel] = useState<string>("");
   const [shippingAmount, setShippingAmount] = useState<number>(0);
   const [depositPaid, setDepositPaid] = useState<number>(0);
   const [bankDetails, setBankDetails] = useState<Record<string, string> | undefined>();
   const bankName = bankDetails?.bankName ?? "";
   const bankAccountNumber = bankDetails?.bankAccountNumber ?? "";
-  function setBankDetail(key: string, value: string) {
-    setBankDetails((current) => ({ ...current, [key]: value }));
-  }
-  function setBankName(value: string) {
-    setBankDetail("bankName", value);
-  }
-  function setBankAccountNumber(value: string) {
-    setBankDetail("bankAccountNumber", value);
-  }
   const currency = "USD";
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
+  const [paymentTermsEdited, setPaymentTermsEdited] = useState(false);
+  const [paymentMethodEdited, setPaymentMethodEdited] = useState(false);
   const [noteToClient, setNoteToClient] = useState<string>("");
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const textarea = noteTextareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "41px";
+    const contentHeight = textarea.scrollHeight;
+    textarea.style.height = `${Math.min(Math.max(contentHeight, 41), 50)}px`;
+    textarea.style.overflowY = contentHeight > 50 ? "auto" : "hidden";
+  }, [noteToClient]);
   const [openCustomSelect, setOpenCustomSelect] = useState<"paymentTerms" | "paymentMethod" | null>(null);
   const [activeStep, setActiveStep] = useState<"details" | "review">("details");
 
@@ -549,20 +565,9 @@ export default function CreateInvoiceDashboard() {
     if (!term) return;
     const newDueDate = addDaysIso(issueDate, term.days);
     setDueDate(newDueDate);
+    setDueDateEdited(true);
     setValue("dueDate", newDueDate, { shouldDirty: true, shouldTouch: true });
   }
-
-  const handleQuickDueDate = (days: number) => {
-    const term = PAYMENT_TERMS.find((option) => option.days === days);
-    if (term) applyPaymentTerm(term.label);
-  };
-
-  const isQuickDueActive = (days: number): boolean => {
-    if (!issueDate || !dueDate) return false;
-    const base = new Date(issueDate);
-    base.setDate(base.getDate() + days);
-    return base.toISOString().split("T")[0] === dueDate;
-  };
 
   // New Client Modal State
   const [isNewClientOpen, setIsNewClientOpen] = useState(false);
@@ -571,8 +576,12 @@ export default function CreateInvoiceDashboard() {
   const [newClientAddress, setNewClientAddress] = useState("");
   const [newClientPhone, setNewClientPhone] = useState("");
   const [newClientCountry, setNewClientCountry] = useState("");
+  const [newClientPhoneCountry, setNewClientPhoneCountry] = useState("");
+  const [isPhoneCodeDropdownOpen, setIsPhoneCodeDropdownOpen] = useState(false);
+  const [phoneCodeSearch, setPhoneCodeSearch] = useState("");
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const countryContainerRef = useRef<HTMLDivElement>(null);
+  const phoneCodeContainerRef = useRef<HTMLDivElement>(null);
   const [clientErrors, setClientErrors] = useState<{ name?: string; email?: string; phone?: string; address?: string }>({});
   const [clientCreationError, setClientCreationError] = useState("");
   const [isCreatingClient, setIsCreatingClient] = useState(false);
@@ -580,14 +589,22 @@ export default function CreateInvoiceDashboard() {
     newClientName.trim() || newClientEmail.trim() || newClientAddress.trim() || newClientPhone.trim() || newClientCountry.trim(),
   );
 
-  function closeNewClientModal(force = false) {
-    if (!force && clientFormHasChanges && !window.confirm("Discard the new client details?")) return;
+  async function closeNewClientModal(force = false) {
+    if (!force && clientFormHasChanges && !await confirm({
+      title: "Discard new client?",
+      message: "The client details you entered will be lost.",
+      confirmLabel: "Discard details",
+      tone: "danger",
+    })) return;
     setIsNewClientOpen(false);
     setNewClientName("");
     setNewClientEmail("");
     setNewClientAddress("");
     setNewClientPhone("");
     setNewClientCountry("");
+    setNewClientPhoneCountry("");
+    setIsPhoneCodeDropdownOpen(false);
+    setPhoneCodeSearch("");
     setIsCountryDropdownOpen(false);
     setClientErrors({});
     setClientCreationError("");
@@ -604,15 +621,31 @@ export default function CreateInvoiceDashboard() {
     );
   }, [newClientCountry]);
 
+  const filteredPhoneCodeCountries = useMemo(() => {
+    const query = phoneCodeSearch.trim().toLowerCase().replace(/^\+/, "");
+    if (!query) return COUNTRIES;
+    return COUNTRIES.filter((country) =>
+      country.name.toLowerCase().includes(query) ||
+      country.iso2.toLowerCase().includes(query) ||
+      country.dialCode.replace(/^\+/, "").includes(query),
+    );
+  }, [phoneCodeSearch]);
+
   // Item validation gating
   const [showSubdesc, setShowSubdesc] = useState<Record<string, boolean>>({});
   const [itemsSubmitted, setItemsSubmitted] = useState(false);
   const [touchedItems, setTouchedItems] = useState<Record<string, boolean>>({});
 
   // Customization State - Default to the Studio preset matching the Figma screenshot.
-  const [accentColor, setAccentColor] = useState<string>("#F7F2E9");
-  const [fontPreset, setFontPreset] = useState<string>("studio");
-  const [templateKey, setTemplateKey] = useState<string>("classic");
+  const [accentColor, setAccentColor] = useState<string>(
+    () => requestedTemplateSchema?.defaultAccentColor ?? "#F7F2E9",
+  );
+  const [fontPreset, setFontPreset] = useState<string>(
+    () => requestedTemplateSchema?.defaultFontPreset ?? "studio",
+  );
+  const [templateKey, setTemplateKey] = useState<string>(
+    () => requestedTemplateSchema?.id ?? "classic",
+  );
   const [brandTagline, setBrandTagline] = useState("");
   const activeTemplateSchema = useMemo(
     () => getTemplateSchema(templateKey),
@@ -697,6 +730,7 @@ export default function CreateInvoiceDashboard() {
         if (workspaceSettings.defaultTaxRate !== null && workspaceSettings.defaultTaxRate !== undefined) {
           const rate = Number(workspaceSettings.defaultTaxRate);
           setTaxPercent(rate <= 1 && rate > 0 ? rate * 100 : rate);
+          setTaxOptionEdited(true);
         }
         if (workspaceSettings.defaultNotes) setNoteToClient(workspaceSettings.defaultNotes);
         const workspaceDefaultTemplate = (workspaceSettings as { defaultTemplate?: string | null }).defaultTemplate;
@@ -782,18 +816,25 @@ export default function CreateInvoiceDashboard() {
           const issue = dateInputValue(detail.issuedAt, todayIso);
           const due = dateInputValue(detail.dueAt, initialDueIso);
           setInvoiceNumber(detail.invoiceNumber);
+          setInvoiceNumberEdited(true);
           setIssueDate(issue);
+          setIssueDateEdited(true);
           setDueDate(due);
+          setDueDateEdited(true);
           setDiscountType(detail.globalDiscountType === "FIXED" ? "FIXED" : "PERCENTAGE");
+          setDiscountOptionEdited(true);
           setDiscountPercent(Number(detail.globalDiscountValue ?? 0));
           setTaxPercent(Number(detail.taxRate ?? 0) * 100);
+          setTaxOptionEdited(true);
           setTaxLabel(detailExtras.taxName ?? detailExtras.taxLabel ?? "");
           setShippingAmount(Number(detail.shippingAmount ?? 0));
           setDepositPaid(Number(detail.depositPaid ?? 0));
           setBankDetails(detail.bankDetails ?? undefined);
           const paymentParts = (detail.paymentTerms ?? "").split(" · ");
           setPaymentTerms(paymentParts[0] || "Net 14 days");
+          setPaymentTermsEdited(true);
           setPaymentMethod(detailExtras.paymentMethod ?? paymentParts[1] ?? "Bank transfer");
+          setPaymentMethodEdited(true);
           setNoteToClient(detail.notes ?? "");
           setBrandTagline(detail.brandTagline ?? "");
           setFontPreset(detail.fontKey || presetForTemplate(detail.templateKey) || "studio");
@@ -845,6 +886,9 @@ export default function CreateInvoiceDashboard() {
       if (countryContainerRef.current && !countryContainerRef.current.contains(event.target as Node)) {
         setIsCountryDropdownOpen(false);
       }
+      if (phoneCodeContainerRef.current && !phoneCodeContainerRef.current.contains(event.target as Node)) {
+        setIsPhoneCodeDropdownOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
@@ -856,7 +900,13 @@ export default function CreateInvoiceDashboard() {
     {
       id: "item-1",
       description: "",
-      quantity: 1,
+      quantity: 0,
+      rate: 0,
+    },
+    {
+      id: "item-2",
+      description: "",
+      quantity: 0,
       rate: 0,
     },
   ]);
@@ -868,9 +918,12 @@ export default function CreateInvoiceDashboard() {
 
     const trimmedName = newClientName.trim();
     const trimmedEmail = newClientEmail.trim().toLowerCase();
-    const normalizedPhone = newClientPhone.trim().replace(/[\s()-]/g, "");
     const trimmedCountry = newClientCountry.trim();
-    const selectedCountry = COUNTRIES.find((country) => country.name.toLowerCase() === trimmedCountry.toLowerCase());
+    const selectedCountry = COUNTRIES.find((country) => country.iso2 === newClientPhoneCountry);
+    const phoneDigits = newClientPhone.replace(/\D/g, "");
+    const normalizedPhone = phoneDigits
+      ? `${selectedCountry?.dialCode ?? ""}${phoneDigits}`
+      : "";
 
     if (!trimmedName) errors.name = "Client / Company Name is required.";
     else if (clientOptions.some((client) => client.name.trim().toLowerCase() === trimmedName.toLowerCase())) {
@@ -886,13 +939,11 @@ export default function CreateInvoiceDashboard() {
       errors.address = "Address must be 255 characters or fewer.";
     }
 
-    if (normalizedPhone) {
-      if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
-        errors.phone = selectedCountry
-          ? `Enter a valid phone number starting with +${selectedCountry.dialCode}.`
-          : "Select a country or use +country code.";
-      } else if (selectedCountry && !normalizedPhone.startsWith(`+${selectedCountry.dialCode}`)) {
-        errors.phone = `Phone number must match selected country code +${selectedCountry.dialCode}.`;
+    if (phoneDigits) {
+      if (!selectedCountry) {
+        errors.phone = "Choose a country to add its calling code.";
+      } else if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
+        errors.phone = `Enter a valid phone number for ${selectedCountry.dialCode}.`;
       }
     }
 
@@ -942,7 +993,6 @@ export default function CreateInvoiceDashboard() {
       setClientOptions((prev) => [newClient, ...prev]);
       setSelectedClientId(newClient.id);
       setClientEmail(newClient.email);
-      setClientEmailError("");
       setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
       closeNewClientModal(true);
     } finally {
@@ -951,7 +1001,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   function toggleSubdesc(id: string) {
-    setShowSubdesc((prev) => ({ ...prev, [id]: !prev[id] }));
+    setShowSubdesc((current) => ({ ...current, [id]: !current[id] }));
   }
 
   const selectedClient = useMemo(
@@ -1047,10 +1097,6 @@ export default function CreateInvoiceDashboard() {
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
     const handleDocumentClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
@@ -1061,21 +1107,32 @@ export default function CreateInvoiceDashboard() {
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
-      if (!confirmDiscard()) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      void confirmDiscard().then((confirmed) => {
+        if (confirmed) router.push(`${url.pathname}${url.search}${url.hash}`);
+      });
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
     document.addEventListener("click", handleDocumentClick, true);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
       document.removeEventListener("click", handleDocumentClick, true);
     };
-  }, [hasUnsavedChanges]);
+  }, [hasUnsavedChanges, router]);
 
-  function confirmDiscard(message = "Discard unsaved invoice changes?"): boolean {
-    return !hasUnsavedChanges || window.confirm(message);
+  function confirmDiscard(): Promise<boolean> {
+    return !hasUnsavedChanges
+      ? Promise.resolve(true)
+      : confirm({
+          titleLead: "Discard this ",
+          titleAccent: "invoice?",
+          message: "",
+          messageLead: "Your edits to ",
+          messageAccent: invoiceNumber.trim() || "this invoice",
+          messageTail: " haven't been saved and will be lost. This can't be undone.",
+          confirmLabel: "Discard",
+          cancelLabel: "Keep editing",
+          tone: "danger",
+        });
   }
 
   const validItems = useMemo(
@@ -1156,7 +1213,7 @@ export default function CreateInvoiceDashboard() {
       {
         id: "item-" + Date.now(),
         description: "",
-        quantity: 1,
+        quantity: 0,
         rate: 0,
       },
     ]);
@@ -1243,7 +1300,6 @@ export default function CreateInvoiceDashboard() {
     }
     const trimmedClientEmail = clientEmail.trim();
     if (trimmedClientEmail && !EMAIL_REGEX.test(trimmedClientEmail)) {
-      setClientEmailError("Please enter a valid email address");
       setFormError("Please enter a valid client email address.");
       return;
     }
@@ -1526,7 +1582,7 @@ export default function CreateInvoiceDashboard() {
           <div className="dash-topbar-actions">
             <button
               type="button"
-              className={styles.mobileMenu}
+              className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
               onClick={() => setMobileNavigationOpen((open) => !open)}
@@ -1572,8 +1628,8 @@ export default function CreateInvoiceDashboard() {
                   <button
                     type="button"
                     className={styles.btnCancel}
-                    onClick={() => {
-                      if (confirmDiscard()) router.push("/dashboard");
+                    onClick={async () => {
+                      if (await confirmDiscard()) router.push("/dashboard");
                     }}
                   >
                     Cancel
@@ -1654,21 +1710,18 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="client-select"
-                        className={`${styles.selectInput} ${shouldShowFormError("clientId") ? styles.inputError : ""}`}
+                        className={`${styles.selectInput} ${!selectedClientId ? styles.selectInputPlaceholder : ""} ${shouldShowFormError("clientId") ? styles.inputError : ""}`}
                         value={selectedClientId}
                         onChange={(e) => {
                           const val = e.target.value;
                           const chosen = clientOptions.find((c) => c.id === val);
                           setSelectedClientId(val);
                           setClientEmail(chosen?.email ?? "");
-                          setClientEmailError("");
                           setValue("clientId", val, { shouldValidate: isSubmitted || touchedFields.clientId, shouldDirty: true, shouldTouch: true });
                         }}
                         onBlur={() => trigger("clientId")}
                       >
-                        {clientOptions.length === 0 && (
-                          <option value="">No clients yet (click &ldquo;+ New client&rdquo;)</option>
-                        )}
+                        <option value="" disabled>Select a client (e.g. Olivia Rhye)</option>
                         {clientOptions.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
@@ -1682,6 +1735,12 @@ export default function CreateInvoiceDashboard() {
                       className={styles.btnNewClient}
                     onClick={() => {
                       setClientCreationError("");
+                      setNewClientName("Acme Studio");
+                      setNewClientEmail("hello@acmestudio.example");
+                      setNewClientAddress("123 Market Street, San Francisco, CA 94103");
+                      setNewClientPhone("2025550123");
+                      setNewClientCountry("United States");
+                      setNewClientPhoneCountry("US");
                       setIsNewClientOpen(true);
                     }}
                     >
@@ -1706,36 +1765,6 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 </div>
 
-                {/* Editable Client Email */}
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="invoice-client-email" className={styles.fieldLabel}>Client email</label>
-                  <input
-                    id="invoice-client-email"
-                    type="email"
-                    placeholder="client@example.com"
-                    autoComplete="email"
-                    maxLength={80}
-                    className={`${styles.textInput} ${clientEmailError ? styles.inputError : ""}`}
-                    value={clientEmail}
-                    onChange={(e) => {
-                      setClientEmail(e.target.value.slice(0, 80));
-                      if (clientEmailError) setClientEmailError("");
-                    }}
-                    onBlur={() => {
-                      const trimmed = clientEmail.trim();
-                      setClientEmail(trimmed);
-                      if (trimmed && !EMAIL_REGEX.test(trimmed)) {
-                        setClientEmailError("Please enter a valid email address");
-                      } else {
-                        setClientEmailError("");
-                      }
-                    }}
-                  />
-                  {clientEmailError && (
-                    <span className={styles.fieldError} role="alert">{clientEmailError}</span>
-                  )}
-                </div>
-
                 {/* 3-Column Dates Grid */}
                 <div className={styles.datesGrid}>
                   <div className={styles.fieldGroup}>
@@ -1743,14 +1772,15 @@ export default function CreateInvoiceDashboard() {
                     <input
                       id="inv-num"
                       type="text"
-                      placeholder="Invoice number"
+                      placeholder="e.g. INV-2026-000003"
                       autoComplete="off"
                       maxLength={20}
-                      className={`${styles.textInput} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
                       value={invoiceNumber}
                       onChange={(e) => {
                         const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
                         setInvoiceNumber(sanitized);
+                        setInvoiceNumberEdited(true);
                         setValue("invoiceNumber", sanitized, { shouldValidate: isSubmitted || touchedFields.invoiceNumber, shouldDirty: true, shouldTouch: true });
                       }}
                       onBlur={() => {
@@ -1773,12 +1803,13 @@ export default function CreateInvoiceDashboard() {
                       displayValue={issueDate ? formatDate(issueDate) : "Today"}
                       onChange={(val) => {
                         setIssueDate(val);
+                        setIssueDateEdited(true);
                         setValue("issueDate", val, { shouldValidate: isSubmitted || touchedFields.issueDate, shouldDirty: true, shouldTouch: true });
                         if (isSubmitted || touchedFields.issueDate || touchedFields.dueDate) trigger(["issueDate", "dueDate"]);
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
-                      displayClassName={styles.dateDisplayText}
+                      displayClassName={`${styles.dateDisplayText} ${!invoiceId && !issueDateEdited ? styles.demoValue : ""}`}
                       placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
@@ -1796,38 +1827,16 @@ export default function CreateInvoiceDashboard() {
                       minIso={issueDate || undefined}
                       onChange={(val) => {
                         setDueDate(val);
+                        setDueDateEdited(true);
                         setValue("dueDate", val, { shouldValidate: isSubmitted || touchedFields.dueDate, shouldDirty: true, shouldTouch: true });
                         if (isSubmitted || touchedFields.dueDate) trigger("dueDate");
                       }}
                       triggerClassName={styles.datePickerTrigger}
                       labelClassName={styles.fieldLabel}
-                      displayClassName={styles.dateDisplayText}
+                      displayClassName={`${styles.dateDisplayText} ${!invoiceId && !dueDateEdited ? styles.demoValue : ""}`}
                       placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
-                    <div className={styles.quickDueDates}>
-                      <button
-                        type="button"
-                        className={`${styles.quickDueBtn} ${isQuickDueActive(7) ? styles.quickDueBtnActive : ""}`}
-                        onClick={() => handleQuickDueDate(7)}
-                      >
-                        Net 7
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.quickDueBtn} ${isQuickDueActive(15) ? styles.quickDueBtnActive : ""}`}
-                        onClick={() => handleQuickDueDate(15)}
-                      >
-                        Net 15
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.quickDueBtn} ${isQuickDueActive(30) ? styles.quickDueBtnActive : ""}`}
-                        onClick={() => handleQuickDueDate(30)}
-                      >
-                        Net 30
-                      </button>
-                    </div>
                     {shouldShowFormError("dueDate") && (
                       <span className={styles.fieldError} role="alert">{errors.dueDate?.message}</span>
                     )}
@@ -1836,15 +1845,20 @@ export default function CreateInvoiceDashboard() {
               </section>
 
               {/* Card 2: Items & services */}
-              <section className={styles.card}>
+              <section className={`${styles.card} ${styles.itemsCard}`}>
                 <div className={styles.cardHeader}>
                   <h3>Items &amp; services</h3>
-<span className={styles.currencyIndicator}>USD ($)</span>
+                  <span className={styles.itemsCurrencyBadge}>
+                    USD ($)
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </span>
                 </div>
 
                 <div className={styles.itemsTable}>
                   <div className={styles.itemsHeader}>
-                    <span>ITEM NAME</span>
+                    <span>Item Name</span>
                     <span style={{ textAlign: "center" }}>QTY</span>
                     <span>RATE</span>
                     <span style={{ textAlign: "right" }}>AMOUNT</span>
@@ -1854,10 +1868,18 @@ export default function CreateInvoiceDashboard() {
                   {items.map((item, itemIndex) => {
                     const q = item.quantity > 0 ? item.quantity : 1;
                     const rowTotal = item.rate > 0 ? q * item.rate : 0;
-                    const defaultDescPlaceholder = "Item Name";
-                    const defaultQtyPlaceholder = "1";
-                    const defaultRatePlaceholder = "0.00";
-                    const defaultAmountDisplay = `${currencySymbol}0.00`;
+                    const defaultDescPlaceholder = itemIndex === 0
+                      ? "Brand strategy workshop"
+                      : itemIndex === 1
+                        ? "Visual identity refinements"
+                        : "Item name";
+                    const defaultQtyPlaceholder = itemIndex === 1 ? "3" : "1";
+                    const defaultRatePlaceholder = itemIndex === 0 ? "500.00" : itemIndex === 1 ? "120.00" : "0.00";
+                    const defaultAmountDisplay = itemIndex === 0
+                      ? `${currencySymbol}500.00`
+                      : itemIndex === 1
+                        ? `${currencySymbol}360.00`
+                        : `${currencySymbol}0.00`;
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
 
                     return (
@@ -1930,25 +1952,27 @@ export default function CreateInvoiceDashboard() {
                         {showTemplateFieldError(`items.${itemIndex}.description`) ??
                           showTemplateFieldError(`items.${itemIndex}.quantity`) ??
                           showTemplateFieldError(`items.${itemIndex}.unitPrice`)}
-                        {showSubdesc[item.id] ? (
-                          <input
-                            type="text"
-                            placeholder="Additional description or item details..."
-                            maxLength={150}
-                            className={styles.textInput}
-                            style={{ marginTop: 4, fontSize: "12.5px" }}
-                            value={item.subDescription || ""}
-                            onChange={(e) => handleUpdateItem(item.id, "subDescription", e.target.value.slice(0, 150))}
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.btnAddSubdesc}
-                            onClick={() => toggleSubdesc(item.id)}
-                          >
-                            <span>+ Add another description</span>
-                          </button>
-                        )}
+                        {itemIndex < items.length - 1 ? (
+                          showSubdesc[item.id] ? (
+                            <input
+                              type="text"
+                              placeholder="Additional description or item details..."
+                              maxLength={MAX_SUBDESCRIPTION_LENGTH}
+                              className={styles.textInput}
+                              style={{ marginTop: 4, fontSize: "12.5px" }}
+                              value={item.subDescription || ""}
+                              onChange={(event) => handleUpdateItem(item.id, "subDescription", event.target.value)}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className={styles.btnAddSubdesc}
+                              onClick={() => toggleSubdesc(item.id)}
+                            >
+                              + Add another description
+                            </button>
+                          )
+                        ) : null}
                       </div>
                     );
                   })}
@@ -1972,30 +1996,24 @@ export default function CreateInvoiceDashboard() {
                 {/* Discount & Tax Dropdowns */}
                 {hasField("taxRate") && hasField("globalDiscountValue") && <div className={styles.summaryRow}>
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="discount-type-select" className={styles.fieldLabel}>{fieldLabel("globalDiscountValue", "Discount")}</label>
+                    <label htmlFor="discount-value-select" className={styles.fieldLabel}>{fieldLabel("globalDiscountValue", "Discount")}</label>
                     <div className={styles.selectWrap}>
                       <select
-                        id="discount-type-select"
-                        className={styles.selectInput}
-                        aria-label="Discount type"
-                        value={discountType}
+                        id="discount-value-select"
+                        className={`${styles.selectInput} ${!invoiceId && !discountOptionEdited ? styles.selectInputPlaceholder : ""}`}
+                        aria-label="Discount"
+                        value={discountType === "FIXED" ? "FIXED" : String(discountPercent)}
                         onChange={(event) => {
-                          setDiscountType(event.target.value as "PERCENTAGE" | "FIXED");
-                          clearTemplateFieldError("globalDiscountType");
-                        }}
-                      >
-                        <option value="PERCENTAGE">Percentage</option>
-                        <option value="FIXED">Fixed amount</option>
-                      </select>
-                    </div>
-                    <div className={styles.selectWrap} style={{ display: discountType === "PERCENTAGE" ? undefined : "none" }}>
-                      <select
-                        id="discount-percent-select"
-                        className={styles.selectInput}
-                        value={discountPercent}
-                        onChange={(e) => {
-                          setDiscountPercent(Number(e.target.value));
-                          clearTemplateFieldError("globalDiscountValue");
+                          setDiscountOptionEdited(true);
+                          if (event.target.value === "FIXED") {
+                            setDiscountType("FIXED");
+                            clearTemplateFieldError("globalDiscountType");
+                          } else {
+                            setDiscountType("PERCENTAGE");
+                            setDiscountPercent(Number(event.target.value));
+                            clearTemplateFieldError("globalDiscountType");
+                            clearTemplateFieldError("globalDiscountValue");
+                          }
                         }}
                       >
                         <option value={0}>0%</option>
@@ -2003,6 +2021,7 @@ export default function CreateInvoiceDashboard() {
                         <option value={10}>10%</option>
                         <option value={15}>15%</option>
                         <option value={20}>20%</option>
+                        <option value="FIXED">Fixed amount</option>
                       </select>
                       <span className={styles.selectChevron}>⌵</span>
                     </div>
@@ -2014,6 +2033,7 @@ export default function CreateInvoiceDashboard() {
                         step="any"
                         className={`${styles.textInput} ${styles.discountInputField}`}
                         aria-label="Fixed discount amount"
+                        placeholder={`${currencySymbol}0.00`}
                         value={discountPercent === 0 ? "" : discountPercent}
                         onChange={(event) => {
                           setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0));
@@ -2030,10 +2050,11 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="tax-select"
-                        className={styles.selectInput}
+                        className={`${styles.selectInput} ${!invoiceId && !taxOptionEdited ? styles.selectInputPlaceholder : ""}`}
                         value={taxPercent}
                         onChange={(e) => {
                           setTaxPercent(Number(e.target.value));
+                          setTaxOptionEdited(true);
                           clearTemplateFieldError("taxRate");
                         }}
                       >
@@ -2093,7 +2114,7 @@ export default function CreateInvoiceDashboard() {
               </section>
 
               {/* Card 3: Payment & notes */}
-              {(hasField("paymentTerms") || hasField("notes") || hasField("brandTagline") || hasField("bankDetails")) && <section className={styles.card}>
+              {(hasField("paymentTerms") || hasField("notes") || hasField("brandTagline")) && <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Payment &amp; notes</h3>
                 </div>
@@ -2104,9 +2125,10 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="payment-terms-select"
-                        className={styles.selectInput}
+                        className={`${styles.selectInput} ${!invoiceId && !paymentTermsEdited ? styles.selectInputPlaceholder : ""}`}
                         value={paymentTerms}
                         onChange={(e) => {
+                          setPaymentTermsEdited(true);
                           applyPaymentTerm(e.target.value);
                           clearTemplateFieldError("paymentTerms");
                         }}
@@ -2124,10 +2146,11 @@ export default function CreateInvoiceDashboard() {
                     <div className={styles.selectWrap}>
                       <select
                         id="payment-method-select"
-                        className={styles.selectInput}
+                        className={`${styles.selectInput} ${!invoiceId && !paymentMethodEdited ? styles.selectInputPlaceholder : ""}`}
                         value={paymentMethod}
                         onChange={(e) => {
                           setPaymentMethod(e.target.value);
+                          setPaymentMethodEdited(true);
                           clearTemplateFieldError("paymentTerms");
                         }}
                       >
@@ -2163,47 +2186,12 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 )}
 
-                {hasField("bankDetails") && (
-                  <div className={styles.paymentTermsRow} style={{ marginTop: 14 }}>
-                    <div className={styles.fieldGroup}>
-                      <label htmlFor="bank-name-input" className={styles.fieldLabel}>Bank name</label>
-                      <input
-                        id="bank-name-input"
-                        type="text"
-                        maxLength={120}
-                        placeholder="e.g. Mercury / Wise"
-                        className={styles.textInput}
-                        value={bankName}
-                        onChange={(e) => {
-                          setBankName(e.target.value.slice(0, 120));
-                          clearTemplateFieldError("bankDetails", "bankDetails.bankName");
-                        }}
-                      />
-                    </div>
-                    <div className={styles.fieldGroup}>
-                      <label htmlFor="bank-account-input" className={styles.fieldLabel}>Account / IBAN</label>
-                      <input
-                        id="bank-account-input"
-                        type="text"
-                        maxLength={120}
-                        placeholder="Account or IBAN"
-                        className={styles.textInput}
-                        value={bankAccountNumber}
-                        onChange={(e) => {
-                          setBankAccountNumber(e.target.value.slice(0, 120));
-                          clearTemplateFieldError("bankDetails", "bankDetails.bankAccountNumber");
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {showTemplateFieldError("bankDetails")}
-
                 {hasField("notes") && <div className={styles.fieldGroup} style={{ marginTop: 14 }}>
                   <label htmlFor="notes-textarea" className={styles.fieldLabel}>{activeTemplateSchema.labels.notesLabel}</label>
                   <textarea
                     id="notes-textarea"
-                    rows={3}
+                    ref={noteTextareaRef}
+                    rows={1}
                     maxLength={getTemplateField(activeTemplateSchema, "notes")?.validation?.maxLength ?? 500}
                     placeholder={activeTemplateSchema.labels.notesPlaceholder}
                     className={styles.textareaInput}
@@ -2456,29 +2444,82 @@ export default function CreateInvoiceDashboard() {
 
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>Phone</label>
-                <input
-                  type="tel"
-                  maxLength={20}
-                  inputMode="tel"
-                  placeholder="+1234567890"
-                  className={`${styles.textInput} ${clientErrors.phone ? styles.inputError : ""}`}
-                  value={newClientPhone}
-                  onChange={(event) => {
-                    const sanitized = event.target.value.replace(/[^\d+\s()-]/g, "").slice(0, 20);
-                    setNewClientPhone(sanitized);
-                    if (clientErrors.phone) setClientErrors((prev) => ({ ...prev, phone: undefined }));
-                  }}
-                  onBlur={() => {
-                    const normalized = newClientPhone.trim().replace(/[\s()-]/g, "");
-                    if (!normalized) return;
-                    const country = COUNTRIES.find((c) => c.name.toLowerCase() === newClientCountry.trim().toLowerCase());
-                    if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
-                      setClientErrors((prev) => ({ ...prev, phone: country ? `Enter a valid phone number starting with +${country.dialCode}.` : "Select a country or use +country code." }));
-                    } else if (country && !normalized.startsWith(`+${country.dialCode}`)) {
-                      setClientErrors((prev) => ({ ...prev, phone: `Phone number must match selected country code +${country.dialCode}.` }));
-                    }
-                  }}
-                />
+                <div className={`${styles.phoneInputRow} ${clientErrors.phone ? styles.inputError : ""}`}>
+                  <div className={styles.phoneCountryPicker} ref={phoneCodeContainerRef}>
+                    <button
+                      type="button"
+                      className={styles.phoneCountryCode}
+                      aria-label="Choose country calling code"
+                      aria-haspopup="listbox"
+                      aria-expanded={isPhoneCodeDropdownOpen}
+                      onClick={() => setIsPhoneCodeDropdownOpen((open) => !open)}
+                    >
+                      {newClientPhoneCountry ? (
+                        <>
+                          <span aria-hidden="true">{countryFlag(newClientPhoneCountry)}</span>
+                          <span>{COUNTRIES.find((country) => country.iso2 === newClientPhoneCountry)?.dialCode}</span>
+                        </>
+                      ) : <span>Code</span>}
+                      <span className={styles.phoneCodeChevron} aria-hidden="true">⌄</span>
+                    </button>
+                    {isPhoneCodeDropdownOpen && (
+                      <div className={styles.phoneCodeDropdown}>
+                        <label className={styles.phoneCodeSearch}>
+                          <span aria-hidden="true">⌕</span>
+                          <input
+                            type="search"
+                            autoFocus
+                            value={phoneCodeSearch}
+                            onChange={(event) => setPhoneCodeSearch(event.target.value)}
+                            placeholder="Search"
+                            aria-label="Search countries or calling codes"
+                          />
+                        </label>
+                        <div className={styles.phoneCodeOptions} role="listbox" aria-label="Country calling codes">
+                          {filteredPhoneCodeCountries.length ? filteredPhoneCodeCountries.map((country) => (
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={newClientPhoneCountry === country.iso2}
+                              className={`${styles.phoneCodeOption} ${newClientPhoneCountry === country.iso2 ? styles.phoneCodeOptionActive : ""}`}
+                              key={country.iso2}
+                              title={`${country.name} (${country.dialCode})`}
+                              onClick={() => {
+                                setNewClientPhoneCountry(country.iso2);
+                                setNewClientCountry(country.name);
+                                setIsPhoneCodeDropdownOpen(false);
+                                setPhoneCodeSearch("");
+                                if (clientErrors.phone) setClientErrors((prev) => ({ ...prev, phone: undefined }));
+                              }}
+                            >
+                              <span aria-hidden="true">{countryFlag(country.iso2)}</span>
+                              <span>{country.dialCode}</span>
+                            </button>
+                          )) : <span className={styles.phoneCodeNoResults}>No match</span>}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    type="tel"
+                    maxLength={15}
+                    inputMode="tel"
+                    placeholder="Phone number"
+                    className={styles.phoneNumberInput}
+                    value={newClientPhone}
+                    onChange={(event) => {
+                      const rawPhone = event.target.value.trim();
+                      let digits = rawPhone.replace(/\D/g, "");
+                      const selectedCountry = COUNTRIES.find((country) => country.iso2 === newClientPhoneCountry);
+                      const pastedDialCode = selectedCountry?.dialCode.slice(1);
+                      if (rawPhone.startsWith("+") && pastedDialCode && digits.startsWith(pastedDialCode)) {
+                        digits = digits.slice(pastedDialCode.length);
+                      }
+                      setNewClientPhone(digits.slice(0, 15));
+                      if (clientErrors.phone) setClientErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
+                  />
+                </div>
                 {clientErrors.phone && (
                   <span className={styles.fieldErrorMessage}>{clientErrors.phone}</span>
                 )}
@@ -2494,8 +2535,11 @@ export default function CreateInvoiceDashboard() {
                     className={styles.countryInput}
                     value={newClientCountry}
                     onChange={(e) => {
-                      setNewClientCountry(e.target.value.slice(0, 60));
+                      const countryValue = e.target.value.slice(0, 60);
+                      setNewClientCountry(countryValue);
                       setIsCountryDropdownOpen(true);
+                      const match = COUNTRIES.find((country) => country.name.toLowerCase() === countryValue.trim().toLowerCase());
+                      setNewClientPhoneCountry(match?.iso2 ?? "");
                     }}
                     onFocus={() => setIsCountryDropdownOpen(true)}
                     autoComplete="off"
@@ -2533,6 +2577,7 @@ export default function CreateInvoiceDashboard() {
                             className={`${styles.countryOption} ${newClientCountry.toLowerCase() === country.name.toLowerCase() ? styles.countryOptionActive : ""}`}
                             onClick={() => {
                               setNewClientCountry(country.name);
+                              setNewClientPhoneCountry(country.iso2);
                               setIsCountryDropdownOpen(false);
                             }}
                           >

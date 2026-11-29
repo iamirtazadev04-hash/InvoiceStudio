@@ -20,6 +20,8 @@ type LoginResponse = {
 };
 
 const STORAGE_KEY = "invoicestudio_session";
+const SESSION_MARKER_COOKIE = "invoicestudio_session_marker";
+const SESSION_MARKER_MAX_AGE = 60 * 60 * 24 * 30;
 
 let accessToken: string | null = null;
 let authenticatedUser: LoginResponse["user"] | null = null;
@@ -46,6 +48,24 @@ function isJwtExpired(token: string): boolean {
   } catch {
     return false;
   }
+}
+
+function sessionMarkerCookie(value: string, maxAge: number): string {
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : "";
+  return `${SESSION_MARKER_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
+
+function setSessionMarker(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = sessionMarkerCookie("1", SESSION_MARKER_MAX_AGE);
+}
+
+function clearSessionMarker(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = sessionMarkerCookie("", 0);
 }
 
 // Initialize from localStorage if in client environment
@@ -81,6 +101,7 @@ function persistSession(token: string, user: LoginResponse["user"]): void {
       // Ignore quota errors
     }
   }
+  setSessionMarker();
 }
 
 export function clearAuthSession(): void {
@@ -93,6 +114,7 @@ export function clearAuthSession(): void {
       // Ignore errors
     }
   }
+  clearSessionMarker();
 }
 
 export function getCachedAuthUser(): LoginResponse["user"] | null {
@@ -450,4 +472,23 @@ export function getAuthenticatedUser(): LoginResponse["user"] | null {
     }
   }
   return authenticatedUser;
+}
+
+export function getPostLoginRedirect(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  try {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
+    if (
+      next.startsWith("/api/") ||
+      next === "/login" ||
+      next === "/signup" ||
+      next === "/logout"
+    ) {
+      return "/dashboard";
+    }
+    return next;
+  } catch {
+    return "/dashboard";
+  }
 }

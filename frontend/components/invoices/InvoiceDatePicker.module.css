@@ -1,7 +1,13 @@
 .fieldGroup {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 8px;
+}
+
+.pickerAnchor {
+  position: relative;
+  width: 100%;
 }
 
 .popover {
@@ -9,7 +15,7 @@
   top: calc(100% + 8px);
   right: 0;
   z-index: 80;
-  width: 268px;
+  width: min(268px, calc(100vw - 32px));
   padding: 12px;
   border: 1px solid var(--dash-line);
   border-radius: 14px;
@@ -19,17 +25,26 @@
   cursor: default;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+.calendar {
+  width: 100%;
+  margin: 0 auto;
+  color: var(--dash-ink);
+  font-family: inherit;
 }
 
-.navButton {
-  display: flex;
+.calendarCaption {
+  height: 34px;
   align-items: center;
-  justify-content: center;
+  font-size: 13px;
+}
+
+.calendarMonth {
+  color: var(--dash-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendarNavButton {
   width: 28px;
   height: 28px;
   padding: 0;
@@ -38,74 +53,77 @@
   background: transparent;
   color: var(--dash-muted);
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
 }
 
-.navButton:hover {
+.calendarNavButton:hover {
   border-color: var(--dash-gold);
+  background: rgba(214, 197, 167, 0.08);
   color: var(--dash-gold);
 }
 
-.monthLabel {
-  font-size: 13px;
-  font-weight: 600;
+.calendarNavButton :global(svg) {
+  width: 14px;
+  height: 14px;
 }
 
-.weekdays,
-.grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  text-align: center;
-}
-
-.weekdays {
-  margin-bottom: 4px;
-}
-
-.weekdays span {
-  padding: 4px 0;
+.calendarWeekday {
+  padding: 6px 0;
   color: var(--dash-dim);
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
 }
 
-.day {
-  height: 32px;
+.calendarDay {
   padding: 0;
   border: 0;
+  text-align: center;
+}
+
+.calendarDayButton {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto;
+  padding: 0;
+  border: 2px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--dash-ink);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background 140ms ease, color 140ms ease;
 }
 
-.day:hover:not(:disabled) {
+.calendarDayButton:hover:not(:disabled) {
   background: rgba(214, 197, 167, 0.12);
 }
 
-.day:disabled {
+.calendarDayButton:focus-visible {
+  outline: 2px solid var(--dash-gold);
+  outline-offset: 1px;
+}
+
+.calendarOutside .calendarDayButton {
+  color: var(--dash-dim);
+}
+
+.calendarDisabled .calendarDayButton {
   color: #5c554e;
   cursor: not-allowed;
 }
 
-.dayOutside {
-  color: var(--dash-dim);
-}
-
-.dayToday {
-  box-shadow: inset 0 0 0 1px rgba(214, 197, 167, 0.4);
-}
-
-.daySelected,
-.daySelected:hover:not(:disabled) {
+.calendarSelected .calendarDayButton,
+.calendarSelected .calendarDayButton:hover {
+  border-color: transparent;
   background: var(--dash-gold);
-  box-shadow: none;
-  color: var(--dash-shell);
-  font-weight: 600;
+  color: #171615;
+  font-weight: 650;
+}
+
+.calendarToday:not(.calendarOutside):not(.calendarSelected) .calendarDayButton {
+  box-shadow: inset 0 0 0 1px rgba(214, 197, 167, 0.45);
 }
 
 .footer {
