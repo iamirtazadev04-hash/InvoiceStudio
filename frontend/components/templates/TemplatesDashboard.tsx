@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -341,8 +341,9 @@ export default function TemplatesDashboard() {
                     {filteredTemplates
                       .slice(rowIndex * 3, rowIndex * 3 + 3)
                       .map((template) => (
-                        <div
+                        <Link
                           key={template.id}
+                          href={`/create?template=${template.id}`}
                           className={`${styles.templateCard} ${
                             template.highlighted ? styles.templateCardHighlighted : ""
                           }`}
@@ -360,15 +361,12 @@ export default function TemplatesDashboard() {
                           <div className={styles.cardInfo}>
                             <h3 className={styles.cardTitle}>{template.name}</h3>
                             <p className={styles.cardDesc}>{template.description}</p>
-                            <Link
-                              href={`/create?template=${template.id}`}
-                              className={styles.useLink}
-                            >
+                            <span className={styles.useLink}>
                               <span>Use template</span>
                               <span aria-hidden="true">→</span>
-                            </Link>
+                            </span>
                           </div>
-                        </div>
+                        </Link>
                       ))}
                   </div>
                 ),

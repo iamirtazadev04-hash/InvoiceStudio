@@ -93,7 +93,6 @@ export default function LandingMotion({ children }: LandingMotionProps) {
         // Safe leaf targets for subtle parallax scrub
         const targets = [
           { selector: ".pillars-title", y: -20 },
-          { selector: ".templates-section > h2", y: -20 },
           { selector: ".delivery-copy h2", y: -20 },
           { selector: ".faq-heading h2", y: -20 },
           { selector: ".pillar-shape", y: -14 },

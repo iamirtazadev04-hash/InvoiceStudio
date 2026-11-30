@@ -24,7 +24,7 @@ const pillars = [
   {
     title: "Built for Teams",
     description:
-      "Manage clients, branding, templates, and workspace roles cleanly in one place.",
+      "Manage clients, branding, and workspace roles cleanly in one place.",
   },
 ];
 
@@ -52,7 +52,7 @@ export default function AboutPage() {
               <p>
                 Getting paid should not require wrestling with spreadsheets or
                 clunky billing dashboards. Invoice XD focuses on what matters
-                most: crisp templates, live preview editing, accurate financial
+                most: live preview editing, accurate financial
                 calculations, and effortless sharing via PDF, email, or link.
               </p>
             </section>
@@ -82,7 +82,7 @@ export default function AboutPage() {
                   Create an Invoice
                 </Link>
                 <Link className={styles.secondaryBtn} href="/templates">
-                  Browse Templates
+                  Templates
                 </Link>
               </div>
             </section>

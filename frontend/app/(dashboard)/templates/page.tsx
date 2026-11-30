@@ -1,14 +1,7 @@
 import type { Metadata } from "next";
 import TemplatesDashboard from "../../../components/templates/TemplatesDashboard";
-import { publicSiteOrigin } from "../../../lib/seo";
 
-export const metadata: Metadata = {
-  title: "Templates | Invoice XD",
-  description: "Make every invoice feel like your business. Choose from professional invoice templates.",
-  alternates: publicSiteOrigin
-    ? { canonical: new URL("/templates", publicSiteOrigin) }
-    : undefined,
-};
+export const metadata: Metadata = { title: "Templates | Invoice XD" };
 
 export default function TemplatesPage() {
   return <TemplatesDashboard />;

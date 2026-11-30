@@ -21,6 +21,7 @@ export interface InvoicePreviewModel {
     amount: number;
   }>;
   subtotal: number;
+  taxRate: number;
   discountAmount: number;
   taxAmount: number;
   shippingAmount: number;
@@ -65,6 +66,7 @@ export function createInvoicePreviewModel(
       };
     }),
     subtotal: calculation.subtotal,
+    taxRate: Number(invoice.taxRate ?? 0),
     discountAmount: calculation.discountAmount,
     taxAmount: calculation.taxAmount,
     shippingAmount: calculation.shippingAmount,

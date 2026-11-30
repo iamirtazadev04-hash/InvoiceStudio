@@ -11,7 +11,7 @@ type Html2PdfOptions = {
     scrollX: number;
     scrollY: number;
   };
-  jsPDF: { unit: "mm"; format: "a4"; orientation: "portrait" };
+  jsPDF: { unit: "mm"; format: "a4" | [number, number]; orientation: "portrait" };
   pagebreak: { mode: Array<"avoid-all" | "css" | "legacy">; avoid: string[] };
 };
 
@@ -29,6 +29,7 @@ export type Html2PdfLoader = () => Promise<Html2PdfFactory>;
 export type InvoicePdfExportOptions = {
   backgroundColor?: string;
   loader?: Html2PdfLoader;
+  pageSize?: "a4" | "minimal" | "studio" | "essential" | "executive";
 };
 
 type InvoicePdfExportArgument = Html2PdfLoader | InvoicePdfExportOptions;
@@ -41,13 +42,15 @@ const defaultHtml2PdfLoader: Html2PdfLoader = async () =>
 function resolveExportArgument(argument?: InvoicePdfExportArgument): {
   backgroundColor: string;
   loader: Html2PdfLoader;
+  pageSize: "a4" | "minimal" | "studio" | "essential" | "executive";
 } {
   if (typeof argument === "function") {
-    return { backgroundColor: DEFAULT_PDF_BACKGROUND, loader: argument };
+    return { backgroundColor: DEFAULT_PDF_BACKGROUND, loader: argument, pageSize: "a4" };
   }
   return {
     backgroundColor: argument?.backgroundColor ?? DEFAULT_PDF_BACKGROUND,
     loader: argument?.loader ?? defaultHtml2PdfLoader,
+    pageSize: argument?.pageSize ?? "a4",
   };
 }
 
@@ -59,7 +62,12 @@ export function invoicePdfFilename(invoiceNumber: string): string {
 function createPdfOptions(
   filename: string,
   backgroundColor: string = DEFAULT_PDF_BACKGROUND,
+  pageSize: "a4" | "minimal" | "studio" | "essential" | "executive" = "a4",
 ): Html2PdfOptions {
+  const isMinimalPage = pageSize === "minimal";
+  const isStudioPage = pageSize === "studio";
+  const isEssentialPage = pageSize === "essential";
+  const isExecutivePage = pageSize === "executive";
   return {
     margin: 0,
     filename,
@@ -69,14 +77,40 @@ function createPdfOptions(
       scale: 3,
       useCORS: true,
       windowWidth: 794,
-      windowHeight: 1123,
+      windowHeight: isMinimalPage ? 834 : isStudioPage ? 778 : isEssentialPage ? 838 : isExecutivePage ? 891 : 1123,
       scrollX: 0,
       scrollY: 0,
     },
-    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+    jsPDF: {
+      unit: "mm",
+      format: isMinimalPage
+        ? [210, 220.73]
+        : isStudioPage
+          ? [210, 205.8]
+          : isEssentialPage
+            ? [210, 221.7]
+            : isExecutivePage
+              ? [210, 235.7]
+              : "a4",
+      orientation: "portrait",
+    },
     pagebreak: {
       mode: ["css"],
-      avoid: [".itemsTable tbody tr", ".documentTotals > div", ".documentFooter"],
+      avoid: [
+        ".itemsTable tbody tr",
+        ".documentTotals > div",
+        ".documentFooter",
+        ".minimalItem",
+        ".minimalTotal",
+        ".studioItem",
+        ".studioSummary",
+        ".studioTotal",
+        ".essentialItem",
+        ".essentialTotals",
+        ".essentialGrandTotal",
+        ".executiveItem",
+        ".executiveTotal",
+      ],
     },
   };
 }
@@ -93,10 +127,10 @@ export async function createInvoicePdfBlob(
   filename: string,
   argument?: InvoicePdfExportArgument,
 ): Promise<Blob> {
-  const { backgroundColor, loader } = resolveExportArgument(argument);
+  const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
   const html2pdf = await loadHtml2Pdf(loader);
   return html2pdf()
-    .set(createPdfOptions(filename, backgroundColor))
+    .set(createPdfOptions(filename, backgroundColor, pageSize))
     .from(element)
     .outputPdf("blob");
 }
@@ -110,10 +144,10 @@ export async function downloadInvoiceElement(
   filename: string,
   argument?: InvoicePdfExportArgument,
 ): Promise<void> {
-  const { backgroundColor, loader } = resolveExportArgument(argument);
+  const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
   const html2pdf = await loadHtml2Pdf(loader);
   await html2pdf()
-    .set(createPdfOptions(filename, backgroundColor))
+    .set(createPdfOptions(filename, backgroundColor, pageSize))
     .from(element)
     .save(filename);
 }

@@ -95,14 +95,14 @@ export default function Footer() {
             <li><a href="/">Home</a></li>
             <li><a href="/about">About us</a></li>
             <li><a href="/#features">Features</a></li>
-            <li><a href="/#templates">Templates</a></li>
+            <li><a href="/templates">Templates</a></li>
           </ul>
         </div>
         <div className="footer-link-group">
           <h2>SUPPORT</h2>
           <ul>
             <li><a href="/#faqs">FAQ</a></li>
-            <li><a href="/create?template=executive">Create an invoice</a></li>
+            <li><a href="/create">Create an invoice</a></li>
             <li><a href="/privacy-policy">Privacy Policy</a></li>
             <li><a href="/terms">Terms of Service</a></li>
             <li><a href="/cookie-policy">Cookie Policy</a></li>

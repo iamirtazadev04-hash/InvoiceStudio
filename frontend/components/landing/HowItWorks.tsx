@@ -1,9 +1,9 @@
 const steps = [
   {
     number: "01",
-    title: "Choose a template",
+    title: "Build your invoice",
     description:
-      "Pick an invoice style that fits your business. Your choice carries into the invoice builder and preview.",
+      "Add your client, services, and payment details in the invoice builder.",
   },
   {
     number: "02",
@@ -42,7 +42,7 @@ export default function HowItWorks() {
           </article>
         ))}
       </div>
-      <a className="how-it-works-link" href="/create?template=executive">
+      <a className="how-it-works-link" href="/create">
         Create an invoice <span aria-hidden="true">→</span>
       </a>
     </section>

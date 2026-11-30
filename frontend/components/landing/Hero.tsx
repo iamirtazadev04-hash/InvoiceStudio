@@ -209,7 +209,7 @@ export default function Hero() {
           <motion.div className="hero-buttons" variants={revealItemVariants}>
             <a
               className="button-gold hero-primary button-arrow"
-              href="/create?template=executive"
+              href="/create"
             >
               <span>Create Your First Invoice Free</span>
               <img
@@ -219,8 +219,8 @@ export default function Hero() {
                 alt=""
               />
             </a>
-            <a className="hero-secondary button-arrow" href="#templates">
-              <span>View Templates</span>
+            <a className="hero-secondary button-arrow" href="/templates">
+              <span>Templates</span>
               <img
                 src="/figma/arrow-button.svg"
                 width="18"

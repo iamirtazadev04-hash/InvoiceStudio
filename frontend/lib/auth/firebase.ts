@@ -77,7 +77,7 @@ export async function signInWithGooglePopup(): Promise<{
   }
   const result = await signInWithPopup(firebaseAuth, googleProvider);
   return {
-    idToken: await result.user.getIdToken(),
+    idToken: await result.user.getIdToken(true),
     email: result.user.email,
     name: result.user.displayName,
     photoURL: result.user.photoURL,
@@ -89,7 +89,7 @@ export async function signInWithGithubPopup(): Promise<string> {
     await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
   }
   const result = await signInWithPopup(firebaseAuth, githubProvider);
-  return result.user.getIdToken();
+  return result.user.getIdToken(true);
 }
 
 export function formatFirebaseAuthError(error: unknown, fallback: string): string | null {

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo } from "react";
 import { calculateInvoice } from "../../lib/invoice/calculations";
@@ -55,13 +55,16 @@ export default function TemplateInvoicePreview({
         email: "olivia@rhye.design",
         address: "18 Market Street\nSan Francisco, CA 94103",
       },
-      items: SAMPLE_ITEMS,
+      items: templateId === "classic" ? SAMPLE_ITEMS.slice(0, 1) : SAMPLE_ITEMS,
       taxRate: 0,
       discountType: "NONE",
       discountValue: 0,
       shippingAmount: 0,
       paidAmount: 0,
-      notes: "Thank you for trusting Jackson Studio with your brand.",
+      notes:
+        templateId === "studio"
+          ? ""
+          : "Thank you for trusting Jackson Studio with your brand.",
       paymentTerms: "Net 14 days",
       paymentMethod: "Bank transfer",
       theme: {

@@ -39,7 +39,6 @@ import {
   getTemplateField,
   getTemplateSchema,
   hasTemplateField,
-  INVOICE_TEMPLATE_SCHEMAS,
   validateTemplateFieldValues,
 } from "../../lib/invoice/templateSchemas";
 import type { Invoice } from "../../lib/invoice/types";
@@ -134,7 +133,6 @@ const MAX_ITEM_NAME_LENGTH = 100;
 const MAX_SUBDESCRIPTION_LENGTH = 150;
 const MAX_NOTES_LENGTH = 500;
 const MAX_ADDRESS_LENGTH = 4000;
-const MAX_QUANTITY = 9;
 
 const COUNTRIES: CountryOption[] = [
   { name: "Afghanistan", iso2: "AF", dialCode: "+93" },
@@ -353,12 +351,6 @@ function formatMoneyField(value: number): string {
   return value > 0 ? value.toFixed(2) : "";
 }
 
-function normalizeQuantityInput(raw: string): number {
-  const digits = raw.replace(/[^\d]/g, "").slice(0, 2);
-  if (!digits) return 1;
-  return Math.min(MAX_QUANTITY, Math.max(1, Number(digits)));
-}
-
 function normalizePhoneInput(raw: string, country: CountryOption | undefined): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
@@ -396,7 +388,7 @@ function formatDisplayMoney(value: number, _currencySymbol: string): string {
 function validateItem(item: ItemRow): ItemValidation {
   const errors: ItemValidation = {};
   if (!item.description.trim()) errors.description = "Item name is required";
-  if (item.quantity < 1 || item.quantity > MAX_QUANTITY) errors.quantity = `Qty must be 1-${MAX_QUANTITY}`;
+  if (!Number.isFinite(item.quantity) || item.quantity < 1) errors.quantity = "Qty must be at least 1";
   if (item.rate < 0) errors.rate = "Rate cannot be negative";
   const discountValue = item.discountValue ?? 0;
   if (discountValue < 0) errors.discountValue = "Discount cannot be negative";
@@ -636,17 +628,19 @@ export default function CreateInvoiceDashboard() {
   const [itemsSubmitted, setItemsSubmitted] = useState(false);
   const [touchedItems, setTouchedItems] = useState<Record<string, boolean>>({});
 
-  // Customization State - Default to the Studio preset matching the Figma screenshot.
+  // Use one default invoice design; users can still adjust its colors and type.
   const [accentColor, setAccentColor] = useState<string>(
-    () => requestedTemplateSchema?.defaultAccentColor ?? "#F7F2E9",
+    () => requestedTemplateSchema?.defaultAccentColor ?? getTemplateSchema("executive").defaultAccentColor,
   );
   const [fontPreset, setFontPreset] = useState<string>(
-    () => requestedTemplateSchema?.defaultFontPreset ?? "studio",
+    () => requestedTemplateSchema?.defaultFontPreset ?? getTemplateSchema("executive").defaultFontPreset,
   );
   const [templateKey, setTemplateKey] = useState<string>(
-    () => requestedTemplateSchema?.id ?? "classic",
+    () => requestedTemplateSchema?.id ?? "executive",
   );
-  const [brandTagline, setBrandTagline] = useState("");
+  const [brandTagline, setBrandTagline] = useState(
+    () => requestedTemplateSchema?.id === "classic" ? "Design with purpose." : "",
+  );
   const activeTemplateSchema = useMemo(
     () => getTemplateSchema(templateKey),
     [templateKey],
@@ -654,28 +648,17 @@ export default function CreateInvoiceDashboard() {
   const hasField = (name: string) => hasTemplateField(activeTemplateSchema, name);
   const fieldLabel = (name: string, fallback: string) =>
     getTemplateField(activeTemplateSchema, name)?.label ?? fallback;
-  function handleTemplateChange(nextTemplateKey: string) {
-    const schema = getTemplateSchema(nextTemplateKey);
-    setTemplateFieldErrors({});
-    setTemplateKey(schema.id);
-    setFontPreset(schema.defaultFontPreset);
-    setAccentColor(schema.defaultAccentColor);
-    if (!hasTemplateField(schema, "taxRate")) {
-      setDiscountPercent(0);
-      setTaxPercent(0);
+
+  useEffect(() => {
+    if (searchParams.get("id") || !requestedTemplateSchema) return;
+    setTemplateKey(requestedTemplateSchema.id);
+    setFontPreset(requestedTemplateSchema.defaultFontPreset);
+    setAccentColor(requestedTemplateSchema.defaultAccentColor);
+    if (requestedTemplateSchema.id === "classic") {
+      setBrandTagline((current) => current || "Design with purpose.");
     }
-    if (!hasTemplateField(schema, "shippingAmount")) setShippingAmount(0);
-    if (!hasTemplateField(schema, "depositPaid")) setDepositPaid(0);
-    if (!hasTemplateField(schema, "brandTagline")) setBrandTagline("");
-    if (!hasTemplateField(schema, "bankDetails")) {
-      setBankDetails(undefined);
-    }
-    if (!hasTemplateField(schema, "paymentTerms")) {
-      setPaymentTerms("");
-      setPaymentMethod("");
-    }
-    if (!hasTemplateField(schema, "notes")) setNoteToClient("");
-  }
+  }, [requestedTemplateKey, requestedTemplateSchema]);
+
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
@@ -726,20 +709,16 @@ export default function CreateInvoiceDashboard() {
       const workspaceSettings = settings.status === "fulfilled" ? settings.value : null;
       if (workspaceSettings) {
         if (workspaceSettings.businessName) setWorkspaceName(workspaceSettings.businessName);
-        setBrandTagline(workspaceSettings.brandTagline ?? "");
+        setBrandTagline(
+          workspaceSettings.brandTagline ??
+            (requestedTemplateSchema?.id === "classic" ? "Design with purpose." : ""),
+        );
         if (workspaceSettings.defaultTaxRate !== null && workspaceSettings.defaultTaxRate !== undefined) {
           const rate = Number(workspaceSettings.defaultTaxRate);
           setTaxPercent(rate <= 1 && rate > 0 ? rate * 100 : rate);
           setTaxOptionEdited(true);
         }
         if (workspaceSettings.defaultNotes) setNoteToClient(workspaceSettings.defaultNotes);
-        const workspaceDefaultTemplate = (workspaceSettings as { defaultTemplate?: string | null }).defaultTemplate;
-        if (!requestedId && !searchParams.get("template") && isInvoiceTemplateId(workspaceDefaultTemplate)) {
-          const schema = getTemplateSchema(workspaceDefaultTemplate);
-          setTemplateKey(schema.id);
-          setFontPreset(schema.defaultFontPreset);
-          setAccentColor(schema.defaultAccentColor);
-        }
       }
       if (clients.status === "fulfilled") {
         setClientOptions(clients.value.map((client) => ({
@@ -855,15 +834,6 @@ export default function CreateInvoiceDashboard() {
         }
       }
 
-      const templatePreset = presetForTemplate(searchParams.get("template"));
-      if (templatePreset) {
-        setFontPreset(templatePreset);
-        setAccentColor(getInvoiceFontPreset(templatePreset).accent);
-        const queryTemplate = searchParams.get("template");
-        if (["classic", "minimal", "bold", "studio", "essential", "executive"].includes(queryTemplate ?? "")) {
-          setTemplateKey(queryTemplate!);
-        }
-      }
       if (invoiceLoaded && (searchParams.get("preview") === "1" || searchParams.get("download") === "1" || searchParams.get("whatsapp") === "1")) {
         setActiveStep("review");
       }
@@ -1238,7 +1208,7 @@ export default function CreateInvoiceDashboard() {
         if (item.id !== id) return item;
         if (field === "description") return { ...item, description: String(value).slice(0, MAX_ITEM_NAME_LENGTH) };
         if (field === "subDescription") return { ...item, subDescription: String(value).slice(0, MAX_SUBDESCRIPTION_LENGTH) };
-        if (field === "quantity") return { ...item, quantity: Math.min(MAX_QUANTITY, Math.max(1, Number(value) || 0)) };
+        if (field === "quantity") return { ...item, quantity: Number(value) || 0 };
         if (field === "rate") return { ...item, rate: Math.max(0, Number(value) || 0) };
         if (field === "discountValue") return { ...item, discountValue: Math.max(0, Number(value) || 0) };
         return { ...item, [field]: value };
@@ -1848,12 +1818,6 @@ export default function CreateInvoiceDashboard() {
               <section className={`${styles.card} ${styles.itemsCard}`}>
                 <div className={styles.cardHeader}>
                   <h3>Items &amp; services</h3>
-                  <span className={styles.itemsCurrencyBadge}>
-                    USD ($)
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </span>
                 </div>
 
                 <div className={styles.itemsTable}>
@@ -1900,7 +1864,7 @@ export default function CreateInvoiceDashboard() {
                             type="number"
                             aria-label="Quantity"
                             min="1"
-                            max={MAX_QUANTITY}
+                            step="any"
                             style={{ textAlign: "center" }}
                             placeholder={defaultQtyPlaceholder}
                             className={`${styles.textInput} ${styles.qtyInput}`}
@@ -1909,7 +1873,7 @@ export default function CreateInvoiceDashboard() {
                               handleUpdateItem(
                                 item.id,
                                 "quantity",
-                                e.target.value === "" ? 0 : Math.max(1, Math.min(MAX_QUANTITY, Number(e.target.value) || 0))
+                                e.target.value === "" ? 0 : Math.max(1, Number(e.target.value) || 0)
                               )
                             }
                           />
@@ -2069,48 +2033,6 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 </div>}
 
-                {(hasField("shippingAmount") || hasField("depositPaid")) && (
-                  <div className={styles.paymentTermsRow} style={{ marginTop: 14 }}>
-                    {hasField("shippingAmount") && (
-                      <div className={styles.fieldGroup}>
-                        <label htmlFor="shipping-amount-input" className={styles.fieldLabel}>{fieldLabel("shippingAmount", "Shipping")}</label>
-                        <input
-                          id="shipping-amount-input"
-                          type="number"
-                          min="0"
-                          step="any"
-                          placeholder="0.00"
-                          className={styles.textInput}
-                          value={shippingAmount === 0 ? "" : shippingAmount}
-                          onChange={(e) => {
-                            setShippingAmount(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0));
-                            clearTemplateFieldError("shippingAmount");
-                          }}
-                        />
-                        {showTemplateFieldError("shippingAmount")}
-                      </div>
-                    )}
-                    {hasField("depositPaid") && (
-                      <div className={styles.fieldGroup}>
-                        <label htmlFor="deposit-paid-input" className={styles.fieldLabel}>{fieldLabel("depositPaid", "Deposit paid")}</label>
-                        <input
-                          id="deposit-paid-input"
-                          type="number"
-                          min="0"
-                          step="any"
-                          placeholder="0.00"
-                          className={styles.textInput}
-                          value={depositPaid === 0 ? "" : depositPaid}
-                          onChange={(e) => {
-                            setDepositPaid(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0));
-                            clearTemplateFieldError("depositPaid");
-                          }}
-                        />
-                        {showTemplateFieldError("depositPaid")}
-                      </div>
-                    )}
-                  </div>
-                )}
               </section>
 
               {/* Card 3: Payment & notes */}
@@ -2239,35 +2161,7 @@ export default function CreateInvoiceDashboard() {
                   showShareActions={false}
                 />
               </section>
-              {/* Card 2: Template & Colors */}
               <div className={styles.previewColumnSpacer}>
-              <section className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h3>Template</h3>
-                  <span className={styles.currencyIndicator}>{activeTemplateSchema.label}</span>
-                </div>
-                <div className={styles.templateChoiceGrid} role="group" aria-label="Choose invoice template">
-                  {Object.values(INVOICE_TEMPLATE_SCHEMAS).map((schema) => (
-                    <button
-                      key={schema.id}
-                      type="button"
-                      className={`${styles.templateChoice} ${activeTemplateSchema.id === schema.id ? styles.templateChoiceActive : ""}`}
-                      aria-pressed={activeTemplateSchema.id === schema.id}
-                      onClick={() => handleTemplateChange(schema.id)}
-                    >
-                      <span className={`${styles.templateThumbnail} ${styles[`templateThumbnail${schema.id[0].toUpperCase()}${schema.id.slice(1)}`]}`} aria-hidden="true">
-                        <span>INVOICE</span>
-                        <i />
-                        <i />
-                        <b />
-                      </span>
-                      <span className={styles.templateChoiceName}>{schema.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className={styles.typeSubtext}>{activeTemplateSchema.description}</p>
-              </section>
-
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Colors</h3>
@@ -2311,7 +2205,7 @@ export default function CreateInvoiceDashboard() {
                 </div>
               </section>
 
-              {/* Card 3: Typography */}
+              {/* Typography */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
                   <h3>Typography</h3>

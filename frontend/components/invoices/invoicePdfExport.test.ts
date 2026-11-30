@@ -52,6 +52,8 @@ test("exports the exact preview element with A4 dimensions and pagination rules"
         ".itemsTable tbody tr",
         ".documentTotals > div",
         ".documentFooter",
+        ".minimalItem",
+        ".minimalTotal",
       ],
     },
   });

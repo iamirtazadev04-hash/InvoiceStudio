@@ -69,7 +69,7 @@ export const TEMPLATE_FONT_PRESETS: Record<
   InvoiceFontPresetId
 > = {
   classic: "studio",
-  minimal: "minimal",
+  minimal: "editorial",
   bold: "bold",
   studio: "studio",
   essential: "essential",

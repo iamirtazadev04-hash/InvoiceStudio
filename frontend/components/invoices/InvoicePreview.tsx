@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import {
   invoiceThemeStyle,
   isInvoiceTemplateId,
+  normalizeHexColor,
   resolveInvoiceTheme,
   type InvoiceThemeSelection,
 } from "../../lib/invoice/theme";
@@ -67,8 +69,33 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+function formatShortDate(value: string): string {
+  if (!value) return "—";
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 function formatMoney(value: number, _currency: string): string {
   return formatUsdAmount(value);
+}
+
+function formatClassicMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return formatUsdAmount(value);
+  }
 }
 
 function formatInputMoney(
@@ -111,6 +138,295 @@ function bankDetailRows(details?: Record<string, string> | null): Array<[string,
       return [label, String(value ?? "").trim()] as [string, string];
     })
     .filter(([, value]) => value.length > 0);
+}
+
+function ClassicInvoiceDocument({ preview }: { preview: InvoicePreviewModel }) {
+  return (
+    <div className={styles.classicLayout}>
+      <header className={styles.classicMasthead}>
+        <div>
+          <h2>{displayValue(preview.sender.name)}</h2>
+          <p>{preview.sender.tagline?.trim() || "Design with purpose."}</p>
+        </div>
+        <span>INVOICE</span>
+      </header>
+
+      <section className={styles.classicDetails} aria-label="Invoice recipient and dates">
+        <div className={styles.classicClient}>
+          <span className={styles.classicLabel}>BILL TO</span>
+          <strong>{displayValue(preview.client.name)}</strong>
+          {preview.client.email ? <p>{preview.client.email}</p> : null}
+        </div>
+        <div className={styles.classicInvoiceInfo}>
+          <strong>{displayValue(preview.invoiceNumber)}</strong>
+          <span>Issued {formatDate(preview.issuedAt)}</span>
+          <span>Due {formatDate(preview.dueAt)}</span>
+        </div>
+      </section>
+
+      <section className={styles.classicItems} aria-label="Invoice items">
+        <div className={styles.classicTableHead}>
+          <span>DESCRIPTION</span>
+          <span>AMOUNT</span>
+        </div>
+        {preview.items.map((item) => (
+          <div className={styles.classicItem} key={item.id}>
+            <span>{item.description.trim() || "Item name required"}</span>
+            <span>{formatClassicMoney(item.amount, preview.currency)}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className={styles.classicTotal} aria-label="Total due">
+        <span>Total due</span>
+        <strong>{formatClassicMoney(preview.remainingBalance, preview.currency)}</strong>
+      </section>
+    </div>
+  );
+}
+
+function MinimalInvoiceDocument({
+  preview,
+  workspaceInitials,
+}: {
+  preview: InvoicePreviewModel;
+  workspaceInitials?: string;
+}) {
+  const initials = workspaceInitials || preview.sender.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <div className={styles.minimalLayout}>
+      <header className={styles.minimalBrand}>
+        <div className={styles.minimalMark}>{initials || "JS"}</div>
+        <h2>{displayValue(preview.sender.name)}</h2>
+      </header>
+
+      <div className={styles.minimalOrnament} aria-hidden="true"><span /></div>
+
+      <header className={styles.minimalInvoiceTitle}>
+        <h3>INVOICE</h3>
+        <strong>{displayValue(preview.invoiceNumber)}</strong>
+      </header>
+
+      <section className={styles.minimalDetails} aria-label="Invoice recipient and details">
+        <div>
+          <h4>BILL TO</h4>
+          <strong>{displayValue(preview.client.name)}</strong>
+          {preview.client.email ? <p>{preview.client.email}</p> : null}
+          {preview.client.address ? <p className={styles.minimalAddress}>{preview.client.address}</p> : null}
+        </div>
+        <div className={styles.minimalDates}>
+          <h4>DETAILS</h4>
+          <p>Issued {formatDate(preview.issuedAt)}</p>
+          <p>Due {formatDate(preview.dueAt)}</p>
+          {preview.paymentTerms ? <p>{preview.paymentTerms}</p> : null}
+        </div>
+      </section>
+
+      <section className={styles.minimalItems} aria-label="Invoice items">
+        <div className={styles.minimalTableHead}>
+          <span>DESCRIPTION</span><span>QTY</span><span>RATE</span><span>AMOUNT</span>
+        </div>
+        {preview.items.map((item) => (
+          <div className={styles.minimalItem} key={item.id}>
+            <span>{item.description.trim() || "Item name required"}</span>
+            <span>{displayValue(item.quantity)}</span>
+            <span>{formatClassicMoney(Number(item.unitPrice), preview.currency)}</span>
+            <span>{formatClassicMoney(item.amount, preview.currency)}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className={styles.minimalTotal} aria-label="Total due">
+        <span>TOTAL DUE</span>
+        <strong>{formatClassicMoney(preview.remainingBalance, preview.currency)}</strong>
+      </section>
+    </div>
+  );
+}
+
+function StudioInvoiceDocument({ preview }: { preview: InvoicePreviewModel }) {
+  return (
+    <div className={styles.studioLayout}>
+      <header className={styles.studioBrand}>
+        <strong>{displayValue(preview.sender.name)}</strong>
+        <span>{preview.sender.tagline?.trim() || "DESIGN WITH PURPOSE"}</span>
+      </header>
+
+      <h2 className={styles.studioInvoiceTitle}>INVOICE.</h2>
+
+      <section className={styles.studioDetails} aria-label="Invoice details">
+        <div>
+          <h3>BILL TO</h3>
+          <strong>{displayValue(preview.client.name)}</strong>
+          {preview.client.email ? <p>{preview.client.email}</p> : null}
+          {preview.client.address ? <p>{preview.client.address}</p> : null}
+        </div>
+        <div>
+          <h3>INVOICE#</h3>
+          <strong>{displayValue(preview.invoiceNumber)}</strong>
+          <p>{formatDate(preview.issuedAt)}</p>
+        </div>
+        <div>
+          <h3>DUE</h3>
+          <strong>{formatDate(preview.dueAt)}</strong>
+          {preview.paymentTerms ? <p>{preview.paymentTerms}</p> : null}
+        </div>
+      </section>
+
+      <section className={styles.studioItems} aria-label="Invoice items">
+        <div className={styles.studioTableHead}>
+          <span>DESCRIPTION</span><span>QTY</span><span>RATE</span><span>AMOUNT</span>
+        </div>
+        {preview.items.map((item) => (
+          <div className={styles.studioItem} key={item.id}>
+            <span>{item.description.trim() || "Item name required"}</span>
+            <span>{displayValue(item.quantity)}</span>
+            <span>{formatClassicMoney(Number(item.unitPrice), preview.currency)}</span>
+            <span>{formatClassicMoney(item.amount, preview.currency)}</span>
+          </div>
+        ))}
+      </section>
+
+      <footer className={styles.studioSummary}>
+        {preview.notes ? <p>{preview.notes}</p> : <span />}
+        <div className={styles.studioTotal} aria-label="Total due">
+          <span>TOTAL DUE</span>
+          <strong>{formatClassicMoney(preview.remainingBalance, preview.currency)}</strong>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function EssentialInvoiceDocument({ preview }: { preview: InvoicePreviewModel }) {
+  const taxPercent = Number.isFinite(preview.taxRate)
+    ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(preview.taxRate * 100)
+    : "0";
+  const termDays = Number(preview.paymentTerms.match(/\d+/)?.[0]) || 14;
+  const elapsedDays = Math.min(termDays, Math.max(1, Math.round(termDays * 0.64)));
+
+  return (
+    <div className={styles.essentialLayout}>
+      <header className={styles.essentialHero}>
+        <div className={styles.essentialBrand}>
+          <strong>{displayValue(preview.sender.name)}</strong>
+        </div>
+        <div className={styles.essentialHeadline}>
+          <div>
+            <h2>INVOICE</h2>
+            <p>{displayValue(preview.invoiceNumber)} · {preview.sender.tagline?.trim() || "DESIGN WITH PURPOSE"}</p>
+          </div>
+          <div className={styles.essentialAmount}>
+            <span>AMOUNT</span>
+            <strong>{formatClassicMoney(preview.totalAmount, preview.currency)}</strong>
+            {preview.paymentTerms ? <p>{preview.paymentTerms}</p> : null}
+          </div>
+        </div>
+        <section className={styles.essentialTimeline} aria-label="Invoice payment timeline">
+          <div className={styles.essentialTimelineLabels}>
+            <span><small>ISSUED</small><strong>{formatShortDate(preview.issuedAt)}</strong></span>
+            <span><small>{preview.paymentTerms || "PAYMENT TERMS"}</small><strong>Day {elapsedDays} of {termDays}</strong></span>
+            <span><small>DUE</small><strong>{formatShortDate(preview.dueAt)}</strong></span>
+          </div>
+          <div className={styles.essentialTrack}><span /></div>
+        </section>
+      </header>
+
+      <div className={styles.essentialBody}>
+        <section className={styles.essentialCards} aria-label="Billing and payment information">
+          <div>
+            <span>BILL TO</span>
+            <strong>{displayValue(preview.client.name)}</strong>
+            {preview.client.email ? <p>{preview.client.email}</p> : null}
+          </div>
+          <div>
+            <span>ADDRESS</span>
+            <strong>{preview.client.address?.split("\n")[0] || "—"}</strong>
+            {preview.client.address?.split("\n").slice(1).join(", ") ? (
+              <p>{preview.client.address.split("\n").slice(1).join(", ")}</p>
+            ) : null}
+          </div>
+          <div>
+            <span>PAYMENT</span>
+            <strong>{preview.paymentMethod || "Payment method"}</strong>
+            <p>Details · {preview.currency} {formatClassicMoney(preview.paidAmount, preview.currency)}</p>
+          </div>
+        </section>
+
+        <section className={styles.essentialItems} aria-label="Invoice items">
+          <div className={styles.essentialTableHead}>
+            <span>DESCRIPTION</span><span>QTY</span><span>RATE</span><span>AMOUNT</span>
+          </div>
+          {preview.items.map((item) => (
+            <div className={styles.essentialItem} key={item.id}>
+              <span>{item.description.trim() || "Item name required"}</span>
+              <span>{displayValue(item.quantity)}</span>
+              <span>{formatClassicMoney(Number(item.unitPrice), preview.currency)}</span>
+              <span>{formatClassicMoney(item.amount, preview.currency)}</span>
+            </div>
+          ))}
+        </section>
+
+        <section className={styles.essentialTotals} aria-label="Invoice totals">
+          <div><span>Subtotal</span><span>{formatClassicMoney(preview.subtotal, preview.currency)}</span></div>
+          {preview.discountAmount > 0 ? (
+            <div><span>Discount</span><span>−{formatClassicMoney(preview.discountAmount, preview.currency)}</span></div>
+          ) : null}
+          <div><span>Tax ({taxPercent}%)</span><span>{formatClassicMoney(preview.taxAmount, preview.currency)}</span></div>
+          {preview.shippingAmount > 0 ? (
+            <div><span>Shipping</span><span>{formatClassicMoney(preview.shippingAmount, preview.currency)}</span></div>
+          ) : null}
+          <div className={styles.essentialGrandTotal}>
+            <strong>Total due</strong><strong>{formatClassicMoney(preview.remainingBalance, preview.currency)}</strong>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ExecutiveInvoiceDocument({
+  preview,
+  workspaceInitials,
+}: {
+  preview: InvoicePreviewModel;
+  workspaceInitials?: string;
+}) {
+  const initials = workspaceInitials || preview.sender.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <div className={styles.executiveLayout}>
+      <header className={styles.executiveBrand}>
+        <h2>{displayValue(preview.sender.name)}</h2>
+      </header>
+      <div className={styles.executiveTitle}>
+        <h3>Invoice</h3>
+        <div className={styles.executiveMark}>{initials || "JS"}</div>
+      </div>
+
+      <section className={styles.executiveDetails} aria-label="Invoice recipient and dates">
+        <div><span>BILLED TO</span><strong>{displayValue(preview.client.name)}</strong>{preview.client.email ? <p>{preview.client.email}</p> : null}</div>
+        <div><span>ISSUED</span><strong>{formatDate(preview.issuedAt)}</strong><p>{displayValue(preview.invoiceNumber)}</p></div>
+        <div><span>DUE DATE</span><strong>{formatDate(preview.dueAt)}</strong>{preview.paymentTerms ? <p>{preview.paymentTerms}</p> : null}</div>
+      </section>
+
+      <section className={styles.executiveItems} aria-label="Invoice items">
+        {preview.items.map((item) => (
+          <div className={styles.executiveItem} key={item.id}>
+            <span className={styles.executiveDescription}>{item.description.trim() || "Item name required"}</span>
+            <span className={styles.executiveRate}>{displayValue(item.quantity)} × {formatClassicMoney(Number(item.unitPrice), preview.currency)}</span>
+            <span className={styles.executiveLeader} aria-hidden="true" />
+            <strong>{formatClassicMoney(item.amount, preview.currency)}</strong>
+          </div>
+        ))}
+      </section>
+
+      <section className={styles.executiveTotal} aria-label="Total due">
+        <span>TOTAL DUE</span>
+        <strong>{formatClassicMoney(preview.remainingBalance, preview.currency)}</strong>
+      </section>
+      <div className={styles.executiveBottomRule} aria-hidden="true" />
+    </div>
+  );
 }
 
 function nextPaint(): Promise<void> {
@@ -165,6 +481,28 @@ export default function InvoicePreview({
     () => invoiceThemeStyle(resolvedTheme),
     [resolvedTheme],
   );
+  const exportPageSize = selectedTemplate === "minimal"
+    ? "minimal"
+    : selectedTemplate === "studio"
+      ? "studio"
+      : selectedTemplate === "essential"
+        ? "essential"
+        : selectedTemplate === "executive"
+          ? "executive"
+          : "a4";
+  const exportBackgroundColor = selectedTemplate === "minimal"
+    ? "#f4ead8"
+    : selectedTemplate === "studio"
+      ? "#080604"
+      : selectedTemplate === "executive"
+        ? "#f1f4fb"
+        : selectedTemplate === "essential"
+          ? "#ffffff"
+          : resolvedTheme.pageBackground;
+  const studioAccent =
+    normalizeHexColor(invoice.theme?.accentColor) ??
+    normalizeHexColor(fallbackTheme?.accentColor) ??
+    selectedTemplateSchema.defaultAccentColor;
 
   useEffect(() => {
     if (!compact || !compactViewportRef.current) return;
@@ -226,6 +564,10 @@ export default function InvoicePreview({
     setIsPdfActionBusy(true);
     onExportStateChange?.(true);
     setPdfExportStyle(true);
+    let multipageTarget: HTMLElement | null = null;
+    let previousMinHeight = "";
+    let previousMinHeightPriority = "";
+    let previousMultipageAttribute: string | null = null;
 
     try {
       await nextPaint();
@@ -240,8 +582,40 @@ export default function InvoicePreview({
       await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
       await nextPaint();
 
+      const pageHeight = selectedTemplate === "minimal"
+        ? 834
+        : selectedTemplate === "studio"
+          ? 778
+          : selectedTemplate === "essential"
+            ? 838
+            : selectedTemplate === "executive"
+              ? 891
+              : 1123;
+      const pageCount = Math.max(1, Math.ceil(target.scrollHeight / pageHeight));
+      if (pageCount > 1) {
+        multipageTarget = target;
+        previousMinHeight = target.style.getPropertyValue("min-height");
+        previousMinHeightPriority = target.style.getPropertyPriority("min-height");
+        previousMultipageAttribute = target.getAttribute("data-pdf-multipage");
+        target.setAttribute("data-pdf-multipage", "true");
+        target.style.setProperty("min-height", `${pageCount * pageHeight}px`, "important");
+        await nextPaint();
+      }
+
       return await action(target);
     } finally {
+      if (multipageTarget) {
+        if (previousMinHeight) {
+          multipageTarget.style.setProperty("min-height", previousMinHeight, previousMinHeightPriority);
+        } else {
+          multipageTarget.style.removeProperty("min-height");
+        }
+        if (previousMultipageAttribute === null) {
+          multipageTarget.removeAttribute("data-pdf-multipage");
+        } else {
+          multipageTarget.setAttribute("data-pdf-multipage", previousMultipageAttribute);
+        }
+      }
       setPdfExportStyle(false);
       setIsPdfActionBusy(false);
       onExportStateChange?.(false);
@@ -259,7 +633,10 @@ export default function InvoicePreview({
         await downloadInvoiceElement(
           target,
           invoicePdfFilename(invoice.invoiceNumber),
-          { backgroundColor: resolvedTheme.pageBackground },
+          {
+            backgroundColor: exportBackgroundColor,
+            pageSize: exportPageSize,
+          },
         );
       });
       setPdfExportState("success");
@@ -281,7 +658,8 @@ export default function InvoicePreview({
     const filename = invoicePdfFilename(invoice.invoiceNumber);
     return withPreparedPdf(async (target) => {
       const blob = await createInvoicePdfBlob(target, filename, {
-        backgroundColor: resolvedTheme.pageBackground,
+        backgroundColor: exportBackgroundColor,
+        pageSize: exportPageSize,
       });
       return new File([blob], filename, { type: "application/pdf" });
     });
@@ -390,7 +768,7 @@ export default function InvoicePreview({
         aria-live="polite"
       >
         {pdfExportState === "preparing"
-          ? "Preparing the A4 invoice…"
+          ? "Preparing the invoice…"
           : pdfExportState === "exporting"
             ? "Generating and downloading the PDF…"
             : pdfExportState === "success"
@@ -400,15 +778,33 @@ export default function InvoicePreview({
                 : ""}
       </p>
 
-      <div className={styles.previewViewport} ref={compact ? compactViewportRef : undefined}>
+      <div
+        className={`${styles.previewViewport}${compact && selectedTemplate === "minimal" ? ` ${styles.minimalPreviewViewport}` : ""}${compact && selectedTemplate === "studio" ? ` ${styles.studioPreviewViewport}` : ""}${compact && selectedTemplate === "essential" ? ` ${styles.essentialPreviewViewport}` : ""}${compact && selectedTemplate === "executive" ? ` ${styles.executivePreviewViewport}` : ""}`}
+        ref={compact ? compactViewportRef : undefined}
+      >
         <div>
           <article
             ref={previewRef}
             className={`${styles.paper} ${templateClass}${pdfExportStyle ? ` ${styles.pdfExport}` : ""}${compact ? ` ${styles.compactPaper}` : ""}`}
             data-template={selectedTemplate}
-            style={{ ...resolvedThemeStyle, ...(compact ? { transform: `scale(${compactScale})` } : {}) }}
+            style={{
+              ...resolvedThemeStyle,
+              ...(selectedTemplate === "studio" ? { "--invoice-studio-accent": studioAccent } : {}),
+              ...(compact ? { transform: `scale(${compactScale})` } : {}),
+            } as CSSProperties}
             aria-label={"Invoice " + displayValue(preview.invoiceNumber)}
           >
+            {selectedTemplate === "classic" ? (
+              <ClassicInvoiceDocument preview={preview} />
+            ) : null}
+            {selectedTemplate === "minimal" ? (
+              <MinimalInvoiceDocument preview={preview} workspaceInitials={workspaceInitials} />
+            ) : null}
+            {selectedTemplate === "studio" ? <StudioInvoiceDocument preview={preview} /> : null}
+            {selectedTemplate === "essential" ? <EssentialInvoiceDocument preview={preview} /> : null}
+            {selectedTemplate === "executive" ? (
+              <ExecutiveInvoiceDocument preview={preview} workspaceInitials={workspaceInitials} />
+            ) : null}
             <header className={styles.documentHeader}>
               <div>
                 <p className={styles.documentEyebrow}>INVOICE</p>

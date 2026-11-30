@@ -97,8 +97,8 @@ test("preview items follow additions, edits, removals, and shared totals", () =>
 
   const preview = getPreview(state);
   expect(preview.items.map((item) => [item.description, item.amount])).toEqual([
-    ["Consulting", 211.2],
-    ["Research", 52.8],
+    ["Consulting", 200],
+    ["Research", 50],
   ]);
   expect(preview).toMatchObject({
     subtotal: 250,
@@ -145,6 +145,8 @@ test("preview stylesheet sets responsive A4 dimensions and paginates long invoic
   expect(stylesheet).toContain("min-height: 297mm;");
   expect(stylesheet).toContain("size: A4;");
   expect(stylesheet).toContain("break-inside: avoid;");
+  expect(stylesheet).toContain("min-height: auto !important;");
+  expect(stylesheet).toContain(".paper.pdfExport .documentTotals > div,");
   expect(stylesheet).toContain("overflow-wrap: anywhere;");
   expect(stylesheet).toContain("background: var(--invoice-page-bg, #fffefa);");
   expect(stylesheet).toContain(

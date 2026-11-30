@@ -15,7 +15,7 @@ import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 
-type FaqTopic = "invoices" | "clients" | "templates" | "account";
+type FaqTopic = "invoices" | "clients" | "account";
 
 interface FaqItem {
   id: string;
@@ -53,18 +53,10 @@ const FAQ_ITEMS: FaqItem[] = [
     topicLabel: "Account & billing",
   },
   {
-    id: "faq-3",
-    question: "How do I change my invoice template?",
-    answer:
-      "Open Templates from the sidebar and choose Use template on the style you want. Your business name is shared from Settings, so branding stays consistent.",
-    topic: "templates",
-    topicLabel: "Templates & branding",
-  },
-  {
     id: "faq-4",
     question: "How do I download an invoice PDF?",
     answer:
-      "Open the invoice preview after creating an invoice and use the download action there. The PDF uses the invoice details and template selected for that invoice.",
+      "Open the invoice preview after creating an invoice and use the download action there. The PDF includes the saved invoice details.",
     topic: "invoices",
     topicLabel: "Invoices & payments",
   },
@@ -92,14 +84,6 @@ const FAQ_ITEMS: FaqItem[] = [
     topic: "account",
     topicLabel: "Account & billing",
   },
-  {
-    id: "faq-8",
-    question: "Can I change the business name shown on templates?",
-    answer:
-      "Yes. Update Business name under Settings > Business details. Templates read the workspace name from the same place, so you only need to change it once.",
-    topic: "templates",
-    topicLabel: "Templates & branding",
-  },
 ];
 
 const TOPICS: Array<{ id: FaqTopic; title: string; description: string; icon: string }> = [
@@ -114,12 +98,6 @@ const TOPICS: Array<{ id: FaqTopic; title: string; description: string; icon: st
     title: "Clients & contacts",
     description: "Keep your relationships organized.",
     icon: "/figma/dashboard/nav-clients.svg",
-  },
-  {
-    id: "templates",
-    title: "Templates & branding",
-    description: "Give every invoice your signature.",
-    icon: "/figma/dashboard/nav-templates.svg",
   },
   {
     id: "account",

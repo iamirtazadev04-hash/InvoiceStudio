@@ -82,7 +82,7 @@ function schema(id: InvoiceTemplateId, optionalFields: readonly string[]): Invoi
 }
 
 export const INVOICE_TEMPLATE_FIELD_SCHEMAS: Record<InvoiceTemplateId, InvoiceTemplateFieldSchema> = {
-  classic: schema('classic', ['globalDiscountType', 'globalDiscountValue', 'taxRate', 'bankDetails', 'bankDetails.bankName', 'bankDetails.bankAccountNumber', 'paymentTerms', 'paymentMethod', 'notes']),
+  classic: schema('classic', ['brandTagline', 'globalDiscountType', 'globalDiscountValue', 'taxRate', 'bankDetails', 'bankDetails.bankName', 'bankDetails.bankAccountNumber', 'paymentTerms', 'paymentMethod', 'notes']),
   minimal: schema('minimal', ['globalDiscountType', 'globalDiscountValue', 'taxRate', 'paymentTerms', 'paymentMethod', 'notes']),
   bold: schema('bold', ['brandTagline', 'globalDiscountType', 'globalDiscountValue', 'taxRate', 'depositPaid', 'bankDetails', 'bankDetails.bankName', 'bankDetails.bankAccountNumber', 'paymentTerms', 'paymentMethod', 'notes']),
   studio: schema('studio', ['brandTagline', 'globalDiscountType', 'globalDiscountValue', 'taxRate', 'shippingAmount', 'depositPaid', 'paymentTerms', 'paymentMethod', 'notes']),

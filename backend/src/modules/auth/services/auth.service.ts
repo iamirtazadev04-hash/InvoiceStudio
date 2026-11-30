@@ -368,10 +368,11 @@ export class AuthService {
     dto: FirebaseSocialLoginDto,
     request: { ip?: string; userAgent?: string },
   ): Promise<AuthResult> {
+    const firebaseProjectId = this.config.firebaseProjectId;
+    const firebaseAppName = `invoice-social-auth-${firebaseProjectId}`;
     const app =
-      getApps().length > 0
-        ? getApps()[0]!
-        : initializeApp({ projectId: this.config.firebaseProjectId });
+      getApps().find((candidate) => candidate.name === firebaseAppName) ??
+      initializeApp({ projectId: firebaseProjectId }, firebaseAppName);
 
     let decoded: { email?: string; name?: string } | undefined;
     try {

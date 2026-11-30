@@ -104,7 +104,7 @@ export const INVOICE_TEMPLATE_SCHEMAS: Record<
     defaultFontPreset: TEMPLATE_FONT_PRESETS.classic,
     defaultAccentColor: getInvoiceFontPreset(TEMPLATE_FONT_PRESETS.classic).accent,
     sections: {
-      brandTagline: false,
+      brandTagline: true,
       taxAndDiscount: true,
       shipping: false,
       deposit: false,
@@ -112,7 +112,7 @@ export const INVOICE_TEMPLATE_SCHEMAS: Record<
       paymentDetails: true,
       notes: true,
     },
-    fields: templateFields("globalDiscountType", "globalDiscountValue", "taxRate", "bankDetails", "bankDetails.bankName", "bankDetails.bankAccountNumber", "paymentTerms", "paymentMethod", "notes"),
+    fields: templateFields("brandTagline", "globalDiscountType", "globalDiscountValue", "taxRate", "bankDetails", "bankDetails.bankName", "bankDetails.bankAccountNumber", "paymentTerms", "paymentMethod", "notes"),
     labels: {
       notesLabel: "Note to client",
       notesPlaceholder: "Add payment instructions or a thank-you note",
@@ -124,7 +124,7 @@ export const INVOICE_TEMPLATE_SCHEMAS: Record<
     label: "Minimal",
     description: "Streamlined freelancer layout focused on line items and due date.",
     defaultFontPreset: TEMPLATE_FONT_PRESETS.minimal,
-    defaultAccentColor: getInvoiceFontPreset(TEMPLATE_FONT_PRESETS.minimal).accent,
+    defaultAccentColor: "#b69b73",
     sections: {
       brandTagline: false,
       taxAndDiscount: true,
@@ -168,7 +168,7 @@ export const INVOICE_TEMPLATE_SCHEMAS: Record<
     label: "Studio",
     description: "Creative studio layout supporting tagline, shipping, and deposits.",
     defaultFontPreset: TEMPLATE_FONT_PRESETS.studio,
-    defaultAccentColor: getInvoiceFontPreset(TEMPLATE_FONT_PRESETS.studio).accent,
+    defaultAccentColor: "#dfc79d",
     sections: {
       brandTagline: true,
       taxAndDiscount: true,

@@ -35,11 +35,6 @@ const questions = [
     answer:
       "Yes. Review your invoice in a real-time A4 preview before forwarding it. Changes to your details and calculations are reflected as you edit.",
   },
-  {
-    question: "Can I choose different invoice templates?",
-    answer:
-      "Yes. Invoice XD includes multiple professional invoice styles. Choose from options such as Nevon Executive, Modern Minimal, and Classic Corporate.",
-  },
 ];
 
 export default function Faq() {
