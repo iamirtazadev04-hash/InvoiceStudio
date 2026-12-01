@@ -99,6 +99,7 @@ function buildPreview(data: PublicInvoiceDetail): {
     },
   };
 
+  const taxBase = calculation.subtotal - calculation.discountAmount;
   const model: InvoicePreviewModel = {
     invoiceNumber: data.invoiceNumber,
     issuedAt: data.issuedAt,
@@ -115,6 +116,7 @@ function buildPreview(data: PublicInvoiceDetail): {
       amount: item.lineTotal,
     })),
     subtotal: calculation.subtotal,
+    taxRate: taxBase > 0 ? calculation.taxAmount / taxBase : 0,
     discountAmount: calculation.discountAmount,
     taxAmount: calculation.taxAmount,
     shippingAmount: calculation.shippingAmount,
