@@ -348,6 +348,7 @@ button:focus-visible {
   z-index: 2;
   width: 195px;
   height: 204px;
+  box-sizing: border-box;
   transform-style: preserve-3d;
   padding: 12px 11px 5px;
   border: 1px solid rgba(255, 255, 255, 0.45);
@@ -382,12 +383,7 @@ button:focus-visible {
 
 .hero-invoice::after {
   z-index: 1;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.22),
-    transparent 38%,
-    rgba(214, 197, 167, 0.08)
-  );
+  background: none;
   transform: translateZ(2px);
 }
 
@@ -412,7 +408,7 @@ button:focus-visible {
 
 .hero-invoice-cream {
   top: 174px;
-  right: 22px;
+  right: 0;
 }
 
 @media (min-width: 1440px) {
@@ -421,25 +417,26 @@ button:focus-visible {
   }
 
   .hero-invoice-cream {
-    right: 74px;
+    right: 0;
   }
 }
 
 .hero-invoice-cream .hero-invoice-head,
 .hero-invoice-light .hero-invoice-head {
-  height: 27px;
+  height: 29px;
 }
 
 .hero-invoice-cream .hero-invoice-title,
 .hero-invoice-light .hero-invoice-title {
-  margin-top: 4px;
-  font-family: var(--body);
-  font-weight: 700;
+  margin-top: 5px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .hero-invoice-cream .hero-invoice-meta,
 .hero-invoice-light .hero-invoice-meta {
-  height: 27px;
+  height: 23px;
 }
 
 .hero-invoice-cream .hero-invoice-column,
@@ -449,54 +446,61 @@ button:focus-visible {
 
 .hero-invoice-cream .hero-invoice-line:not(.hero-invoice-column),
 .hero-invoice-light .hero-invoice-line:not(.hero-invoice-column) {
-  height: 18px;
+  height: 23px;
 }
 
 .hero-invoice-cream .hero-invoice-total,
 .hero-invoice-light .hero-invoice-total {
   height: 42px;
-  margin-top: 17px;
-  padding-inline: 10px;
+  margin-top: 7px;
+  padding-inline: 13px;
 }
 
 .hero-invoice-light {
   top: 371px;
-  left: 80px;
+  left: 0;
+  background: #fff;
+  color: #111;
+}
+
+.hero-invoice-light::after {
+  background: none;
 }
 
 .hero-invoice-light .hero-invoice-total {
-  margin-top: 6px;
+  margin-top: 7px;
   background: #000;
   color: #fff;
 }
 
 .hero-invoice-light .hero-invoice-head {
-  height: 24px;
+  height: 29px;
+  border-bottom: 0;
 }
 
 .hero-invoice-light .hero-invoice-title {
-  margin-top: 10px;
+  margin-top: 7px;
 }
 
 .hero-invoice-light .hero-invoice-meta {
-  height: 24px;
+  height: 23px;
 }
 
 .hero-invoice-light .hero-invoice-line:not(.hero-invoice-column) {
-  height: 22px;
+  height: 23px;
 }
 
 .hero-invoice-head {
   position: relative;
   display: flex;
-  height: 32px;
+  height: 29px;
   flex-direction: column;
   align-items: flex-start;
   border-bottom: 1px solid #ddd5c9;
 }
 
 .hero-invoice-head > strong {
-  font-size: 10px;
+  font-size: 9px;
   letter-spacing: -0.4px;
 }
 
@@ -510,7 +514,7 @@ button:focus-visible {
 
 .hero-invoice-cream .hero-invoice-head > span {
   color: #5b5146;
-  font-size: 12px;
+  font-size: 6px;
 }
 
 .hero-invoice-head > small {
@@ -521,16 +525,17 @@ button:focus-visible {
 
 .hero-invoice-title {
   display: block;
-  margin-top: 6px;
+  margin-top: 5px;
   color: #000;
   font-family: var(--display);
-  font-size: 14px;
-  font-weight: 400;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .hero-invoice-meta {
   display: flex;
-  height: 32px;
+  height: 23px;
   align-items: end;
   justify-content: space-between;
   padding-bottom: 3px;
@@ -547,30 +552,35 @@ button:focus-visible {
 }
 
 .hero-invoice-meta small {
-  color: #5b5146;
-  font-size: 12px;
+  color: #938574;
+  font-size: 6px;
 }
 
 .hero-invoice-meta strong {
-  color: #000;
-  font-size: 10px;
+  color: #29241e;
+  font-size: 7px;
   font-weight: 600;
+}
+
+.hero-invoice-light .hero-invoice-meta strong,
+.hero-invoice-light .hero-invoice-title {
+  color: #111;
 }
 
 .hero-invoice-line {
   display: flex;
-  height: 22px;
+  height: 23px;
   align-items: center;
   justify-content: space-between;
-  padding-inline: 1px 12px;
+  padding-inline: 1px 6px;
   border-bottom: 1px solid #e5ded4;
   color: #000;
   font-size: 8px;
 }
 
 .hero-invoice-column {
-  height: 21px;
-  font-size: 7px;
+  height: 18px;
+  font-size: 6px;
 }
 
 .hero-invoice-total {
@@ -579,7 +589,7 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   margin-top: 7px;
-  padding: 0 10px;
+  padding: 0 13px;
   border-radius: 5px;
   background: #000;
   color: #fff;
@@ -587,6 +597,10 @@ button:focus-visible {
 
 .hero-invoice-cream .hero-invoice-total {
   background: #e7e0d4;
+  color: #29241e;
+}
+
+.hero-invoice-cream .hero-invoice-title {
   color: #29241e;
 }
 
