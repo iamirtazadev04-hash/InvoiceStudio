@@ -19,7 +19,7 @@ describe('DashboardService.getStats', () => {
   const prisma = {
     organization: { findUnique: jest.fn() },
     workspaceSettings: { findUnique: jest.fn() },
-    invoice: { aggregate: jest.fn() },
+    invoice: { groupBy: jest.fn() },
   };
   const service = new DashboardService(prisma as unknown as PrismaService);
 
@@ -30,32 +30,58 @@ describe('DashboardService.getStats', () => {
   it('returns org-scoped metrics using the workspace currency', async () => {
     prisma.organization.findUnique.mockResolvedValue({ defaultCurrency: 'EUR' });
     prisma.workspaceSettings.findUnique.mockResolvedValue({ defaultCurrency: 'GBP' });
-    prisma.invoice.aggregate
-      .mockResolvedValueOnce({
-        _sum: { balanceDue: new Prisma.Decimal('120.50') },
-        _count: { id: 3 },
-      })
-      .mockResolvedValueOnce({
-        _sum: { totalAmount: new Prisma.Decimal('200') },
-        _count: { id: 2 },
-      })
-      .mockResolvedValueOnce({
-        _sum: { balanceDue: new Prisma.Decimal('80') },
-        _count: { id: 2 },
-      })
-      .mockResolvedValueOnce({
-        _sum: { balanceDue: new Prisma.Decimal('40.50') },
-        _count: { id: 1 },
-      });
+    prisma.invoice.groupBy
+      .mockResolvedValueOnce([
+        {
+          currency: 'EUR',
+          _sum: { balanceDue: new Prisma.Decimal('100.50') },
+          _count: { id: 2 },
+        },
+        {
+          currency: 'USD',
+          _sum: { balanceDue: new Prisma.Decimal('20') },
+          _count: { id: 1 },
+        },
+        {
+          currency: 'GBP',
+          _sum: { balanceDue: new Prisma.Decimal('5') },
+          _count: { id: 1 },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          currency: 'EUR',
+          _sum: { totalAmount: new Prisma.Decimal('200') },
+          _count: { id: 2 },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          currency: 'GBP',
+          _sum: { balanceDue: new Prisma.Decimal('80') },
+          _count: { id: 2 },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          currency: 'EUR',
+          _sum: { balanceDue: new Prisma.Decimal('40.50') },
+          _count: { id: 1 },
+        },
+      ]);
 
     const result = await service.getStats(user);
 
     expect(result).toEqual({
       currency: 'GBP',
-      totalReceivables: { amount: 120.5, count: 3 },
-      paidThisMonth: { amount: 200, count: 2 },
-      pendingInvoices: { amount: 80, count: 2 },
-      overdueAccounts: { amount: 40.5, count: 1 },
+      totalReceivables: {
+        amount: 5,
+        count: 4,
+        byCurrency: { EUR: 100.5, USD: 20, GBP: 5 },
+      },
+      paidThisMonth: { amount: 0, count: 2, byCurrency: { EUR: 200 } },
+      pendingInvoices: { amount: 80, count: 2, byCurrency: { GBP: 80 } },
+      overdueAccounts: { amount: 0, count: 1, byCurrency: { EUR: 40.5 } },
       asOf: expect.any(String),
     });
     expect(prisma.organization.findUnique).toHaveBeenCalledWith({
@@ -66,16 +92,18 @@ describe('DashboardService.getStats', () => {
       where: { organizationId: user.organizationId },
       select: { defaultCurrency: true },
     });
-    expect(prisma.invoice.aggregate).toHaveBeenCalledTimes(4);
-    expect(prisma.invoice.aggregate).toHaveBeenNthCalledWith(
+    expect(prisma.invoice.groupBy).toHaveBeenCalledTimes(4);
+    expect(prisma.invoice.groupBy).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
+        by: ['currency'],
         where: expect.objectContaining({ organizationId: user.organizationId }),
       }),
     );
-    expect(prisma.invoice.aggregate).toHaveBeenNthCalledWith(
+    expect(prisma.invoice.groupBy).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
+        by: ['currency'],
         where: expect.objectContaining({
           organizationId: user.organizationId,
           OR: [
@@ -93,17 +121,14 @@ describe('DashboardService.getStats', () => {
   it('falls back to the organization currency and zero metrics', async () => {
     prisma.organization.findUnique.mockResolvedValue({ defaultCurrency: 'EUR' });
     prisma.workspaceSettings.findUnique.mockResolvedValue(null);
-    prisma.invoice.aggregate.mockResolvedValue({
-      _sum: { balanceDue: null, totalAmount: null },
-      _count: { id: 0 },
-    });
+    prisma.invoice.groupBy.mockResolvedValue([]);
 
     const result = await service.getStats(user);
 
     expect(result.currency).toBe('EUR');
-    expect(result.totalReceivables).toEqual({ amount: 0, count: 0 });
-    expect(result.paidThisMonth).toEqual({ amount: 0, count: 0 });
-    expect(result.pendingInvoices).toEqual({ amount: 0, count: 0 });
-    expect(result.overdueAccounts).toEqual({ amount: 0, count: 0 });
+    expect(result.totalReceivables).toEqual({ amount: 0, count: 0, byCurrency: {} });
+    expect(result.paidThisMonth).toEqual({ amount: 0, count: 0, byCurrency: {} });
+    expect(result.pendingInvoices).toEqual({ amount: 0, count: 0, byCurrency: {} });
+    expect(result.overdueAccounts).toEqual({ amount: 0, count: 0, byCurrency: {} });
   });
 });

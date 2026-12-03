@@ -31,6 +31,9 @@ jest.mock('@nestjs/common', () => {
     UnauthorizedException: class UnauthorizedException extends HttpException {
       constructor(msg = 'Unauthorized') { super(msg, 401); }
     },
+    ServiceUnavailableException: class ServiceUnavailableException extends HttpException {
+      constructor(msg = 'Service Unavailable') { super(msg, 503); }
+    },
     Logger: class Logger {
       warn = jest.fn();
       log = jest.fn();
@@ -40,7 +43,9 @@ jest.mock('@nestjs/common', () => {
 });
 
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
-import { UserStatus } from '@prisma/client';
+import { RoleCode, UserStatus } from '@prisma/client';
+import { getAuth } from 'firebase-admin/auth';
+import { DEFAULT_ROLE_PERMISSIONS } from '../../../common/constants/roles.constants';
 import { AuthService } from './auth.service';
 
 // ── Firebase mocks ────────────────────────────────────────────────────────────
@@ -91,9 +96,9 @@ const mockPrisma = {
   },
   organization: { create: jest.fn() },
   organizationMember: { create: jest.fn(), findUnique: jest.fn() },
-  role: { upsert: jest.fn(), findUnique: jest.fn() },
-  permission: { upsert: jest.fn() },
-  rolePermission: { upsert: jest.fn() },
+  role: { upsert: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), createMany: jest.fn() },
+  permission: { upsert: jest.fn(), findMany: jest.fn(), createMany: jest.fn() },
+  rolePermission: { upsert: jest.fn(), findMany: jest.fn(), createMany: jest.fn() },
   $transaction: jest.fn(),
 };
 
@@ -105,7 +110,7 @@ const mockJwt = {
 // ── AppConfig mock (mail NOT configured = no mailHost/mailFrom/mailUser/mailPassword) ──
 const mockConfigNoMail = {
   accessTokenTtlSeconds: 900,
-  refreshTokenTtlDays: 30,
+  refreshTokenTtlDays: 7,
   mailHost: '',
   mailFrom: '',
   mailUser: '',
@@ -163,10 +168,32 @@ function setupTransaction() {
   mockPrisma.$transaction.mockImplementation((cb: (tx: any) => any) => cb(mockPrisma));
 }
 
-function setupRoleMocks() {
-  mockPrisma.role.upsert.mockResolvedValue({ id: 'role-owner', code: 'OWNER' });
-  mockPrisma.permission.upsert.mockResolvedValue({ id: 'perm-1', key: 'invoices:read' });
-  mockPrisma.rolePermission.upsert.mockResolvedValue({});
+const registrationRoles = Object.values(RoleCode).map((code) => ({
+  id: `role-${code}`,
+  code,
+}));
+const registrationPermissionKeys = [
+  ...new Set(Object.values(DEFAULT_ROLE_PERMISSIONS).flat()),
+];
+const registrationPermissions = registrationPermissionKeys.map((key) => ({
+  id: `permission-${key}`,
+  key,
+}));
+const registrationRolePermissions = Object.entries(DEFAULT_ROLE_PERMISSIONS).flatMap(
+  ([code, permissionKeys]) =>
+    permissionKeys.map((key) => ({
+      roleId: `role-${code}`,
+      permissionId: `permission-${key}`,
+    })),
+);
+
+function setupRegistrationRoleMocks() {
+  mockPrisma.role.findMany.mockResolvedValue(registrationRoles);
+  mockPrisma.permission.findMany.mockResolvedValue(registrationPermissions);
+  mockPrisma.rolePermission.findMany.mockResolvedValue(registrationRolePermissions);
+  mockPrisma.role.createMany.mockResolvedValue({ count: 0 });
+  mockPrisma.permission.createMany.mockResolvedValue({ count: 0 });
+  mockPrisma.rolePermission.createMany.mockResolvedValue({ count: 0 });
 }
 
 // ── Test Suite ────────────────────────────────────────────────────────────────
@@ -190,7 +217,7 @@ describe('AuthService', () => {
     };
 
     function setupRegisterMocks() {
-      setupRoleMocks();
+      setupRegistrationRoleMocks();
       mockPrisma.user.create.mockResolvedValue({
         id: 'user-1',
         email: 'user@example.com',
@@ -202,10 +229,9 @@ describe('AuthService', () => {
 
     it('normalizes email to lowercase', async () => {
       setupRegisterMocks();
-      mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
+      mockMail.isConfigured.mockReturnValue(true);
 
-      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigWithMail as any, mockMail as any);
       await service.register(registerDto as any);
 
       expect(mockPrisma.user.create).toHaveBeenCalledWith(
@@ -217,12 +243,11 @@ describe('AuthService', () => {
 
     it('hashes password with argon2 (argon2.hash is called)', async () => {
       setupRegisterMocks();
-      mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
+      mockMail.isConfigured.mockReturnValue(true);
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const argon2 = require('argon2') as { hash: jest.Mock };
-      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigWithMail as any, mockMail as any);
       await service.register(registerDto as any);
 
       expect(argon2.hash).toHaveBeenCalledWith(
@@ -233,20 +258,51 @@ describe('AuthService', () => {
 
     it('creates user + org + membership inside a transaction', async () => {
       setupRegisterMocks();
-      mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
+      mockMail.isConfigured.mockReturnValue(true);
 
-      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigWithMail as any, mockMail as any);
       await service.register(registerDto as any);
 
       expect(mockPrisma.$transaction).toHaveBeenCalled();
       expect(mockPrisma.user.create).toHaveBeenCalled();
       expect(mockPrisma.organization.create).toHaveBeenCalled();
       expect(mockPrisma.organizationMember.create).toHaveBeenCalled();
+      expect(mockPrisma.role.createMany).not.toHaveBeenCalled();
+      expect(mockPrisma.permission.createMany).not.toHaveBeenCalled();
+      expect(mockPrisma.rolePermission.createMany).not.toHaveBeenCalled();
+    });
+
+    it('batch-creates only missing baseline records with duplicate-safe writes', async () => {
+      setupRegisterMocks();
+      mockPrisma.role.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(registrationRoles);
+      mockPrisma.permission.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(registrationPermissions);
+      mockPrisma.rolePermission.findMany.mockResolvedValue([]);
+      mockMail.isConfigured.mockReturnValue(false);
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      await service.register(registerDto as any);
+
+      expect(mockPrisma.role.createMany).toHaveBeenCalledWith({
+        data: expect.arrayContaining([
+          expect.objectContaining({ code: RoleCode.OWNER }),
+        ]),
+        skipDuplicates: true,
+      });
+      expect(mockPrisma.role.createMany.mock.calls[0][0].data).toHaveLength(4);
+      expect(mockPrisma.permission.createMany.mock.calls[0][0].data).toHaveLength(9);
+      expect(mockPrisma.rolePermission.createMany).toHaveBeenCalledWith({
+        data: registrationRolePermissions,
+        skipDuplicates: true,
+      });
     });
 
     it('throws ConflictException on duplicate email (Prisma P2002)', async () => {
-      setupRoleMocks();
+      setupRegistrationRoleMocks();
+      mockMail.isConfigured.mockReturnValue(true);
       mockPrisma.user.create.mockRejectedValue({ code: 'P2002' });
 
       service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
@@ -254,20 +310,17 @@ describe('AuthService', () => {
       await expect(service.register(registerDto as any)).rejects.toThrow(ConflictException);
     });
 
-    it('auto-verifies email when mail not configured', async () => {
+    it('never auto-verifies when mail is not configured', async () => {
       setupRegisterMocks();
       mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
 
       service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
       const result = await service.register(registerDto as any);
 
-      expect(mockPrisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ emailVerifiedAt: expect.any(Date) }),
-        }),
-      );
-      expect(result.message).toContain('log in');
+      expect(mockPrisma.user.create).toHaveBeenCalled();
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockMail.sendVerificationEmail).not.toHaveBeenCalled();
+      expect(result.message).toContain('not configured');
     });
 
     it('sends verification email when mail is configured', async () => {
@@ -317,20 +370,16 @@ describe('AuthService', () => {
       await expect(service.login(loginDto as any, request)).rejects.toThrow(UnauthorizedException);
     });
 
-    it('auto-verifies email on login when mail not configured', async () => {
+    it('rejects unverified login when mail is not configured (no auto-verify)', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(makeUser({ emailVerifiedAt: null }));
       mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
-      mockPrisma.session.create.mockResolvedValue({ id: 'session-1' });
 
       service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
-      await service.login(loginDto as any, request);
 
-      expect(mockPrisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ emailVerifiedAt: expect.any(Date) }),
-        }),
+      await expect(service.login(loginDto as any, request)).rejects.toThrow(
+        UnauthorizedException,
       );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 
     it('returns AuthResult with accessToken on successful login', async () => {
@@ -342,6 +391,99 @@ describe('AuthService', () => {
 
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(result.refreshToken).toBeDefined();
+    });
+  });
+
+  // ─── socialLogin() ─────────────────────────────────────────────────────────
+
+  describe('socialLogin()', () => {
+    const request = { ip: '127.0.0.1', userAgent: 'jest' };
+    const getAuthMock = getAuth as unknown as jest.Mock;
+
+    function mockDecodedToken(decoded: Record<string, unknown>) {
+      getAuthMock.mockReturnValue({
+        verifyIdToken: jest.fn().mockResolvedValue(decoded),
+      });
+    }
+
+    it('rejects email/password provider tokens (no account takeover)', async () => {
+      mockDecodedToken({
+        email: 'victim@example.com',
+        email_verified: true,
+        name: 'Victim',
+        firebase: { sign_in_provider: 'password' },
+      });
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+
+      await expect(
+        service.socialLogin({ idToken: 'token' } as any, request),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects tokens with an unverified email', async () => {
+      mockDecodedToken({
+        email: 'victim@example.com',
+        email_verified: false,
+        name: 'Victim',
+        firebase: { sign_in_provider: 'google.com' },
+      });
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+
+      await expect(
+        service.socialLogin({ idToken: 'token' } as any, request),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('rejects unsupported providers', async () => {
+      mockDecodedToken({
+        email: 'victim@example.com',
+        email_verified: true,
+        firebase: { sign_in_provider: 'custom' },
+      });
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+
+      await expect(
+        service.socialLogin({ idToken: 'token' } as any, request),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('on unverified existing account: verifies, replaces password, revokes sessions', async () => {
+      mockDecodedToken({
+        email: 'test@example.com',
+        email_verified: true,
+        name: 'Test User',
+        firebase: { sign_in_provider: 'google.com' },
+      });
+      mockPrisma.user.findUnique.mockResolvedValue(
+        makeUser({ emailVerifiedAt: null, passwordHash: 'old-attacker-hash' }),
+      );
+      mockPrisma.user.update.mockResolvedValue({});
+      mockPrisma.session.updateMany.mockResolvedValue({ count: 2 });
+      mockPrisma.session.create.mockResolvedValue({ id: 'session-1' });
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      const result = await service.socialLogin({ idToken: 'token' } as any, request);
+
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(mockPrisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            emailVerifiedAt: expect.any(Date),
+            passwordHash: expect.not.stringMatching(/^old-attacker-hash$/),
+          }),
+        }),
+      );
+      expect(mockPrisma.session.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user-1', revokedAt: null },
+          data: { revokedAt: expect.any(Date) },
+        }),
+      );
     });
   });
 
@@ -436,7 +578,7 @@ describe('AuthService', () => {
       let capturedHash1: string | undefined;
       let capturedHash2: string | undefined;
 
-      setupRoleMocks();
+      setupRegistrationRoleMocks();
       mockPrisma.user.create
         .mockImplementationOnce((args: any) => {
           capturedHash1 = args.data.emailVerificationTokenHash as string;
@@ -448,10 +590,9 @@ describe('AuthService', () => {
         });
       mockPrisma.organization.create.mockResolvedValue({ id: 'org-1' });
       mockPrisma.organizationMember.create.mockResolvedValue({});
-      mockMail.isConfigured.mockReturnValue(false);
-      mockPrisma.user.update.mockResolvedValue({});
+      mockMail.isConfigured.mockReturnValue(true);
 
-      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigWithMail as any, mockMail as any);
 
       await service.register({ email: 'a@a.com', password: 'pass', fullName: 'A', organizationName: 'Org' } as any);
       await service.register({ email: 'b@b.com', password: 'pass', fullName: 'B', organizationName: 'Org' } as any);

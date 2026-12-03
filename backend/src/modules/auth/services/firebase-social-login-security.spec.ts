@@ -32,7 +32,7 @@ describe('Firebase social login token verification', () => {
   const mockConfig = {
     firebaseProjectId: 'invoice-studio-test',
     accessTokenTtlSeconds: 900,
-    refreshTokenTtlDays: 30,
+    refreshTokenTtlDays: 7,
   };
   const mockMail = { isConfigured: jest.fn().mockReturnValue(false) };
   const request = { ip: '127.0.0.1', userAgent: 'jest' };
@@ -82,7 +82,12 @@ describe('Firebase social login token verification', () => {
   });
 
   it('accepts verified Firebase claims and creates a session', async () => {
-    mockVerifyIdToken.mockResolvedValue({ email: 'user@example.com', name: 'Verified User' });
+    mockVerifyIdToken.mockResolvedValue({
+      email: 'user@example.com',
+      email_verified: true,
+      name: 'Verified User',
+      firebase: { sign_in_provider: 'google.com' },
+    });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'user-1',
       email: 'user@example.com',

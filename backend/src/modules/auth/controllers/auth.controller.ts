@@ -8,6 +8,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
@@ -15,6 +16,7 @@ import { AppConfig } from '../../../config/configuration';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { AuthenticatedUser } from '../../../common/guards/auth.guard';
+import { CSRF_COOKIE_NAME } from '../../../common/middleware/origin-csrf.middleware';
 import { toPublicAuthResult } from './auth-response';
 import { AuthService, AuthResult } from '../services/auth.service';
 import { LoginDto } from '../dto/login.dto';
@@ -99,6 +101,20 @@ export class AuthController {
     const result = await this.auth.socialLogin(dto, this.requestMetadata(request));
     this.setRefreshCookie(response, result);
     return this.publicResult(result);
+  }
+
+  @Public()
+  @Get('csrf-token')
+  csrfToken(@Res({ passthrough: true }) response: Response) {
+    const token = randomBytes(32).toString('hex');
+    response.cookie(CSRF_COOKIE_NAME, token, {
+      httpOnly: false,
+      secure: this.config.isProduction,
+      sameSite: 'strict',
+      path: '/api/v1/auth',
+      maxAge: 15 * 60 * 1000,
+    });
+    return { csrfToken: token };
   }
 
   @Public()

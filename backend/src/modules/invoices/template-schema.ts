@@ -94,9 +94,14 @@ export function isInvoiceTemplateId(value: unknown): value is InvoiceTemplateId 
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(INVOICE_TEMPLATE_FIELD_SCHEMAS, value);
 }
 
+export interface InvoiceTemplateValidationOptions {
+  allowMissingInvoiceNumber?: boolean;
+}
+
 export function validateInvoiceTemplateData(
   templateId: unknown,
   payload: Record<string, unknown>,
+  options: InvoiceTemplateValidationOptions = {},
 ): Record<string, string> {
   if (!isInvoiceTemplateId(templateId)) {
     return { templateKey: 'Choose one of the available invoice templates.' };
@@ -124,6 +129,7 @@ export function validateInvoiceTemplateData(
     }, payload);
     const empty = value === undefined || value === null || value === '';
     if (field.required && empty) {
+      if (options.allowMissingInvoiceNumber && field.name === 'invoiceNumber') continue;
       fieldErrors[field.name] = `${field.label} is required.`;
       continue;
     }

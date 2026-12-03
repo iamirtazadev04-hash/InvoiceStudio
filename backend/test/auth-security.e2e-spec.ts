@@ -45,7 +45,7 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
     corsOrigins: ['https://www.invoicexd.com'],
     accessTokenSecret: JWT_SECRET,
     accessTokenTtlSeconds: 900,
-    refreshTokenTtlDays: 30,
+    refreshTokenTtlDays: 7,
     refreshCookieName: 'invoice_studio_refresh',
     appPublicUrl: 'https://www.invoicexd.com',
     firebaseProjectId: 'invoicestudio-b9ca9',
@@ -219,6 +219,15 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
     return { raw, cookieValue, token };
   }
 
+  function extractCookieHeader(setCookieHeader: string[] | string | undefined, name: string): string {
+    const cookies = Array.isArray(setCookieHeader)
+      ? setCookieHeader
+      : setCookieHeader
+        ? [setCookieHeader]
+        : [];
+    return cookies.find((cookie) => cookie.startsWith(`${name}=`))?.split(';')[0] ?? '';
+  }
+
   it('issues 15m HS256 access token, stores SHA-256 refresh hash, and sets HttpOnly; Secure; SameSite=Strict cookie in production', async () => {
     const loginRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -238,7 +247,7 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
     expect(raw).toContain('Secure');
     expect(raw).toContain('SameSite=Strict');
     expect(raw).toContain('Path=/');
-    expect(raw).toContain('Max-Age=2592000');
+    expect(raw).toContain('Max-Age=604800');
 
     // Stored in DB only as SHA-256 hash, never plaintext
     expect(sessions).toHaveLength(1);
@@ -272,15 +281,71 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
     expect(invalidSigRes.status).toBe(401);
   });
 
+  it('allows configured origins and rejects untrusted origins on state-changing requests', async () => {
+    const trusted = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', 'https://www.invoicexd.com')
+      .send({ email: 'sec@example.com', password: 'StrongPassword!123' });
+    expect(trusted.status).toBe(200);
+
+    const untrusted = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', 'https://attacker.example')
+      .send({ email: 'sec@example.com', password: 'StrongPassword!123' });
+    expect(untrusted.status).toBe(403);
+  });
+
+  it('requires a trusted Origin and matching CSRF token for refresh', async () => {
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'sec@example.com', password: 'StrongPassword!123' });
+    const refreshCookie = extractCookiePair(loginRes.headers['set-cookie']).cookieValue;
+
+    const noOrigin = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', [refreshCookie]);
+    expect(noOrigin.status).toBe(403);
+
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    expect(csrf.status).toBe(200);
+    const csrfCookiePair = extractCookieHeader(csrf.headers['set-cookie'], 'invoice_studio_csrf');
+
+    const missingToken = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [refreshCookie, csrfCookiePair]);
+    expect(missingToken.status).toBe(403);
+
+    const invalidOrigin = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://attacker.example');
+    expect(invalidOrigin.status).toBe(403);
+
+    const refreshed = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [refreshCookie, csrfCookiePair])
+      .set('X-CSRF-Token', csrf.body.csrfToken);
+    expect(refreshed.status).toBe(200);
+  });
+
   it('rotates refresh token, invalidates old token, and detects reuse', async () => {
     const loginRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'sec@example.com', password: 'StrongPassword!123' });
     const first = extractCookiePair(loginRes.headers['set-cookie']);
 
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    const csrfCookie = extractCookieHeader(csrf.headers['set-cookie'], 'invoice_studio_csrf');
     const refreshRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Cookie', [first.cookieValue]);
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [first.cookieValue, csrfCookie])
+      .set('X-CSRF-Token', csrf.body.csrfToken);
     expect(refreshRes.status).toBe(200);
     expect(refreshRes.body.accessToken).toBeTruthy();
 
@@ -291,22 +356,42 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
     expect(rotated.raw).toContain('SameSite=Strict');
 
     // Old refresh token is invalidated after rotation
+    const replayCsrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    const replayCsrfCookie = extractCookieHeader(replayCsrf.headers['set-cookie'], 'invoice_studio_csrf');
     const replayOldRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Cookie', [first.cookieValue]);
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [first.cookieValue, replayCsrfCookie])
+      .set('X-CSRF-Token', replayCsrf.body.csrfToken);
     expect(replayOldRes.status).toBe(401);
 
     // Simulate concurrent reuse race during rotation -> revokes entire session
     mockPrisma.session.updateMany.mockResolvedValueOnce({ count: 0 });
+    const raceCsrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    const raceCsrfCookie = extractCookieHeader(raceCsrf.headers['set-cookie'], 'invoice_studio_csrf');
     const raceReuseRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Cookie', [rotated.cookieValue]);
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [rotated.cookieValue, raceCsrfCookie])
+      .set('X-CSRF-Token', raceCsrf.body.csrfToken);
     expect(raceReuseRes.status).toBe(401);
     expect(sessions[0]!.revokedAt).not.toBeNull();
   });
 
   it('rejects missing refresh cookie with 401', async () => {
-    const res = await request(app.getHttpServer()).post('/api/v1/auth/refresh');
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    const csrfCookie = extractCookieHeader(csrf.headers['set-cookie'], 'invoice_studio_csrf');
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', csrfCookie)
+      .set('X-CSRF-Token', csrf.body.csrfToken);
     expect(res.status).toBe(401);
   });
 
@@ -340,9 +425,15 @@ describe('JWT & Refresh Cookie Security (Task 2)', () => {
       .set('Authorization', `Bearer ${accessToken}`);
     expect(meAfter.status).toBe(401);
 
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'https://www.invoicexd.com');
+    const csrfCookie = extractCookieHeader(csrf.headers['set-cookie'], 'invoice_studio_csrf');
     const refreshAfter = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .set('Cookie', [cookieValue]);
+      .set('Origin', 'https://www.invoicexd.com')
+      .set('Cookie', [cookieValue, csrfCookie])
+      .set('X-CSRF-Token', csrf.body.csrfToken);
     expect(refreshAfter.status).toBe(401);
   });
 });

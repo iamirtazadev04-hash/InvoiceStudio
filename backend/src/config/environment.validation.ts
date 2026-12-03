@@ -141,6 +141,43 @@ function requireEnv(environment: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function validateRedisUrl(
+  environment: Record<string, unknown>,
+  nodeEnv: unknown,
+): string | undefined {
+  const raw =
+    typeof environment.REDIS_URL === 'string'
+      ? environment.REDIS_URL.trim()
+      : '';
+
+  if (!raw) {
+    if (nodeEnv === 'production') {
+      throw new Error(
+        'Production requires REDIS_URL for distributed rate limiting',
+      );
+    }
+    return undefined;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL');
+  }
+
+  if (
+    !['redis:', 'rediss:'].includes(parsed.protocol) ||
+    !parsed.hostname
+  ) {
+    throw new Error(
+      'REDIS_URL must use redis/rediss protocol with a hostname',
+    );
+  }
+
+  return raw;
+}
+
 function isValid32ByteKey(value: string): boolean {
   if (/^[0-9a-fA-F]{64}$/.test(value)) return true;
   if (/^[A-Za-z0-9+/]{43}=?$/.test(value) || /^[A-Za-z0-9+/]{44}$/.test(value)) {
@@ -189,7 +226,13 @@ export function validateEnvironment(
   if (accessTokenTtl !== 900) {
     throw new Error('ACCESS_TOKEN_TTL_SECONDS must be exactly 900 (15 minutes)');
   }
-  const refreshTtl = Number(environment.REFRESH_TOKEN_TTL_DAYS ?? 30);
+  const refreshTtl = parseBoundedInt(
+    environment.REFRESH_TOKEN_TTL_DAYS,
+    'REFRESH_TOKEN_TTL_DAYS',
+    7,
+    7,
+    7,
+  );
   const publicInvoiceTokenTtl = parseBoundedInt(
     environment.PUBLIC_INVOICE_TOKEN_TTL_SECONDS,
     'PUBLIC_INVOICE_TOKEN_TTL_SECONDS',
@@ -218,7 +261,27 @@ export function validateEnvironment(
     if (!publicUrl || !String(publicUrl).startsWith('https://')) {
       throw new Error('Production requires an HTTPS APP_PUBLIC_URL');
     }
+
+    const mailHost = String(environment.MAIL_HOST ?? '').trim();
+    const mailFrom = String(environment.MAIL_FROM ?? '').trim();
+    const hasMailAddress = /[^@<>\s]+@[^@<>\s]+\.[^@<>\s]+/.test(mailFrom);
+    if (!mailHost) {
+      throw new Error('Production requires MAIL_HOST for email verification and password reset');
+    }
+    if (!hasMailAddress) {
+      throw new Error('Production requires a valid MAIL_FROM email address');
+    }
+    if (
+      String(environment.MAIL_USER ?? '').trim() === '' ||
+      String(environment.MAIL_PASSWORD ?? '').trim() === ''
+    ) {
+      throw new Error(
+        'Production requires MAIL_USER and MAIL_PASSWORD for email verification and password reset',
+      );
+    }
   }
+
+  const redisUrl = validateRedisUrl(environment, nodeEnv);
 
   return {
     ...environment,
@@ -244,5 +307,6 @@ export function validateEnvironment(
     MAIL_FROM: environment.MAIL_FROM ?? 'Invoice XD <no-reply@gmail.com>',
     APP_PUBLIC_URL: publicUrl ?? 'http://localhost:3000',
     CORS_ORIGINS: corsOrigins,
+    ...(redisUrl ? { REDIS_URL: redisUrl } : {}),
   };
 }

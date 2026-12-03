@@ -164,7 +164,7 @@ export class InvoicesService {
       });
     }
 
-    const prepared = await this.prepare(user, dto);
+    const prepared = await this.prepare(user, dto, { allowMissingInvoiceNumber: true });
 
     const invoiceNumber = (dto.invoiceNumber || '').trim();
     if (invoiceNumber) {
@@ -385,7 +385,7 @@ export class InvoicesService {
             discountType: true,
             discountValue: true,
             taxRate: true,
-            lineTotal: true,
+            totalAmount: true,
           },
         },
       },
@@ -407,8 +407,14 @@ export class InvoicesService {
       invoice.viewedAt = invoice.viewedAt ?? now;
     }
 
-    const { organizationId: _orgId, ...publicView } = invoice;
-    return publicView;
+    const { organizationId: _orgId, items, ...publicView } = invoice;
+    return {
+      ...publicView,
+      items: items.map(({ totalAmount, ...item }) => ({
+        ...item,
+        lineTotal: totalAmount,
+      })),
+    };
   }
 
   async forwardInvoice(
@@ -502,23 +508,12 @@ export class InvoicesService {
     });
   }
 
-  private async prepare(user: AuthenticatedUser, dto: CreateInvoiceDto) {
+  private async prepare(
+    user: AuthenticatedUser,
+    dto: CreateInvoiceDto,
+    options: { allowMissingInvoiceNumber?: boolean } = {},
+  ) {
     const templateKey = dto.templateKey ?? 'classic';
-    const fieldErrors = validateInvoiceTemplateData(
-      templateKey,
-      dto as unknown as Record<string, unknown>,
-    );
-    if (Object.keys(fieldErrors).length > 0) {
-      throw new BadRequestException({
-        message: 'Invoice fields do not match the selected template.',
-        fieldErrors,
-      });
-    }
-    const templateFields = new Set(
-      INVOICE_TEMPLATE_FIELD_SCHEMAS[templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS].fields.map(
-        (field) => field.name,
-      ),
-    );
 
     const [client, settings] = await Promise.all([
       dto.clientId
@@ -555,6 +550,30 @@ export class InvoicesService {
         fieldErrors: { dueDate: 'Due date must be after issue date.' },
       });
     }
+    const currency = dto.currency ?? settings?.defaultCurrency ?? 'USD';
+
+    const fieldErrors = validateInvoiceTemplateData(
+      templateKey,
+      {
+        ...dto,
+        issueDate: rawIssue ?? issuedAt.toISOString(),
+        dueDate: rawDue ?? dueAt.toISOString(),
+        currency,
+      },
+      { allowMissingInvoiceNumber: options.allowMissingInvoiceNumber === true },
+    );
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new BadRequestException({
+        message: 'Invoice fields do not match the selected template.',
+        fieldErrors,
+      });
+    }
+    const templateFields = new Set(
+      INVOICE_TEMPLATE_FIELD_SCHEMAS[templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS].fields.map(
+        (field) => field.name,
+      ),
+    );
+
     const taxRate = templateFields.has('taxRate')
       ? dto.taxRate ?? toRateNumber(settings?.defaultTaxRate) ?? 0
       : 0;
@@ -598,7 +617,7 @@ export class InvoicesService {
       'organizationId' | 'invoiceNumber' | 'createdById'
     > = {
       clientId: client?.id ?? null,
-      currency: dto.currency || settings?.defaultCurrency || 'USD',
+      currency,
       issuedAt,
       dueAt,
       subtotal: totals.subtotal,

@@ -82,7 +82,7 @@ export class CreateInvoiceDto {
   @IsOptional()
   @IsString()
   @Matches(/^[A-Z]{3}$/)
-  currency?: string = 'USD';
+  currency?: string;
 
   @IsOptional()
   @IsString()

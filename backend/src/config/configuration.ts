@@ -36,7 +36,7 @@ export class AppConfig {
   }
 
   get refreshTokenTtlDays(): number {
-    return this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 30);
+    return this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7);
   }
 
   get refreshCookieName(): string {
@@ -104,6 +104,13 @@ export class AppConfig {
       throw new Error('DATABASE_URL is required');
     }
     return value.trim();
+  }
+
+  get redisUrl(): string | undefined {
+    const value = this.config.get<string>('REDIS_URL');
+    return typeof value === 'string' && value.trim().length > 0
+      ? value.trim()
+      : undefined;
   }
 
   get dbSslRequired(): boolean {
