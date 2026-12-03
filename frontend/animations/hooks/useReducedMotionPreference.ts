@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
 
 export function useReducedMotionPreference() {
-  const preference = useReducedMotion();
-  const [hydrated, setHydrated] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
-    setHydrated(true);
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handler = () => setReduceMotion(mql.matches);
+    setReduceMotion(mql.matches);
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
   }, []);
 
-  return hydrated && Boolean(preference);
+  return reduceMotion;
 }

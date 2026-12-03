@@ -19,8 +19,6 @@ const PUBLIC_ROUTES = new Set([
   "/verify-email",
 ]);
 
-const AUTH_ROUTES = new Set(["/login", "/signup"]);
-
 function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTES.has(pathname) || pathname.startsWith("/public/");
 }
@@ -31,7 +29,7 @@ export function proxy(request: NextRequest) {
     Boolean(request.cookies.get(SESSION_MARKER_COOKIE)?.value) ||
     Boolean(request.cookies.get(REFRESH_COOKIE_NAME)?.value);
 
-  if (AUTH_ROUTES.has(pathname) && isAuthenticated) {
+  if (pathname === "/signup" && isAuthenticated) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";

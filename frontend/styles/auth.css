@@ -453,6 +453,8 @@
 }
 
 .auth-legal-copy a {
+  color: #d6c5a7;
+  font-weight: 600;
   text-decoration: none;
 }
 

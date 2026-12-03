@@ -12,7 +12,7 @@ import {
 } from "../../lib/invoice/theme";
 import type { Invoice } from "../../lib/invoice/types";
 import { getTemplateSchema, hasTemplateField } from "../../lib/invoice/templateSchemas";
-import { formatUsdAmount } from "../../lib/format/usd";
+import { formatCurrencyAmount } from "../../lib/format/currency";
 import { ensureInvoiceFonts } from "./invoiceFontLoading";
 import {
   createInvoicePdfBlob,
@@ -81,21 +81,8 @@ function formatShortDate(value: string): string {
   }).format(date);
 }
 
-function formatMoney(value: number, _currency: string): string {
-  return formatUsdAmount(value);
-}
-
 function formatClassicMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return formatUsdAmount(value);
-  }
+  return formatCurrencyAmount(value, currency);
 }
 
 function formatInputMoney(
@@ -106,7 +93,7 @@ function formatInputMoney(
     return "—";
   }
   const amount = Number(value);
-  return Number.isFinite(amount) ? formatMoney(amount, currency) : String(value);
+  return Number.isFinite(amount) ? formatCurrencyAmount(amount, currency) : String(value);
 }
 
 function createPrintName(invoiceNumber: string): string {
@@ -876,7 +863,7 @@ export default function InvoicePreview({
                       </th>
                       <td>{displayValue(item.quantity)}</td>
                       <td>{formatInputMoney(item.unitPrice, preview.currency)}</td>
-                      <td>{formatMoney(item.amount, preview.currency)}</td>
+                      <td>{formatCurrencyAmount(item.amount, preview.currency)}</td>
                     </tr>
                   ))
                 ) : (
@@ -921,7 +908,7 @@ export default function InvoicePreview({
               <dl className={styles.documentTotals}>
                 <div>
                   <dt>Subtotal</dt>
-                  <dd>{formatMoney(preview.subtotal, preview.currency)}</dd>
+                  <dd>{formatCurrencyAmount(preview.subtotal, preview.currency)}</dd>
                 </div>
                 {templateHasField("globalDiscountValue") && preview.discountType && preview.discountType !== "NONE" ? (
                   <div>
@@ -934,35 +921,35 @@ export default function InvoicePreview({
                         ? " (" + displayValue(preview.discountValue) + "%)"
                         : ""}
                     </dt>
-                    <dd>−{formatMoney(preview.discountAmount, preview.currency)}</dd>
+                    <dd>−{formatCurrencyAmount(preview.discountAmount, preview.currency)}</dd>
                   </div>
                 ) : null}
                 {templateHasField("taxRate") && preview.taxAmount > 0 ? (
                   <div>
                     <dt>{taxLabel?.trim() || "Tax"}</dt>
-                    <dd>{formatMoney(preview.taxAmount, preview.currency)}</dd>
+                    <dd>{formatCurrencyAmount(preview.taxAmount, preview.currency)}</dd>
                   </div>
                 ) : null}
               {templateHasField("shippingAmount") && preview.shippingAmount > 0 ? (
                 <div>
                   <dt>Shipping</dt>
-                  <dd>{formatMoney(preview.shippingAmount, preview.currency)}</dd>
+                  <dd>{formatCurrencyAmount(preview.shippingAmount, preview.currency)}</dd>
                 </div>
               ) : null}
                 <div className={styles.grandTotal}>
                   <dt>Total</dt>
-                  <dd>{formatMoney(preview.totalAmount, preview.currency)}</dd>
+                  <dd>{formatCurrencyAmount(preview.totalAmount, preview.currency)}</dd>
                 </div>
                 {templateHasField("depositPaid") && preview.paidAmount > 0 ? (
                   <div>
                     <dt>Paid</dt>
-                    <dd>−{formatMoney(preview.paidAmount, preview.currency)}</dd>
+                    <dd>−{formatCurrencyAmount(preview.paidAmount, preview.currency)}</dd>
                   </div>
                 ) : null}
                 {templateHasField("depositPaid") && (preview.paidAmount > 0 || preview.remainingBalance !== preview.totalAmount) ? (
                   <div className={styles.balance}>
                     <dt>Remaining balance</dt>
-                    <dd>{formatMoney(preview.remainingBalance, preview.currency)}</dd>
+                    <dd>{formatCurrencyAmount(preview.remainingBalance, preview.currency)}</dd>
                   </div>
                 ) : null}
               </dl>

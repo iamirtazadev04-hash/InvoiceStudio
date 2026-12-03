@@ -42,7 +42,7 @@ import {
   validateTemplateFieldValues,
 } from "../../lib/invoice/templateSchemas";
 import type { Invoice } from "../../lib/invoice/types";
-import { formatUsdAmount } from "../../lib/format/usd";
+import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../../lib/format/currency";
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { useConfirmation } from "../ui/ConfirmationProvider";
@@ -381,8 +381,8 @@ function addDaysIso(iso: string, days: number): string {
   return date.toISOString().split("T")[0];
 }
 
-function formatDisplayMoney(value: number, _currencySymbol: string): string {
-  return formatUsdAmount(value);
+function formatDisplayMoney(value: number, currency: string): string {
+  return formatCurrencyAmount(value, currency);
 }
 
 function validateItem(item: ItemRow): ItemValidation {
@@ -533,7 +533,7 @@ export default function CreateInvoiceDashboard() {
   const [bankDetails, setBankDetails] = useState<Record<string, string> | undefined>();
   const bankName = bankDetails?.bankName ?? "";
   const bankAccountNumber = bankDetails?.bankAccountNumber ?? "";
-  const currency = "USD";
+  const [currency, setCurrency] = useState("USD");
   const [paymentTerms, setPaymentTerms] = useState<string>("Net 14 days");
   const [paymentMethod, setPaymentMethod] = useState<string>("Bank transfer");
   const [paymentTermsEdited, setPaymentTermsEdited] = useState(false);
@@ -709,6 +709,12 @@ export default function CreateInvoiceDashboard() {
       const workspaceSettings = settings.status === "fulfilled" ? settings.value : null;
       if (workspaceSettings) {
         if (workspaceSettings.businessName) setWorkspaceName(workspaceSettings.businessName);
+        if (!requestedId && workspaceSettings.defaultCurrency) {
+          const defaultCurrency = workspaceSettings.defaultCurrency.trim().toUpperCase();
+          if (SUPPORTED_CURRENCIES.includes(defaultCurrency as (typeof SUPPORTED_CURRENCIES)[number])) {
+            setCurrency(defaultCurrency);
+          }
+        }
         setBrandTagline(
           workspaceSettings.brandTagline ??
             (requestedTemplateSchema?.id === "classic" ? "Design with purpose." : ""),
@@ -770,6 +776,7 @@ export default function CreateInvoiceDashboard() {
           if (!token && isUuid(requestedId)) router.replace("/login");
         } else {
           invoiceLoaded = true;
+          setCurrency(detail.currency?.trim().toUpperCase() || "USD");
           setInvoiceId(detail.id);
           setInvoiceSource(source);
           setInvoiceStatus(detail.status ?? "DRAFT");
@@ -983,8 +990,8 @@ export default function CreateInvoiceDashboard() {
     () => ({ template: templateKey, fontPreset, accentColor }),
     [templateKey, fontPreset, accentColor],
   );
-  const currencySymbol = "$";
-  const displayMoney = (value: number) => formatDisplayMoney(value, currencySymbol);
+  const selectedCurrencySymbol = currencySymbol(currency);
+  const displayMoney = (value: number) => formatDisplayMoney(value, currency);
   const clientAddressWithCountry = [selectedClient.address, selectedClient.country].filter(Boolean).join(", ");
   const previewExtras = useMemo(
     () => ({
@@ -1004,6 +1011,7 @@ export default function CreateInvoiceDashboard() {
       clientName: selectedClient.name,
       clientCompany: selectedClient.company,
       invoiceNumber,
+      currency,
       issueDate,
       dueDate,
       items: items.map((item) => ({
@@ -1022,7 +1030,6 @@ export default function CreateInvoiceDashboard() {
       taxLabel,
       shippingAmount,
       depositPaid,
-      currency,
       paymentTerms,
       paymentMethod,
       noteToClient: normalizeNotes(noteToClient),
@@ -1735,6 +1742,16 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 </div>
 
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="invoice-currency" className={styles.fieldLabel}>Currency</label>
+                  <div className={styles.selectWrap}>
+                    <select id="invoice-currency" className={styles.selectInput} value={currency} onChange={(event) => setCurrency(event.target.value)}>
+                      {SUPPORTED_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+                    </select>
+                    <span className={styles.selectChevron}>⌄</span>
+                  </div>
+                </div>
+
                 {/* 3-Column Dates Grid */}
                 <div className={styles.datesGrid}>
                   <div className={styles.fieldGroup}>
@@ -1840,10 +1857,10 @@ export default function CreateInvoiceDashboard() {
                     const defaultQtyPlaceholder = itemIndex === 1 ? "3" : "1";
                     const defaultRatePlaceholder = itemIndex === 0 ? "500.00" : itemIndex === 1 ? "120.00" : "0.00";
                     const defaultAmountDisplay = itemIndex === 0
-                      ? `${currencySymbol}500.00`
+                      ? `${selectedCurrencySymbol}500.00`
                       : itemIndex === 1
-                        ? `${currencySymbol}360.00`
-                        : `${currencySymbol}0.00`;
+                        ? `${selectedCurrencySymbol}360.00`
+                        : `${selectedCurrencySymbol}0.00`;
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
 
                     return (
@@ -1878,7 +1895,7 @@ export default function CreateInvoiceDashboard() {
                             }
                           />
                           <div className={styles.rateInputWrap}>
-                            <span className={styles.rateSymbol}>{currencySymbol}</span>
+                            <span className={styles.rateSymbol}>{selectedCurrencySymbol}</span>
                             <input
                               type="number"
                               aria-label="Rate"
@@ -1997,7 +2014,7 @@ export default function CreateInvoiceDashboard() {
                         step="any"
                         className={`${styles.textInput} ${styles.discountInputField}`}
                         aria-label="Fixed discount amount"
-                        placeholder={`${currencySymbol}0.00`}
+                        placeholder={`${selectedCurrencySymbol}0.00`}
                         value={discountPercent === 0 ? "" : discountPercent}
                         onChange={(event) => {
                           setDiscountPercent(event.target.value === "" ? 0 : Math.max(0, Number(event.target.value) || 0));

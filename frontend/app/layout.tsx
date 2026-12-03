@@ -5,6 +5,7 @@ import { MotionProvider } from "../lib/motion/MotionProvider";
 import { WorkspaceSidebarStateProvider } from "../components/layout/WorkspaceSidebarState";
 import WorkspaceRouteTransition from "../components/layout/WorkspaceRouteTransition";
 import ConfirmationProvider from "../components/ui/ConfirmationProvider";
+import ScrollToTopButton from "../components/ui/ScrollToTopButton";
 import { publicSiteOrigin } from "../lib/seo";
 import { invoiceFontVariables } from "./fonts";
 import "../styles/landing.css";
@@ -70,6 +71,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           <ConfirmationProvider>
             <WorkspaceSidebarStateProvider>
               <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>
+              <ScrollToTopButton />
             </WorkspaceSidebarStateProvider>
           </ConfirmationProvider>
         </MotionProvider>
