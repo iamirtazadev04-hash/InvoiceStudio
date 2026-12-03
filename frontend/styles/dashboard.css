@@ -2201,8 +2201,17 @@
 .app-dashboard-shell.app-dashboard-shell {
   display: grid;
   width: 100%;
+  max-width: 1920px;
   min-width: 0;
+  margin-inline: auto;
   grid-template-columns: 312px minmax(0, 1fr);
+}
+
+.dashboard-page.dashboard-page .dash-content,
+.app-dashboard-shell.app-dashboard-shell .dash-content {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
 }
 
 .app-dashboard-shell.app-dashboard-shell.dashboardCollapsed {

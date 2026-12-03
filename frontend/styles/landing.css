@@ -2942,9 +2942,9 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------------
-   TIER 2B: Standard Laptop (1025px – 1200px)
+   TIER 2B: Standard Laptop (1024px – 1200px)
    ------------------------------------------------------------------ */
-@media (min-width: 1025px) and (max-width: 1200px) {
+@media (min-width: 1024px) and (max-width: 1200px) {
   .one-invoice-section {
     width: min(980px, calc(100% - 48px));
     grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.25fr);
@@ -3014,9 +3014,9 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------------
-   TIER 3: Tablet (761px – 1024px)
+   TIER 3: Tablet (761px – 1023px)
    ------------------------------------------------------------------ */
-@media (max-width: 1024px) and (min-width: 761px) {
+@media (max-width: 1023px) and (min-width: 761px) {
   .landing-header {
     width: calc(100% - 48px);
   }
@@ -3715,7 +3715,7 @@ button:focus-visible {
    DESKTOP HERO: True Vertical Centering as a Single Visual Unit
    Available space between Header bottom (88px) and Stats section (80px)
    ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media (min-width: 1024px) {
   .landing-header {
     position: relative;
     top: auto;
@@ -3794,9 +3794,10 @@ button:focus-visible {
     top: 50%;
     left: 50%;
     translate: -50% -50%;
-    width: 1441px;
-    max-width: none;
-    height: 485px;
+    width: min(1441px, 100%);
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1441 / 485;
     pointer-events: none;
   }
 
@@ -3831,7 +3832,7 @@ button:focus-visible {
 }
 
 /* Compact desktop / laptop card scaling to prevent text overlap */
-@media (min-width: 1025px) and (max-width: 1280px) {
+@media (min-width: 1024px) and (max-width: 1280px) {
   .hero-copy {
     width: min(600px, 68%);
   }
@@ -3850,11 +3851,11 @@ button:focus-visible {
   }
 
   .hero-invoice-cream {
-    right: 12px;
+    right: clamp(36px, 3.5vw, 48px);
   }
 
   .hero-delivery-whatsapp {
-    right: 12px;
+    right: clamp(36px, 3.5vw, 48px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
