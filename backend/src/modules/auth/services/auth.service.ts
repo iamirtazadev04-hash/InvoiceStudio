@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -25,6 +26,7 @@ import { formatLogEvent } from '../../../common/logging/log-redaction';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+const ALLOWED_SOCIAL_PROVIDERS = new Set(['google.com', 'github.com']);
 
 export interface AuthResult {
   accessToken: string;
@@ -74,36 +76,91 @@ export class AuthService {
     };
     try {
       created = await this.prisma.$transaction(async (transaction) => {
-        const roleIds = new Map<RoleCode, string>();
         const roleNames: Record<RoleCode, string> = {
           OWNER: 'Owner',
           ADMIN: 'Admin',
           MEMBER: 'Member',
           GUEST: 'Guest',
         };
-
-        for (const roleCode of Object.values(RoleCode)) {
-          const role = await transaction.role.upsert({
-            where: { code: roleCode },
-            create: { code: roleCode, name: roleNames[roleCode] },
-            update: {},
+        const roleCodes = Object.values(RoleCode);
+        let roles = await transaction.role.findMany({
+          where: { code: { in: roleCodes } },
+          select: { id: true, code: true },
+        });
+        const existingRoleCodes = new Set(roles.map((role) => role.code));
+        const missingRoleCodes = roleCodes.filter(
+          (roleCode) => !existingRoleCodes.has(roleCode),
+        );
+        if (missingRoleCodes.length > 0) {
+          await transaction.role.createMany({
+            data: missingRoleCodes.map((code) => ({ code, name: roleNames[code] })),
+            skipDuplicates: true,
           });
-          roleIds.set(roleCode, role.id);
+          roles = await transaction.role.findMany({
+            where: { code: { in: roleCodes } },
+            select: { id: true, code: true },
+          });
+        }
+        const roleIds = new Map(roles.map((role) => [role.code, role.id]));
 
-          for (const permissionKey of DEFAULT_ROLE_PERMISSIONS[roleCode]) {
-            const permission = await transaction.permission.upsert({
-              where: { key: permissionKey },
-              create: { key: permissionKey },
-              update: {},
-            });
-            await transaction.rolePermission.upsert({
-              where: {
-                roleId_permissionId: { roleId: role.id, permissionId: permission.id },
-              },
-              create: { roleId: role.id, permissionId: permission.id },
-              update: {},
-            });
-          }
+        const permissionKeys = [
+          ...new Set(Object.values(DEFAULT_ROLE_PERMISSIONS).flat()),
+        ];
+        let permissions = await transaction.permission.findMany({
+          where: { key: { in: permissionKeys } },
+          select: { id: true, key: true },
+        });
+        const existingPermissionKeys = new Set(
+          permissions.map((permission) => permission.key),
+        );
+        const missingPermissionKeys = permissionKeys.filter(
+          (key) => !existingPermissionKeys.has(key),
+        );
+        if (missingPermissionKeys.length > 0) {
+          await transaction.permission.createMany({
+            data: missingPermissionKeys.map((key) => ({ key })),
+            skipDuplicates: true,
+          });
+          const createdPermissions = await transaction.permission.findMany({
+            where: { key: { in: missingPermissionKeys } },
+            select: { id: true, key: true },
+          });
+          permissions = [...permissions, ...createdPermissions];
+        }
+
+        const permissionIds = new Map(
+          permissions.map((permission) => [permission.key, permission.id]),
+        );
+        const expectedRolePermissions = roleCodes.flatMap((roleCode) => {
+          const roleId = roleIds.get(roleCode);
+          if (!roleId) throw new Error(`Missing baseline role: ${roleCode}`);
+          return DEFAULT_ROLE_PERMISSIONS[roleCode].map((key) => {
+            const permissionId = permissionIds.get(key);
+            if (!permissionId) throw new Error(`Missing baseline permission: ${key}`);
+            return { roleId, permissionId };
+          });
+        });
+        const existingRolePermissions = await transaction.rolePermission.findMany({
+          where: {
+            roleId: { in: [...roleIds.values()] },
+            permissionId: { in: [...permissionIds.values()] },
+          },
+          select: { roleId: true, permissionId: true },
+        });
+        const existingRolePermissionKeys = new Set(
+          existingRolePermissions.map(
+            ({ roleId, permissionId }) => `${roleId}:${permissionId}`,
+          ),
+        );
+        const missingRolePermissions = expectedRolePermissions.filter(
+          ({ roleId, permissionId }) =>
+            !existingRolePermissionKeys.has(`${roleId}:${permissionId}`),
+        );
+        if (missingRolePermissions.length > 0) {
+          await transaction.rolePermission.createMany({
+            data: missingRolePermissions,
+            skipDuplicates: true,
+          });
         }
 
         const user = await transaction.user.create({
@@ -144,35 +201,28 @@ export class AuthService {
       throw error;
     }
 
-    if (this.mail.isConfigured()) {
-      try {
-        await this.mail.sendVerificationEmail(
-          created.user.email,
-          created.user.fullName,
-          verificationToken,
-        );
-        return {
-          message: 'Account created. Check your email for a verification link.',
-        };
-      } catch (mailError) {
-        this.logger.warn(formatLogEvent({
-          event: 'verification_email_delivery_failed',
-          errorName: mailError instanceof Error ? mailError.name : 'UnknownError',
-        }));
-        // If email delivery has an issue, user is informed to verify
-        return {
-          message: 'Account created. Check your email for a verification link.',
-        };
-      }
-    } else {
-      await this.prisma.user.update({
-        where: { id: created.user.id },
-        data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
-      });
+    if (!this.mail.isConfigured()) {
       return {
-        message: 'Account created successfully! You can now log in.',
+        message:
+          'Account created, but email delivery is not configured. An administrator must configure SMTP before you can verify your email and log in.',
       };
     }
+
+    try {
+      await this.mail.sendVerificationEmail(
+        created.user.email,
+        created.user.fullName,
+        verificationToken,
+      );
+    } catch (mailError) {
+      this.logger.warn(formatLogEvent({
+        event: 'verification_email_delivery_failed',
+        errorName: mailError instanceof Error ? mailError.name : 'UnknownError',
+      }));
+    }
+    return {
+      message: 'Account created. Check your email for a verification link.',
+    };
   }
 
   async verifyEmail(dto: VerificationTokenDto): Promise<{ message: string }> {
@@ -214,9 +264,7 @@ export class AuthService {
 
   async resendVerificationEmail(dto: EmailDto): Promise<{ message: string }> {
     if (!this.mail.isConfigured()) {
-      return {
-        message: 'Email service is not configured. Accounts are automatically verified.',
-      };
+      throw new ServiceUnavailableException('Email delivery is not configured.');
     }
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
@@ -347,14 +395,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
     if (!user.emailVerifiedAt) {
-      if (!this.mail.isConfigured()) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
-        });
-      } else {
-        throw new UnauthorizedException('Please verify your email before logging in.');
-      }
+      throw new UnauthorizedException('Please verify your email before logging in.');
     }
 
     const membership = dto.organizationId
@@ -374,7 +415,17 @@ export class AuthService {
       getApps().find((candidate) => candidate.name === firebaseAppName) ??
       initializeApp({ projectId: firebaseProjectId }, firebaseAppName);
 
-    let decoded: { email?: string; name?: string } | undefined;
+    let decoded:
+      | {
+          email?: string;
+          email_verified?: boolean;
+          name?: string;
+          firebase?: {
+            sign_in_provider?: string;
+            identities?: { email?: string[] };
+          };
+        }
+      | undefined;
     try {
       decoded = await getAuth(app).verifyIdToken(dto.idToken);
     } catch (tokenError: any) {
@@ -386,13 +437,18 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired social authentication token');
     }
 
-    const resolvedEmail =
-      decoded.email ||
-      (
-        decoded as {
-          firebase?: { identities?: { email?: string[] } };
-        }
-      )?.firebase?.identities?.email?.[0];
+    if (decoded.email_verified !== true) {
+      throw new UnauthorizedException(
+        'Social account email is not verified. Verify it with the provider and try again.',
+      );
+    }
+
+    const signInProvider = decoded.firebase?.sign_in_provider;
+    if (!signInProvider || !ALLOWED_SOCIAL_PROVIDERS.has(signInProvider)) {
+      throw new UnauthorizedException('Unsupported social authentication provider');
+    }
+
+    const resolvedEmail = decoded.email;
 
     if (!resolvedEmail) {
       throw new BadRequestException('Social account has no email address associated');
@@ -504,11 +560,29 @@ export class AuthService {
       }
 
       if (!user.emailVerifiedAt) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { emailVerifiedAt: new Date(), emailVerificationTokenHash: null },
+        const verifiedAt = new Date();
+        const replacementHash = await argon2.hash(randomBytes(32).toString('hex'), {
+          type: argon2.argon2id,
+          memoryCost: 19456,
+          timeCost: 2,
+          parallelism: 1,
         });
-        user.emailVerifiedAt = new Date();
+        await this.prisma.$transaction(async (transaction) => {
+          await transaction.user.update({
+            where: { id: user!.id },
+            data: {
+              emailVerifiedAt: verifiedAt,
+              emailVerificationTokenHash: null,
+              emailVerificationExpiresAt: null,
+              passwordHash: replacementHash,
+            },
+          });
+          await transaction.session.updateMany({
+            where: { userId: user!.id, revokedAt: null },
+            data: { revokedAt: verifiedAt },
+          });
+        });
+        user.emailVerifiedAt = verifiedAt;
       }
 
       if (!user.memberships.length) {

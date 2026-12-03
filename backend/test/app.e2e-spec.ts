@@ -20,6 +20,26 @@ describe('Backend E2E Suite (test DB)', () => {
   let invoiceBId = '';
   let invoiceAId = '';
 
+  async function getCsrfHeaders() {
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'http://localhost:3000');
+    expect(csrf.status).toBe(200);
+    const setCookieHeader = csrf.headers['set-cookie'];
+    const cookies = Array.isArray(setCookieHeader)
+      ? setCookieHeader
+      : setCookieHeader
+        ? [setCookieHeader]
+        : [];
+    const cookie = cookies.find((value) => value.startsWith('invoice_studio_csrf='));
+    if (!cookie) throw new Error('CSRF cookie was not issued');
+    return {
+      origin: 'http://localhost:3000',
+      cookie: cookie.split(';')[0]!,
+      token: csrf.body.csrfToken as string,
+    };
+  }
+
   async function registerAndLogin(email: string, orgName: string) {
     createdEmails.push(email);
     const regRes = await request(app.getHttpServer())
@@ -152,9 +172,12 @@ describe('Backend E2E Suite (test DB)', () => {
     });
 
     it('rotates refresh token via POST /api/v1/auth/refresh', async () => {
+      const csrf = await getCsrfHeaders();
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Cookie', refreshCookieA);
+        .set('Origin', csrf.origin)
+        .set('Cookie', [refreshCookieA, csrf.cookie])
+        .set('X-CSRF-Token', csrf.token);
       expect([200, 201]).toContain(res.status);
       expect(res.body.accessToken).toBeTruthy();
       tokenA = res.body.accessToken;
@@ -167,12 +190,16 @@ describe('Backend E2E Suite (test DB)', () => {
       );
       const logoutRes = await request(app.getHttpServer())
         .post('/api/v1/auth/logout')
+        .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${authTemp.accessToken}`);
       expect([200, 201, 204]).toContain(logoutRes.status);
 
+      const csrf = await getCsrfHeaders();
       const refreshAfter = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Cookie', authTemp.refreshCookie);
+        .set('Origin', csrf.origin)
+        .set('Cookie', [authTemp.refreshCookie, csrf.cookie])
+        .set('X-CSRF-Token', csrf.token);
       expect(refreshAfter.status).toBe(401);
     });
   });

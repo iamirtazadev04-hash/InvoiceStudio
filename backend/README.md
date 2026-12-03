@@ -4,7 +4,7 @@ NestJS REST API using TypeScript, PostgreSQL and Prisma.
 
 ## Local setup
 
-1. Use `.env.example` as a reference to configure `.env`; do not overwrite an existing `.env`. Set `DATABASE_URL`, matching PostgreSQL credentials, a private `JWT_ACCESS_SECRET`, and SMTP delivery settings (`MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, and optionally `MAIL_USER`/`MAIL_PASSWORD`). Set `APP_PUBLIC_URL` to the frontend origin used in email links, and include each deployed frontend origin in `CORS_ORIGINS`.
+1. Use `.env.example` as a reference to configure `.env`; do not overwrite an existing `.env`. Set `DATABASE_URL`, matching PostgreSQL credentials, a private `JWT_ACCESS_SECRET`, and SMTP delivery settings (`MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM`, and optionally `MAIL_USER`/`MAIL_PASSWORD`). Set `APP_PUBLIC_URL` to the frontend origin used in email links, and include each deployed frontend origin in `CORS_ORIGINS`. Set `REDIS_URL` to share rate-limit counters across instances; production requires it.
 2. Start local services with `docker compose up -d postgres redis`.
 3. Install packages and generate Prisma Client:
 
@@ -45,7 +45,22 @@ Authenticated routes require a bearer access token. Refresh tokens are only issu
 - The role/permission baseline is seeded during registration and can also be installed using the Prisma seed script.
 - `sent`, `viewed`, and `overdue` are not exposed as manual status changes; those states require delivery, public-view, or scheduled processing, which are not enabled yet.
 
-PDF generation, WhatsApp Cloud API, SMS, Redis-backed jobs, invitation workflows and organization/member administration beyond listing are not implemented yet.
+PDF generation, WhatsApp Cloud API, SMS, Redis-backed jobs, invitation workflows and organization/member administration beyond listing are not implemented yet. Rate limiting uses Redis when `REDIS_URL` is set and falls back to per-instance in-memory storage otherwise; production validation requires `REDIS_URL`.
+
+## Docker
+
+```sh
+docker build -t invoice-studio-backend .
+docker run --env-file .env -p 4000:4000 invoice-studio-backend
+```
+
+Run migrations before starting a new deployment:
+
+```sh
+docker run --env-file .env invoice-studio-backend npx prisma migrate deploy
+```
+
+The image runs `dist/src/app.js`. It does not run migrations or seed data automatically. Set `REDIS_URL` to a reachable Redis instance (use `rediss://` for TLS) and keep SMTP/secret values in environment variables.
 
 ## Tests
 
