@@ -23,6 +23,7 @@ export default function LandingMotion({ children }: LandingMotionProps) {
       let lenisInstance: Lenis | null = null;
       let tickerCallback: ((time: number) => void) | null = null;
       let handleAnchorClick: ((e: MouseEvent) => void) | null = null;
+      let handleScrollToTop: ((e: Event) => void) | null = null;
       const wrapper = containerRef.current;
 
       const init = async () => {
@@ -47,6 +48,14 @@ export default function LandingMotion({ children }: LandingMotionProps) {
         lenisInstance = lenis;
 
         lenis.on("scroll", ScrollTrigger.update);
+        handleScrollToTop = (event: Event) => {
+          event.preventDefault();
+          lenis.scrollTo(0, {
+            duration: 1.1,
+            easing: (t: number) => 1 - Math.pow(1 - t, 3),
+          });
+        };
+        window.addEventListener("invoicestudio:scroll-to-top", handleScrollToTop);
 
         tickerCallback = (time: number) => {
           lenis.raf(time * 1000);
@@ -143,6 +152,12 @@ export default function LandingMotion({ children }: LandingMotionProps) {
         }
         if (handleAnchorClick && wrapper) {
           wrapper.removeEventListener("click", handleAnchorClick);
+        }
+        if (handleScrollToTop) {
+          window.removeEventListener(
+            "invoicestudio:scroll-to-top",
+            handleScrollToTop,
+          );
         }
       };
     },

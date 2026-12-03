@@ -43,7 +43,7 @@ This is the architecture to implement:
 - Use Prisma for application database access and PostgreSQL for persistent product data.
 - Treat the PDFs' Supabase schema, RLS policies, client SDK usage, Next.js route handlers, Supabase migrations, and Vercel-specific operations as **original reference examples only**. Translate the product requirements into NestJS modules, REST endpoints, Prisma models/migrations, and PostgreSQL access controls.
 - The frontend may use Next.js server/client components for presentation and frontend-specific needs, but product backend functionality remains in NestJS.
-- Redis, queues, object storage, deployment provider, and cloud email fallback are **not finalized** merely because some appeared in earlier scaffold requests or the PDFs. Confirm before relying on them as required infrastructure.
+- Redis is used for distributed rate limiting when `REDIS_URL` is configured (production requires it), with an in-memory fallback outside production. Queues, object storage, deployment provider, and cloud email fallback are **not finalized** merely because some appeared in earlier scaffold requests or the PDFs. Confirm before relying on them as required infrastructure.
 
 ### Original reference architecture (not approved for this project)
 
@@ -55,7 +55,7 @@ Keep the following categories distinct:
 
 ### Verified in this workspace
 
-- `backend/` now contains a NestJS application scaffold with environment validation, URI-versioned REST routing, global DTO validation, CORS, Helmet, Swagger in non-production, throttling, and a centralized exception filter.
+- `backend/` now contains a NestJS application scaffold with environment validation, URI-versioned REST routing, global DTO validation, CORS, Helmet, Swagger in non-production, Redis-backed distributed throttling (bounded in-memory fallback outside production; production fails closed with 503 on Redis errors), and a centralized exception filter.
 - `backend/prisma/schema.prisma` contains the initial PostgreSQL models for users, organizations/memberships, roles/permissions, clients, invoice sequences/invoices/items, invoice activity, sessions, invitations, SMTP settings, and notifications. An initial PostgreSQL migration file has been generated but has not been applied to a database.
 - Implemented backend code includes registration, login, refresh-token rotation and logout; Argon2id password hashing; Passport JWT session validation; role/permission guards; workspace listing; organization-scoped client CRUD/search; invoice draft creation/editing, calculation, status validation, numbering and activity records; and a PostgreSQL health route.
 - The invoice calculator uses Prisma Decimal and half-even rounding to four decimal places. Unit tests cover the main discount/tax/shipping/deposit calculation, a half-even tie, and deposit bounds.
@@ -393,7 +393,7 @@ Sequence below adapts the source documents to the approved NestJS architecture. 
 
 1. **Foundation and project configuration (MVP; code present):** Bootstrap, environment validation, REST versioning, CORS/security headers, API docs, Docker/dev workflow, and basic test commands exist. Startup still requires a provisioned PostgreSQL database.
 2. **PostgreSQL and Prisma (MVP; schema/migration present, database pending):** Prisma models, initial migration, client generation, connection lifecycle, decimal strategy, and role seed code exist. The migration and seed have not been run against a database. Decide Redis use separately.
-3. **Authentication and sessions (MVP; implementation pending database verification):** Argon2id registration/login, short-lived JWT access tokens, hashed/rotated refresh tokens in HttpOnly SameSite=Strict cookies, session revocation, DTOs, guards, and route throttling are implemented. Signup creates a workspace and assigns its creator `OWNER`; verification and password recovery are not implemented.
+3. **Authentication and sessions (MVP; implementation present, database-backed release verification pending):** Argon2id registration/login, email verification, password recovery, short-lived JWT access tokens, hashed/rotated refresh tokens in HttpOnly SameSite=Strict cookies, session revocation, DTOs, guards, and route throttling are implemented. Signup creates a workspace and assigns its creator `OWNER`.
 4. **Organizations and RBAC (MVP; partial):** A default owner/admin/member/guest permission map, authorization guards, and workspace listing exist. Member management, invitation acceptance, custom roles, and tenant-boundary integration tests remain.
 5. **Client management (MVP; implementation pending database verification):** Organization-scoped CRUD, soft deletion, search, and DTO validation exist. Frontend autocomplete/quick-save and database-backed integration tests remain.
 6. **Invoice management and calculations (MVP; partial):** Draft create/edit/delete, list/read, Decimal calculations, lifecycle validation, annual per-organization invoice numbering, and invoice activity writes exist. Delivery/view/overdue automation and database-backed integration tests remain.
@@ -418,7 +418,7 @@ Resolve these with the product owner before they become schema/API contracts:
 
 1. Organization versus workspace naming and whether users can belong to multiple organizations.
 2. Final permission matrix, guest visibility, custom roles, role assignment limits, ownership transfer, and organization deletion.
-3. MVP defaults currently implemented: open self-registration creates an owner workspace; access tokens last 15 minutes; refresh tokens last 30 days and rotate in a secure-in-production HttpOnly SameSite=Strict cookie. Confirm these policies, plus verification/recovery, membership invitation, deployment origins, and CSRF requirements, before release.
+3. MVP defaults currently implemented: open self-registration creates an owner workspace; access tokens last 15 minutes; refresh sessions last 7 days and rotate in a secure-in-production HttpOnly SameSite=Strict cookie. Email verification and password recovery are implemented. Confirm these policies, membership invitation, deployment origins, and production rollout settings before release.
 4. MVP calculation defaults are recorded in Section 4.1. Confirm currency locking/defaulting, supported-currency allow-list, display precision, and tax/discount behavior with product acceptance tests.
 5. The current invoice number pattern is `INV-YYYY-000001` with a yearly sequence per organization; deleted numbers are not reused. Confirm whether manual overrides or a different reset policy are required.
 6. Invoice/client snapshot policy and soft-delete/retention behavior for clients, invoices, and immutable/audit history.
@@ -426,7 +426,7 @@ Resolve these with the product owner before they become schema/API contracts:
 8. Public-link token expiry is implemented as a signed 30-day default via `PUBLIC_INVOICE_TOKEN_TTL_SECONDS`; revocation/rotation, storage strategy, privacy, cancelled-invoice access, and invalidation of legacy links still need confirmation.
 9. SMTP retry interpretation (number of total attempts versus retries), provider fallback approval, retry queue/idempotency mechanism, and delivery-status vocabulary.
 10. SMS provider, consent/compliance, pricing, delivery callbacks, and rollout.
-11. Redis/queue/cache/rate-limit use, file/PDF storage provider, deployment/hosting topology, backup/retention targets, and operational SLOs.
+11. Redis is selected for distributed rate limiting; queues/caching/other Redis uses, file/PDF storage provider, deployment/hosting topology, backup/retention targets, and operational SLOs remain unresolved.
 12. `PrismaModule` currently provides the shared Prisma client; the older `DatabaseModule` scaffold remains unused. The current REST prefix/version is `/api/v1`; pagination/error contracts and webhook routes still need product/API decisions.
 
 ## 16. Permanent GitHub Copilot instructions

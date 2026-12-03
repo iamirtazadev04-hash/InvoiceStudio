@@ -183,10 +183,27 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
+    let csrfToken: string;
+    try {
+      const csrfResponse = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
+        method: "GET",
+        credentials: "include",
+      });
+      const csrfPayload: unknown = await csrfResponse.json();
+      if (!csrfResponse.ok || !isRecord(csrfPayload) || typeof csrfPayload.csrfToken !== "string") {
+        throw new Error("Could not establish a secure session refresh.");
+      }
+      csrfToken = csrfPayload.csrfToken;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      throw new Error("Could not establish a secure session refresh.");
+    }
+
     let response: Response;
     try {
       response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: "POST",
+        headers: { "X-CSRF-Token": csrfToken },
         credentials: "include",
       });
     } catch {

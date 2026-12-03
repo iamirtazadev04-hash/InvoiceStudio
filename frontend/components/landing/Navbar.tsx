@@ -48,7 +48,7 @@ export default function Navbar() {
             </a>
             <a
               className="nav-mobile-cta"
-              href="/signup"
+              href="/login"
               onClick={() => setMenuOpen(false)}
             >
               Get Started
@@ -59,7 +59,7 @@ export default function Navbar() {
           <a className="nav-login" href="/login">
             Log In
           </a>
-          <a className="nav-cta button-arrow" href="/signup">
+          <a className="nav-cta button-arrow" href="/login">
             <span>Get Started</span>
             <img src="/figma/arrow.svg" width="13" height="12" alt="" />
           </a>

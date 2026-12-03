@@ -1101,6 +1101,10 @@ button:focus-visible {
     border-color 240ms ease;
 }
 
+.template-card-featured {
+  border-color: rgba(182, 155, 115, 0.6);
+}
+
 .template-card:hover {
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
 }

@@ -1,1 +1,1 @@
-export * from "../../lib/validations/invoice";
+export * from "../../../lib/validations/invoice";

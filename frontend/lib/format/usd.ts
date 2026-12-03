@@ -1,10 +1,5 @@
-export function formatUsdAmount(value: string | number | null | undefined): string {
-  const amount = Number(value);
+import { formatCurrencyAmount } from "./currency";
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(amount) ? amount : 0);
+export function formatUsdAmount(value: string | number | null | undefined): string {
+  return formatCurrencyAmount(value, "USD");
 }

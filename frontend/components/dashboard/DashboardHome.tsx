@@ -145,7 +145,7 @@ function numericValue(value: string | number | null | undefined): number {
 
 function deriveDashboardStats(invoices: InvoiceSummary[]): DashboardStats {
   const now = new Date();
-  const zero = { amount: 0, count: 0 };
+  const zero = { amount: 0, count: 0, byCurrency: {} as Record<string, number> };
   const stats: DashboardStats = {
     currency: invoices.find((invoice) => invoice.currency)?.currency ?? "USD",
     totalReceivables: { ...zero },
@@ -164,6 +164,8 @@ function deriveDashboardStats(invoices: InvoiceSummary[]): DashboardStats {
         paidAt.getUTCFullYear() === now.getUTCFullYear() &&
         paidAt.getUTCMonth() === now.getUTCMonth()
       ) {
+        const currency = (invoice.currency || "USD").toUpperCase();
+        stats.paidThisMonth.byCurrency![currency] = (stats.paidThisMonth.byCurrency![currency] ?? 0) + numericValue(invoice.totalAmount);
         stats.paidThisMonth.amount += numericValue(invoice.totalAmount);
         stats.paidThisMonth.count += 1;
       }
@@ -172,13 +174,17 @@ function deriveDashboardStats(invoices: InvoiceSummary[]): DashboardStats {
     if (invoice.status === "CANCELLED") continue;
 
     const balance = numericValue(invoice.balanceDue);
+    const currency = (invoice.currency || "USD").toUpperCase();
+    stats.totalReceivables.byCurrency![currency] = (stats.totalReceivables.byCurrency![currency] ?? 0) + balance;
     stats.totalReceivables.amount += balance;
     stats.totalReceivables.count += 1;
 
     if (invoice.status === "OVERDUE") {
+      stats.overdueAccounts.byCurrency![currency] = (stats.overdueAccounts.byCurrency![currency] ?? 0) + balance;
       stats.overdueAccounts.amount += balance;
       stats.overdueAccounts.count += 1;
     } else {
+      stats.pendingInvoices.byCurrency![currency] = (stats.pendingInvoices.byCurrency![currency] ?? 0) + numericValue(invoice.totalAmount);
       stats.pendingInvoices.amount += numericValue(invoice.totalAmount);
       stats.pendingInvoices.count += 1;
     }
@@ -589,21 +595,25 @@ export default function DashboardHome() {
       {
         label: "Total receivables",
         value: resolvedStats.totalReceivables.amount,
+        byCurrency: resolvedStats.totalReceivables.byCurrency ?? {},
         icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
         label: "Paid this month",
         value: resolvedStats.paidThisMonth.amount,
+        byCurrency: resolvedStats.paidThisMonth.byCurrency ?? {},
         icon: "/figma/dashboard/metric-paid.svg",
       },
       {
         label: "Pending invoices",
         value: resolvedStats.pendingInvoices.amount,
+        byCurrency: resolvedStats.pendingInvoices.byCurrency ?? {},
         icon: "/figma/dashboard/metric-pending.svg",
       },
       {
         label: "Overdue accounts",
         value: resolvedStats.overdueAccounts.amount,
+        byCurrency: resolvedStats.overdueAccounts.byCurrency ?? {},
         icon: "/figma/dashboard/metric-overdue.svg",
       },
     ].map((metric) => ({ ...metric, currency }));
@@ -756,7 +766,11 @@ export default function DashboardHome() {
                   </span>
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
-                <strong>{amount(metric.value, metric.currency)}</strong>
+                <strong>{Object.keys(metric.byCurrency ?? {}).length > 0
+                  ? Object.entries(metric.byCurrency ?? {}).map(([currency, value]) => (
+                    <span key={currency} className="dash-metric-currency">{amount(value, currency)}</span>
+                  ))
+                  : amount(metric.value, metric.currency)}</strong>
               </article>
             ))}
           </section>
