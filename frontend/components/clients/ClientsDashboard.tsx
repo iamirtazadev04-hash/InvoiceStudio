@@ -23,6 +23,7 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import { useToast } from "../ui/ToastProvider";
 
 const PAGE_SIZE = 10;
 
@@ -236,7 +237,7 @@ export default function ClientsDashboard() {
   const [deleteError, setDeleteError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
+  const showToast = useToast();
 
   const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -353,12 +354,6 @@ export default function ClientsDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
-  useEffect(() => {
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target as HTMLElement | null;
       if (!target?.closest("[data-client-menu]")) setOpenMenuId(null);
@@ -456,22 +451,24 @@ export default function ClientsDashboard() {
     try {
       if (modalMode === "edit" && selectedClient) {
         await updateClient(selectedClient.id, dto);
-        setToast("Client updated.");
+        showToast("Client updated successfully.", { type: "success", duration: 3500 });
       } else {
         await createClient(dto);
         setSearchQuery("");
         setDebouncedSearch("");
         setStatusFilter("ALL");
         setPage(1);
-        setToast("Client added.");
+        showToast("Client created successfully.", { type: "success", duration: 3500 });
       }
       setModalMode(null);
       setSelectedClient(null);
       setRetryKey((key) => key + 1);
     } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : "Could not save the client. Please retry.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not save the client. Please retry.";
+      setFormError(message);
+      showToast(message, { type: "error", duration: 3500 });
     } finally {
       setIsSaving(false);
     }
@@ -493,7 +490,10 @@ export default function ClientsDashboard() {
     setOpenMenuId(null);
     const recipient = client.email?.trim() ?? "";
     if (!recipient) {
-      setToast("Add an email address before sending a statement.");
+      showToast("Add an email address before sending a statement.", {
+        type: "warning",
+        duration: 3500,
+      });
       return;
     }
     const subject = `Account statement for ${client.name}`;
@@ -520,14 +520,19 @@ export default function ClientsDashboard() {
     try {
       await deleteClient(deleteTarget.id);
       setDeleteTarget(null);
-      setToast(deleteAction === "archive" ? "Client archived." : "Client deleted.");
+      showToast(
+        deleteAction === "archive"
+          ? "Client archived successfully."
+          : "Client deleted successfully.",
+        { type: "success", duration: 3500 },
+      );
       setRetryKey((key) => key + 1);
     } catch (error) {
-      setDeleteError(
-        error instanceof Error
-          ? error.message
-          : `Could not ${deleteAction} the client. Please retry.`,
-      );
+      const message = error instanceof Error
+        ? error.message
+        : `Could not ${deleteAction} the client. Please retry.`;
+      setDeleteError(message);
+      showToast(message, { type: "error", duration: 3500 });
     } finally {
       setIsDeleting(false);
     }
@@ -535,7 +540,10 @@ export default function ClientsDashboard() {
 
   function handleExport() {
     if (loading || loadError || clients.length === 0) {
-      setToast("No clients to export yet.");
+      showToast("There are no clients to export yet.", {
+        type: "warning",
+        duration: 3500,
+      });
       return;
     }
     const escape = (value: string | number | null | undefined) =>
@@ -578,7 +586,10 @@ export default function ClientsDashboard() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setToast("Client directory exported.");
+    showToast("Client directory exported successfully.", {
+      type: "success",
+      duration: 3500,
+    });
   }
 
   const readOnly = modalMode === "view";
@@ -979,7 +990,6 @@ export default function ClientsDashboard() {
         </div>
       ) : null}
 
-      {toast ? <div className={styles.toast} role="status">{toast}</div> : null}
     </div>
   );
 }

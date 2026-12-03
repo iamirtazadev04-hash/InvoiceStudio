@@ -23,6 +23,7 @@ import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 type SettingsForm = {
   businessName: string;
@@ -153,6 +154,7 @@ function validateForm(form: SettingsForm): Record<string, string> {
 export default function SettingsDashboard() {
   const router = useRouter();
   const confirm = useConfirmation();
+  const showToast = useToast();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -173,7 +175,6 @@ export default function SettingsDashboard() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pageLoading, setPageLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const normalizedRole = userRole.toLowerCase();
@@ -292,7 +293,6 @@ export default function SettingsDashboard() {
 
     setFieldErrors({});
     setErrorMessage(null);
-    setSavedNotice(false);
     setIsSaving(true);
 
     try {
@@ -318,15 +318,16 @@ export default function SettingsDashboard() {
       const nextForm = formFromSettings(response, finalBusinessName);
       setForm(nextForm);
       setSavedForm(nextForm);
-      setSavedNotice(true);
-      window.setTimeout(() => setSavedNotice(false), 3000);
+      showToast("Settings saved successfully.", { type: "success" });
     } catch (error) {
       if (error instanceof SessionExpiredError) {
         clearAuthSession();
         router.replace("/login");
         return;
       }
-      setErrorMessage(error instanceof Error ? error.message : "Could not save settings.");
+      const message = error instanceof Error ? error.message : "Could not save settings.";
+      setErrorMessage(message);
+      showToast(message, { type: "error" });
     } finally {
       setIsSaving(false);
     }
@@ -352,7 +353,6 @@ export default function SettingsDashboard() {
     setForm(savedForm);
     setFieldErrors({});
     setErrorMessage(null);
-    setSavedNotice(false);
   }
 
   async function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
@@ -475,25 +475,6 @@ export default function SettingsDashboard() {
                 }}
               >
                 This workspace is read-only for your role. You can view settings but cannot save changes.
-              </div>
-            ) : null}
-
-            {savedNotice ? (
-              <div
-                style={{
-                  marginTop: "16px",
-                  padding: "10px 16px",
-                  borderRadius: "8px",
-                  background: "rgba(34, 197, 94, 0.15)",
-                  border: "1px solid rgba(34, 197, 94, 0.35)",
-                  color: "#4ade80",
-                  fontSize: "13px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                <span>Settings saved successfully.</span>
               </div>
             ) : null}
 
