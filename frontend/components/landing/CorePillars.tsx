@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import {
   revealItemVariants,
+  revealVariants,
   staggerVariants,
 } from "../../animations/variants/landing";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
@@ -94,8 +95,8 @@ export default function CorePillars() {
       id="features"
       initial={shouldReduceMotion ? false : "hidden"}
       whileInView="visible"
-      viewport={{ once: true, amount: 0.25 }}
-      variants={revealItemVariants}
+      viewport={{ once: true, amount: 0.18 }}
+      variants={revealVariants}
     >
       <h2 className="pillars-title">
         <span>CORE VALUE</span> PILLARS

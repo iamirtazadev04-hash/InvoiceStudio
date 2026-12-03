@@ -56,12 +56,17 @@ export default function LandingMotion({ children }: LandingMotionProps) {
 
         handleAnchorClick = (e: MouseEvent) => {
           const target = (e.target as HTMLElement).closest<HTMLAnchorElement>(
-            'a[href^="#"]'
+            'a[href*="#"]'
           );
           if (!target) return;
-          const href = target.getAttribute("href");
-          if (!href || href === "#") return;
-          const targetEl = document.querySelector<HTMLElement>(href);
+          const targetUrl = new URL(target.href, window.location.href);
+          if (
+            !targetUrl.hash ||
+            targetUrl.origin !== window.location.origin ||
+            targetUrl.pathname !== window.location.pathname ||
+            targetUrl.search !== window.location.search
+          ) return;
+          const targetEl = document.getElementById(targetUrl.hash.slice(1));
           if (!targetEl) return;
 
           e.preventDefault();
@@ -85,7 +90,11 @@ export default function LandingMotion({ children }: LandingMotionProps) {
               }
             },
           });
-          window.history.pushState(null, "", href);
+          window.history.pushState(
+            null,
+            "",
+            `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
+          );
         };
 
         wrapper?.addEventListener("click", handleAnchorClick);
