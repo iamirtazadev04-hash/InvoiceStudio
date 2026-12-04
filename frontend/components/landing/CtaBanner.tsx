@@ -13,7 +13,7 @@ export default function CtaBanner() {
       id="create"
       initial={reduceMotion ? false : "hidden"}
       whileInView="visible"
-      viewport={{ once: true, amount: 0.5 }}
+      viewport={{ once: true, amount: 0.25 }}
       variants={revealVariants}
     >
       <div className="cta-copy">

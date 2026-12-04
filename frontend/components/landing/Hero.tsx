@@ -16,24 +16,32 @@ import {
 
 function InvoiceCard({
   variant,
-  date,
-  amount,
-  taxAmount,
   delay,
   reduceMotion,
-  billedTo = "Client",
 }: {
   variant: "light" | "cream";
-  date: string;
-  amount: number;
-  taxAmount: number;
   delay: number;
   reduceMotion: boolean;
-  billedTo?: string;
 }) {
   const { rotateX, rotateY, onPointerMove, onPointerLeave } = usePointerTilt(3);
-  const total = amount + taxAmount;
-  const formatAmount = (value: number) => value.toLocaleString("en-US");
+  const invoice =
+    variant === "cream"
+      ? {
+          brand: "INVOICE STUDIO",
+          reference: "#INV-0082",
+          tagline: "THE NEVON ECOSYSTEM",
+          date: "02 Nov 2026",
+          description: "UI Redesign",
+          amount: "3,500",
+        }
+      : {
+          brand: "INVOICE",
+          reference: null,
+          tagline: "THE NEVON",
+          date: "09 Nov 2026",
+          description: "Product",
+          amount: "2,300",
+        };
 
   return (
     <motion.div
@@ -49,18 +57,19 @@ function InvoiceCard({
       onPointerLeave={onPointerLeave}
     >
       <div className="hero-invoice-head">
-        <strong>Invoice XD</strong>
-        {variant === "cream" && <span>INV #</span>}
-        <small>YOUR BUSINESS</small>
+        <strong>{invoice.brand}</strong>
+        {invoice.reference && <span>{invoice.reference}</span>}
+        <small>{invoice.tagline}</small>
       </div>
       <strong className="hero-invoice-title">Invoice</strong>
       <div className="hero-invoice-meta" suppressHydrationWarning>
         <span>
-          <strong suppressHydrationWarning>{billedTo}</strong>
+          <small>BILLED TO</small>
+          <strong>Acme Corp.</strong>
         </span>
         <span>
           <small>DATE</small>
-          <strong suppressHydrationWarning>{date}</strong>
+          <strong>{invoice.date}</strong>
         </span>
       </div>
       <div className="hero-invoice-line hero-invoice-column">
@@ -68,16 +77,16 @@ function InvoiceCard({
         <span>AMOUNT</span>
       </div>
       <div className="hero-invoice-line">
-        <span>Item</span>
-        <strong>{formatAmount(amount)}</strong>
+        <span>{invoice.description}</span>
+        <strong>{invoice.amount}</strong>
       </div>
       <div className="hero-invoice-line">
-        <span>Tax (10%)</span>
-        <strong>{formatAmount(taxAmount)}</strong>
+        <span>Tax</span>
+        <strong>Calculated</strong>
       </div>
       <div className="hero-invoice-total">
         <span>Total Due</span>
-        <strong>{formatAmount(total)}</strong>
+        <strong>{invoice.amount}</strong>
       </div>
     </motion.div>
   );
@@ -171,17 +180,11 @@ export default function Hero() {
           <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />
           <InvoiceCard
             variant="cream"
-            date="—"
-            amount={0}
-            taxAmount={0}
             delay={0.4}
             reduceMotion={reduceMotion}
           />
           <InvoiceCard
             variant="light"
-            date="—"
-            amount={0}
-            taxAmount={0}
             delay={0.32}
             reduceMotion={reduceMotion}
           />

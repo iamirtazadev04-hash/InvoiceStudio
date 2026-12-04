@@ -1227,23 +1227,6 @@
   cursor: not-allowed;
 }
 
-.deleteWarningToast {
-  font-size: 11.5px;
-  color: #e09f67;
-  background: rgba(224, 159, 103, 0.12);
-  border: 1px solid rgba(224, 159, 103, 0.25);
-  border-radius: 6px;
-  padding: 6px 12px;
-  margin-top: 4px;
-  align-self: flex-start;
-  animation: fadeIn 0.2s ease-in;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 .btnAddItem {
   align-self: flex-start;
   display: inline-flex;

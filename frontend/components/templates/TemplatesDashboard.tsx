@@ -15,6 +15,7 @@ import AppProfileMenu from "../layout/AppProfileMenu";
 import TemplateInvoicePreview from "./TemplateInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
 import { isInvoiceTemplateId, type InvoiceTemplateId } from "../../lib/invoice/theme";
+import { useToast } from "../ui/ToastProvider";
 
 interface TemplateItem {
   id: InvoiceTemplateId;
@@ -59,6 +60,7 @@ const TEMPLATES: TemplateItem[] = [
 
 export default function TemplatesDashboard() {
   const router = useRouter();
+  const showToast = useToast();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -170,7 +172,9 @@ export default function TemplatesDashboard() {
   async function handleSaveBrandName() {
     if (isBrandingSaving) return;
     if (!organizationId || !canEditBrandName) {
-      setBrandingError("You do not have permission to edit this workspace name.");
+      const message = "You do not have permission to edit this workspace name.";
+      setBrandingError(message);
+      showToast(message, { type: "error" });
       return;
     }
 
@@ -183,10 +187,13 @@ export default function TemplatesDashboard() {
       setBrandTagline(saved.brandTagline);
       setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
+      showToast("Workspace branding saved successfully.", { type: "success" });
     } catch (error: unknown) {
-      setBrandingError(
-        error instanceof Error ? error.message : "Could not save workspace branding.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not save workspace branding.";
+      setBrandingError(message);
+      showToast(message, { type: "error" });
     } finally {
       setIsBrandingSaving(false);
     }

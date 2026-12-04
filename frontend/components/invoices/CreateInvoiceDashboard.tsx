@@ -46,6 +46,7 @@ import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../.
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 interface ClientOption {
   id: string;
@@ -453,6 +454,7 @@ function CustomSelect({ id, ariaLabel, value, options, open, onToggle, onSelect 
 export default function CreateInvoiceDashboard() {
   const router = useRouter();
   const confirm = useConfirmation();
+  const showToast = useToast();
   const searchParams = useSearchParams();
   const requestedTemplateKey = searchParams.get("template");
   const requestedTemplateSchema = isInvoiceTemplateId(requestedTemplateKey)
@@ -952,7 +954,11 @@ export default function CreateInvoiceDashboard() {
           });
           createdId = created.id;
         } catch (err) {
-          setClientCreationError(err instanceof Error ? err.message : "Could not create client on the server.");
+          const message = err instanceof Error
+            ? err.message
+            : "Could not create client on the server.";
+          setClientCreationError(message);
+          showToast(message, { type: "error" });
           return;
         }
       }
@@ -972,6 +978,7 @@ export default function CreateInvoiceDashboard() {
       setClientEmail(newClient.email);
       setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
       closeNewClientModal(true);
+      showToast("Client created successfully.", { type: "success" });
     } finally {
       setIsCreatingClient(false);
     }
@@ -1196,13 +1203,13 @@ export default function CreateInvoiceDashboard() {
     ]);
   }
 
-  const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
-
   function handleRemoveItem(id: string) {
     clearTemplateFieldError("items");
     if (items.length <= 1) {
-      setDeleteWarning("At least one item is required");
-      setTimeout(() => setDeleteWarning(null), 2000);
+      showToast("At least one invoice item is required.", {
+        type: "warning",
+        duration: 2000,
+      });
       return;
     }
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -1237,6 +1244,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   async function handleSaveDraft(values: InvoiceFormValues) {
+    const isUpdatingDraft = Boolean(invoiceId);
     setFormError("");
     setTemplateFieldErrors({});
     setItemsSubmitted(true);
@@ -1391,7 +1399,9 @@ export default function CreateInvoiceDashboard() {
         setInvoiceStatus("DRAFT");
         window.dispatchEvent(new Event("invoice-data-changed"));
       } catch (error) {
-        setFormError(error instanceof Error ? error.message : "Could not save invoice locally.");
+        const message = error instanceof Error ? error.message : "Could not save invoice locally.";
+        setFormError(message);
+        showToast(message, { type: "error" });
         setIsSaving(false);
         return;
       }
@@ -1458,8 +1468,11 @@ export default function CreateInvoiceDashboard() {
         if (error instanceof InvoiceApiError && error.status === 409) {
           setError("invoiceNumber", { type: "duplicate", message: error.message });
           setFormError("Please choose a different invoice number.");
+          showToast("Please choose a different invoice number.", { type: "error" });
         } else {
-          setFormError(error instanceof Error ? error.message : "Failed to save invoice.");
+          const message = error instanceof Error ? error.message : "Failed to save invoice.";
+          setFormError(message);
+          showToast(message, { type: "error" });
         }
         setIsSaving(false);
         return;
@@ -1470,6 +1483,9 @@ export default function CreateInvoiceDashboard() {
     setSavedDigest(currentDigest);
     setIsSaved(true);
     setIsSaving(false);
+    showToast(isUpdatingDraft ? "Invoice updated successfully." : "Invoice created successfully.", {
+      type: "success",
+    });
   }
 
   function formatDate(dStr: string) {
@@ -1966,11 +1982,6 @@ export default function CreateInvoiceDashboard() {
                     <span>+ Add another item</span>
                   </button>
 
-                  {deleteWarning && (
-                    <div className={styles.deleteWarningToast} role="alert">
-                      {deleteWarning}
-                    </div>
-                  )}
                 </div>
                 {templateFieldErrors.items ? <span className={styles.fieldError} role="alert">{templateFieldErrors.items}</span> : null}
 
