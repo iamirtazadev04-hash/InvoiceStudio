@@ -150,6 +150,10 @@ export interface InvoiceTemplateValidationOptions {
   allowMissingInvoiceNumber?: boolean;
 }
 
+export interface InvoiceTemplateValidationOptions {
+  allowMissingInvoiceNumber?: boolean;
+}
+
 export function validateInvoiceTemplateData(
   templateId: unknown,
   payload: Record<string, unknown>,

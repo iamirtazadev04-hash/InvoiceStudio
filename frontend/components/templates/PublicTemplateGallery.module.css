@@ -1,6 +1,6 @@
 .page {
   min-height: 100vh;
-  padding: 0 0 60px;
+  padding: 28px 24px 64px;
   background-color: var(--page, #171615);
   color: var(--ink, #f2ede4);
   color-scheme: dark;
@@ -32,18 +32,23 @@
   outline-offset: 3px;
 }
 
-.top {
-  width: min(calc(100% - 48px), 1140px);
-  margin-inline: auto;
-  padding: 28px 0 20px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bar);
-}
-
-.wrap {
+.galleryCard {
   width: min(100%, 1180px);
   margin: 0 auto;
-  padding: 0 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bar);
+  box-shadow: var(--shadow);
+}
+
+.top {
+  padding: 28px 28px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.templatesSection {
+  padding: 26px 28px 30px;
 }
 
 .title {
@@ -114,13 +119,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 22px;
-  padding-top: 24px;
-}
-
-@media (min-width: 1024px) {
-  .grid {
-    width: calc(100% + 12px);
-  }
 }
 
 .card {
@@ -249,6 +247,22 @@
 }
 
 @media (max-width: 760px) {
+  .page {
+    padding: 20px 16px 48px;
+  }
+
+  .galleryCard {
+    border-radius: 14px;
+  }
+
+  .top {
+    padding: 22px 18px 18px;
+  }
+
+  .templatesSection {
+    padding: 20px 18px 24px;
+  }
+
   .modal {
     padding: 12px;
   }

@@ -285,7 +285,7 @@ export default function HelpDashboard() {
     setContactSubject("");
     setContactMessage("");
     setShowContactModal(false);
-    showToast("Your email draft is ready to send.", {
+    showToast("Email draft is ready. Review and send it in your email app.", {
       type: "info",
     });
   }

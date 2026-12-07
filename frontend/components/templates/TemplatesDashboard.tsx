@@ -143,7 +143,7 @@ export default function TemplatesDashboard() {
     if (!organizationId || !canEditBrandName) {
       const message = "You do not have permission to edit this workspace name.";
       setBrandingError(message);
-      showToast("You do not have permission to edit.", { type: "error" });
+      showToast(message, { type: "error" });
       return;
     }
 
@@ -156,7 +156,7 @@ export default function TemplatesDashboard() {
       setBrandTagline(saved.brandTagline);
       setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
-      showToast("Workspace branding has been saved successfully.", { type: "success" });
+      showToast("Workspace branding saved successfully.", { type: "success" });
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message

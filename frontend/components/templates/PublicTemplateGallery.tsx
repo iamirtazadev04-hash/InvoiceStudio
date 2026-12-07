@@ -85,8 +85,8 @@ export default function PublicTemplateGallery() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.top}>
-        <div className={styles.wrap}>
+      <div className={styles.galleryCard}>
+        <header className={styles.top}>
           <h1 className={styles.title}>Invoice template gallery</h1>
           <p className={styles.subtitle}>
             Every template shares one structure. A layout changes the arrangement, a theme changes color and type.
@@ -128,42 +128,42 @@ export default function PublicTemplateGallery() {
           <p className={styles.count} role="status" aria-live="polite">
             {filteredTemplates.length} of {TEMPLATES.length} templates
           </p>
-        </div>
-      </header>
+        </header>
 
-      <section className={styles.wrap} aria-label="Invoice templates">
-        {filteredTemplates.length > 0 ? (
-          <div className={styles.grid}>
-            {filteredTemplates.map((template) => (
-              <button
-                key={template.id}
-                type="button"
-                className={styles.card}
-                aria-label={`Preview ${template.name}`}
-                onClick={() => openPreview(template)}
-              >
-                <div className={styles.thumbnail}>
-                  <GalleryInvoicePreview
-                    layout={template.layout}
-                    primaryColor={template.primary}
-                    secondaryColor={template.secondary}
-                    fontFamily={template.font}
-                    decorative
-                  />
-                </div>
-                <span className={styles.meta}>
-                  <span className={styles.name}>{template.name}</span>
-                  <span className={styles.tag}>{template.style}, {template.color}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className={styles.empty} role="status">
-            No templates match these filters. Clear a filter to see more.
-          </p>
-        )}
-      </section>
+        <section className={styles.templatesSection} aria-label="Invoice templates">
+          {filteredTemplates.length > 0 ? (
+            <div className={styles.grid}>
+              {filteredTemplates.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  className={styles.card}
+                  aria-label={`Preview ${template.name}`}
+                  onClick={() => openPreview(template)}
+                >
+                  <div className={styles.thumbnail}>
+                    <GalleryInvoicePreview
+                      layout={template.layout}
+                      primaryColor={template.primary}
+                      secondaryColor={template.secondary}
+                      fontFamily={template.font}
+                      decorative
+                    />
+                  </div>
+                  <span className={styles.meta}>
+                    <span className={styles.name}>{template.name}</span>
+                    <span className={styles.tag}>{template.style}, {template.color}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.empty} role="status">
+              No templates match these filters. Clear a filter to see more.
+            </p>
+          )}
+        </section>
+      </div>
 
       <dialog
         ref={dialogRef}

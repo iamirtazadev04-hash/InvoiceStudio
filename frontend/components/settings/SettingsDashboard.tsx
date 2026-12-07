@@ -318,7 +318,7 @@ export default function SettingsDashboard() {
       const nextForm = formFromSettings(response, finalBusinessName);
       setForm(nextForm);
       setSavedForm(nextForm);
-      showToast("Your settings have been saved successfully.", { type: "success" });
+      showToast("Settings saved successfully.", { type: "success" });
     } catch (error) {
       if (error instanceof SessionExpiredError) {
         clearAuthSession();
@@ -353,7 +353,6 @@ export default function SettingsDashboard() {
     setForm(savedForm);
     setFieldErrors({});
     setErrorMessage(null);
-    showToast("Settings changes discarded.", { type: "info" });
   }
 
   async function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {

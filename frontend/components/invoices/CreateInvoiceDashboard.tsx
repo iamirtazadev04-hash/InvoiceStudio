@@ -984,7 +984,7 @@ export default function CreateInvoiceDashboard() {
       setClientEmail(newClient.email);
       setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
       closeNewClientModal(true);
-      showToast("Client has been created successfully.", { type: "success" });
+      showToast("Client created successfully.", { type: "success" });
     } finally {
       setIsCreatingClient(false);
     }
@@ -1215,7 +1215,7 @@ export default function CreateInvoiceDashboard() {
   function handleRemoveItem(id: string) {
     clearTemplateFieldError("items");
     if (items.length <= 1) {
-      showToast("Please add at least one invoice item.", {
+      showToast("At least one invoice item is required.", {
         type: "warning",
         duration: 2000,
       });
@@ -1492,7 +1492,7 @@ export default function CreateInvoiceDashboard() {
     setSavedDigest(currentDigest);
     setIsSaved(true);
     setIsSaving(false);
-    showToast(isUpdatingDraft ? "Invoice has been updated successfully." : "Invoice has been created successfully.", {
+    showToast(isUpdatingDraft ? "Invoice updated successfully." : "Invoice created successfully.", {
       type: "success",
     });
   }

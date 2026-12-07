@@ -390,8 +390,8 @@ export default function DashboardHome() {
     } catch {}
 
     const successMessage = newStatus === "CANCELLED"
-      ? "Invoice has been cancelled successfully."
-      : `Invoice status updated to ${statusLabel(newStatus).toLowerCase()}.`;
+      ? "Invoice cancelled successfully. It now appears under Cancelled."
+      : `Invoice status changed to ${statusLabel(newStatus).toLowerCase()} successfully.`;
 
     if (!getAccessToken() || previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
       showToast(successMessage, { type: "success", duration: 4800 });
@@ -416,7 +416,7 @@ export default function DashboardHome() {
           );
         } catch {}
       }
-      showToast("Could not update invoice status.", {
+      showToast("Invoice status could not be updated. Please try again.", {
         type: "error",
         duration: 4800,
       });
@@ -443,7 +443,7 @@ export default function DashboardHome() {
       }
     } catch {}
     setOpenMenuInvoiceId(null);
-    showToast("Invoice has been deleted successfully.", { type: "success", duration: 4800 });
+    showToast("Invoice deleted successfully.", { type: "success", duration: 4800 });
   }
 
   function handleShareWhatsApp(invoice: InvoiceSummary) {
@@ -465,7 +465,7 @@ export default function DashboardHome() {
       : `https://wa.me/?text=${text}`;
     window.open(url, "_blank", "noopener,noreferrer");
     showToast(
-      "WhatsApp opened. Please attach PDF manually.",
+      "WhatsApp opened. No PDF is attached; review and send the message manually.",
       { type: "info", duration: 4800 },
     );
   }

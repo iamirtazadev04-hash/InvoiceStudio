@@ -840,11 +840,11 @@ button:focus-visible {
 .builder-section {
   position: relative;
   display: grid;
-  width: min(1280px, calc(100% - 48px));
+  width: min(1344px, calc(100% - 48px));
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(40px, 5vw, 72px);
-  margin: 88px auto 0;
+  margin: 96px auto 0;
   scroll-margin-top: 112px;
 }
 

@@ -451,14 +451,14 @@ export default function ClientsDashboard() {
     try {
       if (modalMode === "edit" && selectedClient) {
         await updateClient(selectedClient.id, dto);
-        showToast("Client has been updated successfully.", { type: "success", duration: 3500 });
+        showToast("Client updated successfully.", { type: "success", duration: 3500 });
       } else {
         await createClient(dto);
         setSearchQuery("");
         setDebouncedSearch("");
         setStatusFilter("ALL");
         setPage(1);
-        showToast("Client has been created successfully.", { type: "success", duration: 3500 });
+        showToast("Client created successfully.", { type: "success", duration: 3500 });
       }
       setModalMode(null);
       setSelectedClient(null);
@@ -490,7 +490,7 @@ export default function ClientsDashboard() {
     setOpenMenuId(null);
     const recipient = client.email?.trim() ?? "";
     if (!recipient) {
-      showToast("Please add an email address first.", {
+      showToast("Add an email address before sending a statement.", {
         type: "warning",
         duration: 3500,
       });
@@ -522,8 +522,8 @@ export default function ClientsDashboard() {
       setDeleteTarget(null);
       showToast(
         deleteAction === "archive"
-          ? "Client has been archived successfully."
-          : "Client has been deleted successfully.",
+          ? "Client archived successfully."
+          : "Client deleted successfully.",
         { type: "success", duration: 3500 },
       );
       setRetryKey((key) => key + 1);
@@ -586,7 +586,7 @@ export default function ClientsDashboard() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showToast("Clients have been exported successfully.", {
+    showToast("Client directory exported successfully.", {
       type: "success",
       duration: 3500,
     });

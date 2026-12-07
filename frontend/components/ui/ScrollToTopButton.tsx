@@ -9,7 +9,6 @@ const SHOW_AFTER = 320;
 export default function ScrollToTopButton() {
   const pathname = usePathname();
   const scrollContainerRef = useRef<HTMLElement | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -31,10 +30,6 @@ export default function ScrollToTopButton() {
 
     return () => {
       scrollTarget.removeEventListener("scroll", updateVisibility);
-      if (animationFrameRef.current !== null) {
-        window.cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
       scrollContainerRef.current = null;
     };
   }, [pathname]);
@@ -47,37 +42,7 @@ export default function ScrollToTopButton() {
 
     const scrollTarget =
       scrollContainerRef.current ?? document.scrollingElement;
-    if (!scrollTarget) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    if (animationFrameRef.current !== null) {
-      window.cancelAnimationFrame(animationFrameRef.current);
-    }
-
-    const startTop = scrollTarget.scrollTop;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      scrollTarget.scrollTop = 0;
-      animationFrameRef.current = null;
-      return;
-    }
-
-    const startTime = performance.now();
-    const duration = Math.min(900, Math.max(450, startTop * 0.25));
-    const animate = (time: number) => {
-      const progress = Math.min((time - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      scrollTarget.scrollTop = progress === 1 ? 0 : startTop * (1 - eased);
-
-      if (progress < 1) {
-        animationFrameRef.current = window.requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-      }
-    };
-
-    animationFrameRef.current = window.requestAnimationFrame(animate);
+    if (scrollTarget) scrollTarget.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
