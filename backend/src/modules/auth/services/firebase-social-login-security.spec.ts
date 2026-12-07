@@ -24,15 +24,23 @@ import { AuthService } from './auth.service';
 
 describe('Firebase social login token verification', () => {
   const mockVerifyIdToken = jest.fn();
-  const mockPrisma = {
+  const mockPrisma: any = {
     user: { findUnique: jest.fn() },
     session: { create: jest.fn().mockResolvedValue({ id: 'session-1' }) },
+    organizationMember: {
+      findMany: jest.fn().mockResolvedValue([{ organizationId: 'org-1' }]),
+    },
+    withUser: jest.fn((_userId: string, callback: (tx: any) => any) => callback(mockPrisma)),
+    withOrganization: jest.fn(
+      (_organizationId: string, _userId: string | undefined, callback: (tx: any) => any) =>
+        callback(mockPrisma),
+    ),
   };
   const mockJwt = { signAsync: jest.fn().mockResolvedValue('signed-access-token') };
   const mockConfig = {
     firebaseProjectId: 'invoice-studio-test',
     accessTokenTtlSeconds: 900,
-    refreshTokenTtlDays: 30,
+    refreshTokenTtlDays: 7,
   };
   const mockMail = { isConfigured: jest.fn().mockReturnValue(false) };
   const request = { ip: '127.0.0.1', userAgent: 'jest' };
@@ -82,7 +90,12 @@ describe('Firebase social login token verification', () => {
   });
 
   it('accepts verified Firebase claims and creates a session', async () => {
-    mockVerifyIdToken.mockResolvedValue({ email: 'user@example.com', name: 'Verified User' });
+    mockVerifyIdToken.mockResolvedValue({
+      email: 'user@example.com',
+      email_verified: true,
+      name: 'Verified User',
+      firebase: { sign_in_provider: 'google.com' },
+    });
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'user-1',
       email: 'user@example.com',
@@ -94,7 +107,7 @@ describe('Firebase social login token verification', () => {
 
     const result = await service.socialLogin({ idToken: 'valid-firebase-id-token' } as any, request);
 
-    expect(mockVerifyIdToken).toHaveBeenCalledWith('valid-firebase-id-token');
+    expect(mockVerifyIdToken).toHaveBeenCalledWith('valid-firebase-id-token', true);
     expect(result.accessToken).toBe('signed-access-token');
     expect(mockPrisma.session.create).toHaveBeenCalled();
   });

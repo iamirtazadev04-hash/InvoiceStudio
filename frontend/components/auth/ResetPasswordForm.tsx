@@ -1,31 +1,41 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { postAuthAction } from "../../lib/auth/auth-api";
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
+import { useToast } from "../ui/ToastProvider";
 
 export default function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
+  const showToast = useToast();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!token) showToast("This reset link is invalid or expired.", { type: "error" });
+  }, [showToast, token]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
     if (!passwordMeetsRequirements(password)) {
-      setError("Please meet every password requirement before continuing.");
+      const message = "Please meet every password requirement before continuing.";
+      setError(message);
+      showToast("Please meet all password requirements.", { type: "warning" });
       return;
     }
     if (password !== confirmPassword) {
-      setError("Your passwords do not match.");
+      const message = "Your passwords do not match.";
+      setError(message);
+      showToast("Your passwords do not match.", { type: "error" });
       return;
     }
     setSubmitting(true);
@@ -33,11 +43,11 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       await postAuthAction("reset-password", { token, password });
       router.replace("/login?passwordReset=1");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not update your password. Please try again.",
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "We could not update your password. Please try again.";
+      setError(message);
+      showToast(message, { type: "error" });
     } finally {
       setSubmitting(false);
     }

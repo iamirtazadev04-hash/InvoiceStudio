@@ -47,6 +47,7 @@ const mockPrisma = {
     create: jest.fn(),
     findFirst: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn(),
     count: jest.fn(),
   },
   invoice: {
@@ -310,12 +311,17 @@ describe('ClientsService', () => {
     it('performs a soft delete by setting deletedAt (not a hard delete)', async () => {
       const client = makeClient();
       mockPrisma.client.findFirst.mockResolvedValue(client);
-      mockPrisma.client.update.mockResolvedValue({ ...client, deletedAt: new Date() });
+      mockPrisma.client.updateMany.mockResolvedValue({ count: 1 });
 
       await service.remove(mockUser, 'client-1');
 
-      expect(mockPrisma.client.update).toHaveBeenCalledWith(
+      expect(mockPrisma.client.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'client-1',
+            organizationId: mockUser.organizationId,
+            deletedAt: null,
+          }),
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         }),
       );

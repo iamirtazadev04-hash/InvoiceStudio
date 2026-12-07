@@ -17,12 +17,14 @@ import { ForwardInvoiceDto } from './dto/forward-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 import { calculateInvoice, InvoiceCalculationError } from './invoice-calculator';
 import {
+  getInvoiceTemplateSchemaId,
   INVOICE_TEMPLATE_FIELD_SCHEMAS,
+  isInvoiceTemplateId,
   validateInvoiceTemplateData,
 } from './template-schema';
 import {
   createPublicInvoiceToken,
-  verifyPublicInvoiceToken,
+  verifyPublicInvoiceTokenClaims,
 } from './public-invoice-token';
 
 const invoiceInclude = {
@@ -164,7 +166,7 @@ export class InvoicesService {
       });
     }
 
-    const prepared = await this.prepare(user, dto);
+    const prepared = await this.prepare(user, dto, { allowMissingInvoiceNumber: true });
 
     const invoiceNumber = (dto.invoiceNumber || '').trim();
     if (invoiceNumber) {
@@ -245,9 +247,14 @@ export class InvoicesService {
     const merged = this.mergeDraft(current, dto);
     const prepared = await this.prepare(user, merged);
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      await transaction.invoiceItem.deleteMany({
+        where: {
+          invoiceId: id,
+          invoice: { organizationId: user.organizationId },
+        },
+      });
       const invoice = await transaction.invoice.update({
-        where: { id },
+        where: { id, organizationId: user.organizationId },
         data: {
           ...prepared.invoiceData,
           updatedById: user.userId,
@@ -282,7 +289,7 @@ export class InvoicesService {
     const now = new Date();
     const invoice = await this.prisma.$transaction(async (transaction) => {
       const updated = await transaction.invoice.update({
-        where: { id },
+        where: { id, organizationId: user.organizationId },
         data: {
           status,
           updatedById: user.userId,
@@ -315,100 +322,165 @@ export class InvoicesService {
       .replace(/'/g, '&#39;');
   }
 
-  private buildPublicUrl(invoiceId: string): { token: string; publicUrl: string } {
+  private buildPublicUrl(
+    invoiceId: string,
+    linkVersion: number,
+  ): { token: string; publicUrl: string } {
     if (!this.config) {
       throw new BadRequestException('Public invoice signing is not configured');
     }
     const token = createPublicInvoiceToken(
       invoiceId,
-      this.config.accessTokenSecret,
+      this.config.publicInvoiceTokenSecret,
       this.config.publicInvoiceTokenTtlSeconds,
+      Date.now(),
+      linkVersion,
     );
     const baseUrl = this.config.appPublicUrl.replace(/\/+$/, '');
     return { token, publicUrl: `${baseUrl}/public/${token}` };
   }
 
   async getPublicLink(user: AuthenticatedUser, id: string) {
-    await this.findOne(user, id);
-    return this.buildPublicUrl(id);
+    return this.prisma.$transaction(async (transaction) => {
+      const current = await transaction.invoice.findFirst({
+        where: { id, organizationId: user.organizationId },
+        select: { status: true },
+      });
+      if (!current) throw new NotFoundException('Invoice not found');
+      if (
+        current.status === InvoiceStatus.DRAFT ||
+        current.status === InvoiceStatus.CANCELLED
+      ) {
+        throw new BadRequestException(
+          'Only issued invoices can have a public link',
+        );
+      }
+
+      const rotated = await transaction.invoice.updateMany({
+        where: {
+          id,
+          organizationId: user.organizationId,
+          status: { notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED] },
+        },
+        data: { publicLinkVersion: { increment: 1 } },
+      });
+      if (rotated.count !== 1) {
+        throw new ConflictException('Invoice status changed; try again');
+      }
+      const invoice = await transaction.invoice.findUnique({
+        where: { id },
+        select: { publicLinkVersion: true },
+      });
+      if (!invoice) throw new NotFoundException('Invoice not found');
+      return this.buildPublicUrl(id, invoice.publicLinkVersion);
+    });
+  }
+
+  async revokePublicLink(user: AuthenticatedUser, id: string) {
+    const result = await this.prisma.invoice.updateMany({
+      where: { id, organizationId: user.organizationId },
+      data: { publicLinkVersion: { increment: 1 } },
+    });
+    if (result.count !== 1) throw new NotFoundException('Invoice not found');
+    return { id, revoked: true };
   }
 
   async findPublicByToken(token: string) {
     if (!this.config) {
       throw new NotFoundException('Invoice not found');
     }
-    const invoiceId = verifyPublicInvoiceToken(
+    const claims = verifyPublicInvoiceTokenClaims(
       token,
-      this.config.accessTokenSecret,
+      this.config.publicInvoiceTokenSecret,
+      Date.now(),
+      this.config.previousPublicInvoiceTokenSecret,
     );
-    if (!invoiceId) {
+    if (!claims) {
       throw new NotFoundException('Invoice not found');
     }
 
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      select: {
-        id: true,
-        organizationId: true,
-        invoiceNumber: true,
-        status: true,
-        currency: true,
-        templateKey: true,
-        fontKey: true,
-        accentColor: true,
-        brandTagline: true,
-        issuedAt: true,
-        dueAt: true,
-        subtotal: true,
-        globalDiscount: true,
-        taxAmount: true,
-        shippingAmount: true,
-        totalAmount: true,
-        depositPaid: true,
-        balanceDue: true,
-        notes: true,
-        paymentTerms: true,
-        bankDetails: true,
-        clientName: true,
-        clientCompany: true,
-        viewedAt: true,
-        paidAt: true,
-        cancelledAt: true,
-        organization: { select: { name: true } },
-        items: {
-          orderBy: { position: 'asc' },
+    const invoice = await this.prisma.withPublicInvoice(
+      claims.invoiceId,
+      async (transaction) => {
+        const found = await transaction.invoice.findUnique({
+          where: { id: claims.invoiceId },
           select: {
-            position: true,
-            description: true,
-            quantity: true,
-            unitPrice: true,
-            discountType: true,
-            discountValue: true,
-            taxRate: true,
-            lineTotal: true,
+            id: true,
+            organizationId: true,
+            publicLinkVersion: true,
+            invoiceNumber: true,
+            status: true,
+            currency: true,
+            templateKey: true,
+            fontKey: true,
+            accentColor: true,
+            brandTagline: true,
+            issuedAt: true,
+            dueAt: true,
+            subtotal: true,
+            globalDiscount: true,
+            taxAmount: true,
+            shippingAmount: true,
+            totalAmount: true,
+            depositPaid: true,
+            balanceDue: true,
+            notes: true,
+            paymentTerms: true,
+            bankDetails: true,
+            clientName: true,
+            clientCompany: true,
+            senderName: true,
+            senderEmail: true,
+            senderPhone: true,
+            senderAddress: true,
+            senderLogoUrl: true,
+            viewedAt: true,
+            paidAt: true,
+            cancelledAt: true,
+            organization: { select: { name: true } },
+            items: {
+              orderBy: { position: 'asc' },
+              select: {
+                position: true,
+                description: true,
+                quantity: true,
+                unitPrice: true,
+                discountType: true,
+                discountValue: true,
+                taxRate: true,
+                totalAmount: true,
+              },
+            },
           },
-        },
+        });
+        if (
+          !found ||
+          found.publicLinkVersion !== claims.linkVersion ||
+          found.status === InvoiceStatus.DRAFT ||
+          found.status === InvoiceStatus.CANCELLED
+        ) {
+          return null;
+        }
+        return found;
       },
-    });
+    );
     if (!invoice) {
       throw new NotFoundException('Invoice not found');
     }
 
-    if (invoice.status === InvoiceStatus.SENT) {
-      const now = new Date();
-      await this.prisma.invoice.update({
-        where: { id: invoice.id },
-        data: {
-          status: InvoiceStatus.VIEWED,
-          viewedAt: invoice.viewedAt ?? now,
-        },
-      });
-      invoice.status = InvoiceStatus.VIEWED;
-      invoice.viewedAt = invoice.viewedAt ?? now;
-    }
-
-    const { organizationId: _orgId, ...publicView } = invoice;
-    return publicView;
+    const {
+      organizationId: _orgId,
+      publicLinkVersion: _publicLinkVersion,
+      items,
+      ...publicView
+    } = invoice;
+    return {
+      ...publicView,
+      items: items.map(({ totalAmount, ...item }) => ({
+        ...item,
+        lineTotal: totalAmount,
+      })),
+    };
   }
 
   async forwardInvoice(
@@ -428,7 +500,29 @@ export class InvoicesService {
       throw new BadRequestException('Email service is unavailable');
     }
 
-    const { publicUrl } = this.buildPublicUrl(current.id);
+    const { publicUrl } = await this.prisma.withOrganization(
+      user.organizationId,
+      user.userId,
+      async (transaction) => {
+        const rotated = await transaction.invoice.updateMany({
+          where: {
+            id: current.id,
+            organizationId: user.organizationId,
+            status: { not: InvoiceStatus.CANCELLED },
+          },
+          data: { publicLinkVersion: { increment: 1 } },
+        });
+        if (rotated.count !== 1) {
+          throw new ConflictException('Invoice status changed; try again');
+        }
+        const invoice = await transaction.invoice.findUnique({
+          where: { id: current.id },
+          select: { publicLinkVersion: true },
+        });
+        if (!invoice) throw new NotFoundException('Invoice not found');
+        return this.buildPublicUrl(current.id, invoice.publicLinkVersion);
+      },
+    );
     const subject =
       dto.subject?.trim() ||
       `Invoice ${current.invoiceNumber} (${current.currency} ${current.balanceDue.toString()})`;
@@ -449,6 +543,7 @@ export class InvoicesService {
     ].join('');
 
     await this.mail.sendEmail({
+      organizationId: user.organizationId,
       to: recipient,
       cc: dto.cc,
       bcc: dto.bcc,
@@ -464,7 +559,10 @@ export class InvoicesService {
           ? InvoiceStatus.SENT
           : current.status;
       const saved = await transaction.invoice.update({
-        where: { id: current.id },
+        where: {
+          id: current.id,
+          organizationId: user.organizationId,
+        },
         data: {
           status: nextStatus,
           updatedById: user.userId,
@@ -498,29 +596,18 @@ export class InvoicesService {
         action: 'INVOICE_DELETED',
         details: { invoiceNumber: current.invoiceNumber },
       });
-      await transaction.invoice.delete({ where: { id } });
+      await transaction.invoice.delete({
+        where: { id, organizationId: user.organizationId },
+      });
     });
   }
 
-  private async prepare(user: AuthenticatedUser, dto: CreateInvoiceDto) {
-    const templateKey = dto.templateKey ?? 'classic';
-    const fieldErrors = validateInvoiceTemplateData(
-      templateKey,
-      dto as unknown as Record<string, unknown>,
-    );
-    if (Object.keys(fieldErrors).length > 0) {
-      throw new BadRequestException({
-        message: 'Invoice fields do not match the selected template.',
-        fieldErrors,
-      });
-    }
-    const templateFields = new Set(
-      INVOICE_TEMPLATE_FIELD_SCHEMAS[templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS].fields.map(
-        (field) => field.name,
-      ),
-    );
-
-    const [client, settings] = await Promise.all([
+  private async prepare(
+    user: AuthenticatedUser,
+    dto: CreateInvoiceDto,
+    options: { allowMissingInvoiceNumber?: boolean } = {},
+  ) {
+    const [client, settings, organizationDefaults] = await Promise.all([
       dto.clientId
         ? this.prisma.client.findFirst({
             where: {
@@ -538,7 +625,18 @@ export class InvoicesService {
           defaultNotes: true,
         },
       }),
+      this.prisma.organization.findUnique({
+        where: { id: user.organizationId },
+        select: {
+          defaultCurrency: true,
+          defaultTemplateKey: true,
+          defaultFontKey: true,
+          defaultAccentColor: true,
+        },
+      }),
     ]);
+    const requestedTemplate = dto.templateKey ?? organizationDefaults?.defaultTemplateKey;
+    const templateKey = isInvoiceTemplateId(requestedTemplate) ? requestedTemplate : 'classic';
     if (dto.clientId && !client) throw new NotFoundException('Client not found');
     const clientName = client?.name ?? dto.clientName?.trim();
     if (!clientName) {
@@ -555,6 +653,31 @@ export class InvoicesService {
         fieldErrors: { dueDate: 'Due date must be after issue date.' },
       });
     }
+    const currency = dto.currency ?? settings?.defaultCurrency ?? organizationDefaults?.defaultCurrency ?? 'USD';
+
+    const fieldErrors = validateInvoiceTemplateData(
+      templateKey,
+      {
+        ...dto,
+        issueDate: rawIssue ?? issuedAt.toISOString(),
+        dueDate: rawDue ?? dueAt.toISOString(),
+        currency,
+      },
+      { allowMissingInvoiceNumber: options.allowMissingInvoiceNumber === true },
+    );
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new BadRequestException({
+        message: 'Invoice fields do not match the selected template.',
+        fieldErrors,
+      });
+    }
+    const schemaId = getInvoiceTemplateSchemaId(templateKey) ?? 'classic';
+    const templateFields = new Set(
+      INVOICE_TEMPLATE_FIELD_SCHEMAS[schemaId].fields.map(
+        (field) => field.name,
+      ),
+    );
+
     const taxRate = templateFields.has('taxRate')
       ? dto.taxRate ?? toRateNumber(settings?.defaultTaxRate) ?? 0
       : 0;
@@ -598,7 +721,7 @@ export class InvoicesService {
       'organizationId' | 'invoiceNumber' | 'createdById'
     > = {
       clientId: client?.id ?? null,
-      currency: dto.currency || settings?.defaultCurrency || 'USD',
+      currency,
       issuedAt,
       dueAt,
       subtotal: totals.subtotal,
@@ -623,9 +746,14 @@ export class InvoicesService {
       clientEmail: dto.clientEmail ?? client?.email ?? null,
       clientPhone: client?.phone ?? dto.clientPhone ?? null,
       clientAddress: client?.address ?? dto.clientAddress ?? null,
+      senderName: dto.senderName?.trim() || null,
+      senderEmail: dto.senderEmail?.trim() || null,
+      senderPhone: dto.senderPhone?.trim() || null,
+      senderAddress: dto.senderAddress?.trim() || null,
+      senderLogoUrl: dto.senderLogoUrl ?? null,
       templateKey,
-      fontKey: dto.fontKey ?? 'studio',
-      accentColor: dto.accentColor ?? '#F7F2E9',
+      fontKey: dto.fontKey ?? organizationDefaults?.defaultFontKey ?? 'studio',
+      accentColor: dto.accentColor ?? organizationDefaults?.defaultAccentColor ?? '#F7F2E9',
       brandTagline: templateFields.has('brandTagline') ? dto.brandTagline?.trim() || null : null,
     };
 
@@ -651,8 +779,9 @@ export class InvoicesService {
     dto: UpdateInvoiceDto,
   ): CreateInvoiceDto {
     const templateKey = dto.templateKey ?? current.templateKey ?? 'classic';
+    const schemaId = getInvoiceTemplateSchemaId(templateKey) ?? 'classic';
     const schema = INVOICE_TEMPLATE_FIELD_SCHEMAS[
-      templateKey as keyof typeof INVOICE_TEMPLATE_FIELD_SCHEMAS
+      schemaId
     ];
     const supports = (name: string) => schema?.fields.some((field) => field.name === name) ?? false;
     const savedPaymentParts = (current.paymentTerms ?? '').split(' · ');
@@ -666,6 +795,11 @@ export class InvoicesService {
       clientEmail: dto.clientEmail ?? current.clientEmail ?? undefined,
       clientPhone: dto.clientPhone ?? current.clientPhone ?? undefined,
       clientAddress: dto.clientAddress ?? current.clientAddress ?? undefined,
+      senderName: dto.senderName ?? current.senderName ?? undefined,
+      senderEmail: dto.senderEmail ?? current.senderEmail ?? undefined,
+      senderPhone: dto.senderPhone ?? current.senderPhone ?? undefined,
+      senderAddress: dto.senderAddress ?? current.senderAddress ?? undefined,
+      senderLogoUrl: dto.senderLogoUrl ?? current.senderLogoUrl ?? undefined,
       currency: dto.currency ?? current.currency,
       issuedAt: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
       dueAt: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),

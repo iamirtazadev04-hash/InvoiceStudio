@@ -6,7 +6,7 @@ import { configureApp } from './app-setup';
 import { formatLogEvent } from './common/logging/log-redaction';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app);
   const port = process.env.PORT ?? 4000;
   await app.listen(port);

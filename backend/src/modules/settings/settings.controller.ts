@@ -6,6 +6,7 @@ import { PERMISSIONS } from '../../common/constants/permissions.constants';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { SettingsService } from './settings.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { UpdateEmailSettingsDto } from './dto/update-email-settings.dto';
 
 @ApiTags('Settings')
 @ApiBearerAuth()
@@ -26,5 +27,20 @@ export class SettingsController {
     @Body() dto: UpdateSettingsDto,
   ) {
     return this.settingsService.updateSettings(user, dto);
+  }
+
+  @Get('email')
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_READ)
+  getEmailSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.settingsService.getEmailSettings(user);
+  }
+
+  @Patch('email')
+  @RequirePermissions(PERMISSIONS.ORGANIZATION_WRITE)
+  updateEmailSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateEmailSettingsDto,
+  ) {
+    return this.settingsService.updateEmailSettings(user, dto);
   }
 }

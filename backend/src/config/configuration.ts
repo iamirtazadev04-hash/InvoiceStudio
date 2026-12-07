@@ -11,6 +11,15 @@ export class AppConfig {
     return this.config.get<AppEnvironment>('NODE_ENV', 'development');
   }
 
+  get enableSwagger(): boolean {
+    return this.config.get<boolean>('ENABLE_SWAGGER', false);
+  }
+
+  get trustedProxies(): string[] | false {
+    const proxies = this.config.get<string[]>('TRUSTED_PROXIES', []);
+    return proxies.length ? proxies : false;
+  }
+
   get port(): number {
     return this.config.get<number>('PORT', 4000);
   }
@@ -31,23 +40,52 @@ export class AppConfig {
     return secret;
   }
 
+  get publicInvoiceTokenSecret(): string {
+    const secret = this.config.get<string>('PUBLIC_INVOICE_TOKEN_SECRET');
+    if (typeof secret !== 'string' || secret.trim().length < 32) {
+      throw new Error('PUBLIC_INVOICE_TOKEN_SECRET is required and must be at least 32 characters');
+    }
+    return secret;
+  }
+
+  get previousPublicInvoiceTokenSecret(): string | undefined {
+    return this.config.get<string>('PUBLIC_INVOICE_TOKEN_PREVIOUS_SECRET')?.trim() || undefined;
+  }
+
+  get smtpEncryptionKey(): Buffer {
+    const value = this.config.get<string>('SMTP_ENCRYPTION_KEY');
+    if (!value) throw new Error('SMTP_ENCRYPTION_KEY is required');
+    if (/^[0-9a-fA-F]{64}$/.test(value)) return Buffer.from(value, 'hex');
+    const decoded = Buffer.from(value, 'base64');
+    return decoded.length === 32 ? decoded : Buffer.from(value, 'utf8');
+  }
+
   get accessTokenTtlSeconds(): number {
     return this.config.get<number>('ACCESS_TOKEN_TTL_SECONDS', 900);
   }
 
   get refreshTokenTtlDays(): number {
-    return this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 30);
+    return this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7);
+  }
+
+  get sessionAbsoluteTtlDays(): number {
+    return this.config.get<number>('SESSION_ABSOLUTE_TTL_DAYS', 30);
   }
 
   get refreshCookieName(): string {
     return this.config.get<string>('REFRESH_COOKIE_NAME', 'invoice_studio_refresh');
   }
 
+  get cookieSameSite(): 'strict' | 'lax' | 'none' {
+    const raw = this.config.get<string>('COOKIE_SAME_SITE')?.trim().toLowerCase();
+    if (raw === 'strict' || raw === 'lax' || raw === 'none') {
+      return raw;
+    }
+    return this.isProduction ? 'none' : 'lax';
+  }
+
   get appPublicUrl(): string {
-    return this.config.get<string>(
-      'APP_PUBLIC_URL',
-      'https://invoice-studio-lyart.vercel.app',
-    );
+    return this.config.get<string>('APP_PUBLIC_URL', 'http://localhost:3000');
   }
 
   get publicInvoiceTokenTtlSeconds(): number {
@@ -59,7 +97,7 @@ export class AppConfig {
   }
 
   get mailPort(): number {
-    return Number(this.config.get('MAIL_PORT') ?? 465);
+    return Number(this.config.get('MAIL_PORT') ?? 587);
   }
 
   get mailSecure(): boolean {
@@ -67,7 +105,7 @@ export class AppConfig {
     if (raw !== undefined) {
       return String(raw).toLowerCase() === 'true';
     }
-    return true;
+    return this.mailPort === 465;
   }
 
   get mailUser(): string | undefined {
@@ -82,7 +120,7 @@ export class AppConfig {
 
   get mailFrom(): string {
     return (
-      this.config.get<string>('MAIL_FROM') ?? 'Invoice XD <no-reply@example.com>'
+      this.config.get<string>('MAIL_FROM') ?? 'InvoiceStudio <no-reply@example.com>'
     );
   }
 
@@ -104,6 +142,13 @@ export class AppConfig {
       throw new Error('DATABASE_URL is required');
     }
     return value.trim();
+  }
+
+  get redisUrl(): string | undefined {
+    const value = this.config.get<string>('REDIS_URL');
+    return typeof value === 'string' && value.trim().length > 0
+      ? value.trim()
+      : undefined;
   }
 
   get dbSslRequired(): boolean {

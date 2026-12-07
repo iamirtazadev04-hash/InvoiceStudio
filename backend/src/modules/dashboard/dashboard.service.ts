@@ -98,21 +98,24 @@ export class DashboardService {
       settings?.defaultCurrency?.trim() ||
       organization?.defaultCurrency?.trim() ||
       'USD';
+    const normalizedDefaultCurrency = defaultCurrency.toUpperCase();
 
     function groupedMetric(
       rows: { currency: string; _sum: { balanceDue?: Prisma.Decimal | null; totalAmount?: Prisma.Decimal | null }; _count: { id: number } }[],
       sumField: 'balanceDue' | 'totalAmount',
     ): DashboardMetric {
       const byCurrency: Record<string, number> = {};
-      let totalAmount = 0;
       let totalCount = 0;
       for (const row of rows) {
         const val = row._sum[sumField]?.toNumber() ?? 0;
         byCurrency[row.currency] = (byCurrency[row.currency] ?? 0) + val;
-        totalAmount += val;
         totalCount += row._count.id;
       }
-      return { amount: totalAmount, count: totalCount, byCurrency };
+      return {
+        amount: byCurrency[normalizedDefaultCurrency] ?? 0,
+        count: totalCount,
+        byCurrency,
+      };
     }
 
     return {

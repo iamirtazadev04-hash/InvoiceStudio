@@ -13,6 +13,7 @@ interface TemplateInvoicePreviewProps {
   workspaceName: string;
   brandTagline: string;
   workspaceInitials: string;
+  accentColor?: string;
 }
 
 const SAMPLE_ITEMS: Invoice["items"] = [
@@ -35,6 +36,7 @@ export default function TemplateInvoicePreview({
   workspaceName,
   brandTagline,
   workspaceInitials,
+  accentColor,
 }: TemplateInvoicePreviewProps) {
   const schema = getTemplateSchema(templateId);
   const invoice = useMemo<Invoice>(
@@ -70,10 +72,10 @@ export default function TemplateInvoicePreview({
       theme: {
         template: templateId,
         fontPreset: schema.defaultFontPreset,
-        accentColor: schema.defaultAccentColor,
+        accentColor: accentColor || schema.defaultAccentColor,
       },
     }),
-    [brandTagline, schema.defaultAccentColor, schema.defaultFontPreset, templateId, workspaceName],
+    [accentColor, brandTagline, schema.defaultAccentColor, schema.defaultFontPreset, templateId, workspaceName],
   );
   const calculation = useMemo(() => calculateInvoice(invoice), [invoice]);
 

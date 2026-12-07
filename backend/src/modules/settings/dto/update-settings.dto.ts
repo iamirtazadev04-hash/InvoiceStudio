@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -10,6 +11,19 @@ import {
 } from 'class-validator';
 
 export class UpdateSettingsDto {
+  @IsOptional()
+  @IsIn(['classic', 'minimal', 'bold', 'studio', 'essential', 'executive'])
+  defaultTemplateKey?: string;
+
+  @IsOptional()
+  @IsIn(['studio', 'minimal', 'bold', 'essential', 'editorial', 'technical', 'classic', 'friendly'])
+  defaultFontKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[\da-fA-F]{6}$/)
+  defaultAccentColor?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(255)

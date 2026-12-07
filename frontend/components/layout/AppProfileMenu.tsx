@@ -6,6 +6,7 @@ import { logoutAuthUser } from "../../lib/auth/auth-api";
 import UserAvatar from "../auth/UserAvatar";
 import styles from "./AppProfileMenu.module.css";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 interface AppProfileMenuProps {
   name: string;
@@ -24,6 +25,7 @@ export default function AppProfileMenu({
 }: AppProfileMenuProps) {
   const router = useRouter();
   const confirm = useConfirmation();
+  const showToast = useToast();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -44,13 +46,14 @@ export default function AppProfileMenu({
   }, [open]);
 
   async function signOut() {
+    setOpen(false);
     const message =
       typeof window !== "undefined" && window.location.pathname === "/create"
         ? "Sign out? Unsaved invoice changes will be lost."
         : "Are you sure you want to sign out?";
     if (!await confirm({ title: "Sign out?", message, confirmLabel: "Sign out" })) return;
-    setOpen(false);
     await logoutAuthUser();
+    showToast("You have been logged out successfully.", { type: "success" });
     router.replace("/login");
   }
 

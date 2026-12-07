@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import CreateInvoiceDashboard from "../../components/invoices/CreateInvoiceDashboard";
+import CreateInvoiceRoute from "../../components/invoices/CreateInvoiceRoute";
 import { publicSiteOrigin } from "../../lib/seo";
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ export default function CreateInvoicePage() {
         </div>
       }
     >
-      <CreateInvoiceDashboard />
+      <CreateInvoiceRoute />
     </Suspense>
   );
 }

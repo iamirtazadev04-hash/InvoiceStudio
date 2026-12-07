@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import {
+  getInvoiceTemplateBaseLayout,
   invoiceThemeStyle,
   isInvoiceTemplateId,
   normalizeHexColor,
@@ -34,6 +35,9 @@ type InvoicePreviewProps = {
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
   compact?: boolean;
+  fitToViewport?: boolean;
+  livePreviewOnly?: boolean;
+  onExpand?: () => void;
   sectionClassName?: string;
   taxLabel?: string;
   workspaceInitials?: string;
@@ -432,6 +436,9 @@ export default function InvoicePreview({
   onExportStateChange,
   showShareActions = true,
   compact = false,
+  fitToViewport = false,
+  livePreviewOnly = false,
+  onExpand,
   sectionClassName,
   taxLabel,
   workspaceInitials,
@@ -455,10 +462,11 @@ export default function InvoicePreview({
   const selectedTemplate = isInvoiceTemplateId(invoice.theme?.template)
     ? invoice.theme.template
     : "classic";
-  const selectedTemplateSchema = getTemplateSchema(selectedTemplate);
+  const baseTemplate = getInvoiceTemplateBaseLayout(selectedTemplate);
+  const selectedTemplateSchema = getTemplateSchema(baseTemplate);
   const templateHasField = (name: string) => hasTemplateField(selectedTemplateSchema, name);
   const templateClass = styles[
-    `paper${selectedTemplate[0].toUpperCase()}${selectedTemplate.slice(1)}` as keyof typeof styles
+    `paper${baseTemplate[0].toUpperCase()}${baseTemplate.slice(1)}` as keyof typeof styles
   ];
   const resolvedTheme = useMemo(
     () => resolveInvoiceTheme(invoice.theme, fallbackTheme),
@@ -468,22 +476,22 @@ export default function InvoicePreview({
     () => invoiceThemeStyle(resolvedTheme),
     [resolvedTheme],
   );
-  const exportPageSize = selectedTemplate === "minimal"
+  const exportPageSize = baseTemplate === "minimal"
     ? "minimal"
-    : selectedTemplate === "studio"
+    : baseTemplate === "studio"
       ? "studio"
-      : selectedTemplate === "essential"
+      : baseTemplate === "essential"
         ? "essential"
-        : selectedTemplate === "executive"
+        : baseTemplate === "executive"
           ? "executive"
           : "a4";
-  const exportBackgroundColor = selectedTemplate === "minimal"
+  const exportBackgroundColor = baseTemplate === "minimal"
     ? "#f4ead8"
-    : selectedTemplate === "studio"
+    : baseTemplate === "studio"
       ? "#080604"
-      : selectedTemplate === "executive"
+      : baseTemplate === "executive"
         ? "#f1f4fb"
-        : selectedTemplate === "essential"
+        : baseTemplate === "essential"
           ? "#ffffff"
           : resolvedTheme.pageBackground;
   const studioAccent =
@@ -494,12 +502,23 @@ export default function InvoicePreview({
   useEffect(() => {
     if (!compact || !compactViewportRef.current) return;
     const viewport = compactViewportRef.current;
-    const observer = new ResizeObserver(([entry]) => {
-      setCompactScale(entry.contentRect.width / 794);
-    });
+    const updateScale = () => {
+      const paper = previewRef.current;
+      if (!paper) return;
+      const pageWidth = paper.offsetWidth || 794;
+      const pageHeight = Math.max(paper.scrollHeight, paper.offsetHeight) || 1123;
+      setCompactScale(Math.min(
+        1,
+        viewport.clientWidth / pageWidth,
+        viewport.clientHeight / pageHeight,
+      ));
+    };
+    const observer = new ResizeObserver(updateScale);
     observer.observe(viewport);
+    if (previewRef.current) observer.observe(previewRef.current);
+    updateScale();
     return () => observer.disconnect();
-  }, [compact]);
+  }, [compact, baseTemplate]);
 
   useEffect(() => {
     function finishPrint() {
@@ -695,39 +714,88 @@ export default function InvoicePreview({
 
   return (
     <section
-      className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}${sectionClassName ? ` ${sectionClassName}` : ""}`}
+      className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}${fitToViewport ? ` ${styles.fitToViewportSection}` : ""}${livePreviewOnly ? ` ${styles.livePreviewOnlySection}` : ""}${sectionClassName ? ` ${sectionClassName}` : ""}`}
       aria-labelledby={compact ? undefined : "invoice-preview-title"}
-      aria-label={compact ? `Invoice ${displayValue(preview.invoiceNumber)} preview` : undefined}
+      aria-label={compact ? (livePreviewOnly ? "Live invoice preview" : `Invoice ${displayValue(preview.invoiceNumber)} preview`) : undefined}
     >
       <div className={styles.previewToolbar}>
-        <div>
-          <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
-          <h2 id={compact ? undefined : "invoice-preview-title"}>A4 invoice</h2>
-        </div>
-        <div className={styles.previewActions}>
-          <button
-            className={styles.printButton}
-            type="button"
-            onClick={handleDownloadPdf}
-            disabled={isPdfActionBusy}
-            aria-busy={isPdfActionBusy}
-          >
-            {pdfExportState === "preparing" || (isPdfActionBusy && pdfExportState === "idle")
-              ? "Preparing…"
-              : pdfExportState === "exporting"
-                ? "Generating PDF…"
-                : "Download PDF"}
-          </button>
-          <button
-            className={styles.secondaryButton}
-            type="button"
-            onClick={handlePrint}
-            disabled={printState === "preparing"}
-            aria-busy={printState === "preparing"}
-          >
-            {printState === "preparing" ? "Preparing…" : "Print"}
-          </button>
-        </div>
+        {livePreviewOnly ? (
+          <>
+            <h2>Live Preview</h2>
+            <div className={styles.previewActions}>
+              {onExpand && !fitToViewport ? (
+                <button
+                  className={styles.previewIconButton}
+                  type="button"
+                  aria-label="Expand live preview"
+                  title="Expand live preview"
+                  onClick={onExpand}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+                  </svg>
+                </button>
+              ) : null}
+              <button
+                className={styles.previewIconButton}
+                type="button"
+                aria-label="Download PDF"
+                title="Download PDF"
+                onClick={handleDownloadPdf}
+                disabled={isPdfActionBusy}
+                aria-busy={isPdfActionBusy}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4" />
+                </svg>
+              </button>
+              <button
+                className={styles.previewIconButton}
+                type="button"
+                aria-label="Print invoice"
+                title="Print invoice"
+                onClick={handlePrint}
+                disabled={printState === "preparing"}
+                aria-busy={printState === "preparing"}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+                </svg>
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
+              <h2 id={compact ? undefined : "invoice-preview-title"}>A4 invoice</h2>
+            </div>
+            <div className={styles.previewActions}>
+              <button
+                className={styles.printButton}
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={isPdfActionBusy}
+                aria-busy={isPdfActionBusy}
+              >
+                {pdfExportState === "preparing" || (isPdfActionBusy && pdfExportState === "idle")
+                  ? "Preparing…"
+                  : pdfExportState === "exporting"
+                    ? "Generating PDF…"
+                    : "Download PDF"}
+              </button>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={handlePrint}
+                disabled={printState === "preparing"}
+                aria-busy={printState === "preparing"}
+              >
+                {printState === "preparing" ? "Preparing…" : "Print"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       <p className={styles.printInstructions}>
         Download the rendered invoice directly, or use Print to open your browser’s print dialog.
@@ -776,24 +844,25 @@ export default function InvoicePreview({
             data-template={selectedTemplate}
             style={{
               ...resolvedThemeStyle,
-              ...(selectedTemplate === "studio" ? { "--invoice-studio-accent": studioAccent } : {}),
+              ...(baseTemplate === "studio" ? { "--invoice-studio-accent": studioAccent } : {}),
               ...(compact ? { transform: `scale(${compactScale})` } : {}),
             } as CSSProperties}
             aria-label={"Invoice " + displayValue(preview.invoiceNumber)}
           >
-            {selectedTemplate === "classic" ? (
+            {baseTemplate === "classic" ? (
               <ClassicInvoiceDocument preview={preview} />
             ) : null}
-            {selectedTemplate === "minimal" ? (
+            {baseTemplate === "minimal" ? (
               <MinimalInvoiceDocument preview={preview} workspaceInitials={workspaceInitials} />
             ) : null}
-            {selectedTemplate === "studio" ? <StudioInvoiceDocument preview={preview} /> : null}
-            {selectedTemplate === "essential" ? <EssentialInvoiceDocument preview={preview} /> : null}
-            {selectedTemplate === "executive" ? (
+            {baseTemplate === "studio" ? <StudioInvoiceDocument preview={preview} /> : null}
+            {baseTemplate === "essential" ? <EssentialInvoiceDocument preview={preview} /> : null}
+            {baseTemplate === "executive" ? (
               <ExecutiveInvoiceDocument preview={preview} workspaceInitials={workspaceInitials} />
             ) : null}
             <header className={styles.documentHeader}>
               <div>
+                {preview.sender.logoUrl ? <img className={styles.documentLogo} src={preview.sender.logoUrl} alt="Business logo" /> : null}
                 <p className={styles.documentEyebrow}>INVOICE</p>
                 <h3>{displayValue(preview.sender.name)}</h3>
                 {templateHasField("brandTagline") && preview.sender.tagline ? <p>{preview.sender.tagline}</p> : null}
@@ -813,6 +882,7 @@ export default function InvoicePreview({
             <div className={styles.invoiceTitleRow}>
               <h4>Invoice</h4>
               <strong>{displayValue(preview.invoiceNumber)}</strong>
+              {preview.poNumber ? <small>PO / VAT: {preview.poNumber}</small> : null}
             </div>
 
             <section className={styles.parties} aria-label="Invoice parties and dates">

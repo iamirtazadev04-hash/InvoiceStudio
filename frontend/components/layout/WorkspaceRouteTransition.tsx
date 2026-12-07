@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PropsWithChildren } from "react";
+import { useEffect, useRef, type PropsWithChildren } from "react";
 import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -15,6 +15,14 @@ export default function WorkspaceRouteTransition({
   const transitionRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const previousPathname = useRef(pathname);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const scrollContainer = document.querySelector<HTMLElement>(
+      ".app-dashboard-shell > main, .dashboard-page > .dash-main",
+    );
+    if (scrollContainer) scrollContainer.scrollTop = 0;
+  }, [pathname]);
 
   useGSAP(
     () => {

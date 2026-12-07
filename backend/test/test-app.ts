@@ -6,7 +6,10 @@ import { configureApp } from '../src/app-setup';
 
 export async function createTestApp(): Promise<INestApplication> {
   jest.spyOn(ThrottlerGuard.prototype, 'canActivate').mockResolvedValue(true);
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
   configureApp(app);
   await app.init();
   return app;

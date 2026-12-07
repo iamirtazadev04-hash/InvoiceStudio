@@ -16,10 +16,14 @@ const PUBLIC_ROUTES = new Set([
   "/reset-password",
   "/signup",
   "/terms",
+  "/templates",
   "/verify-email",
 ]);
 
-function isPublicRoute(pathname: string): boolean {
+function isPublicRoute(pathname: string, search: string): boolean {
+  if (pathname === "/create") {
+    return !new URLSearchParams(search).has("id");
+  }
   return PUBLIC_ROUTES.has(pathname) || pathname.startsWith("/public/");
 }
 
@@ -36,7 +40,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (!isPublicRoute(pathname) && !isAuthenticated) {
+  if (!isPublicRoute(pathname, search) && !isAuthenticated) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

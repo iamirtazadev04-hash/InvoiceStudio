@@ -2,9 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import { revealVariants } from "../../animations/variants/landing";
+import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
 export default function Footer() {
   const router = useRouter();
+  const reduceMotion = useReducedMotionPreference();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
 
@@ -20,7 +24,14 @@ export default function Footer() {
   }
 
   return (
-    <footer className="landing-footer" id="about">
+    <motion.footer
+      className="landing-footer"
+      id="about"
+      initial={reduceMotion ? false : "hidden"}
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.15 }}
+      variants={revealVariants}
+    >
       <img
         className="footer-divider"
         src="/figma/footer-divider.svg"
@@ -150,6 +161,6 @@ export default function Footer() {
           </div>
         </div>
       </nav>
-    </footer>
+    </motion.footer>
   );
 }

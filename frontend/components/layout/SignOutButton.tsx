@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { logoutAuthUser } from "../../lib/auth/auth-api";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 interface SignOutButtonProps {
   className?: string;
@@ -15,6 +16,7 @@ export default function SignOutButton({
 }: SignOutButtonProps) {
   const router = useRouter();
   const confirm = useConfirmation();
+  const showToast = useToast();
 
   async function signOut() {
     const message =
@@ -23,6 +25,7 @@ export default function SignOutButton({
         : "Are you sure you want to sign out?";
     if (!await confirm({ title: "Sign out?", message, confirmLabel: "Sign out" })) return;
     await logoutAuthUser();
+    showToast("You have been logged out successfully.", { type: "success" });
     router.replace("/login");
   }
 

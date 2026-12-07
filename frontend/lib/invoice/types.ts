@@ -37,6 +37,7 @@ export interface ClientDetails {
 
 export interface SenderDetails {
   name: string;
+  logoUrl?: string;
   tagline?: string;
   company?: string;
   email?: string;
@@ -59,6 +60,7 @@ export interface InvoiceItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  poNumber?: string;
   currency: CurrencyCode;
   issuedAt: string;
   dueAt: string;

@@ -73,7 +73,11 @@ function buildPreview(data: PublicInvoiceDetail): {
     issuedAt: data.issuedAt,
     dueAt: data.dueAt,
     sender: {
-      name: data.organization.name,
+      name: data.senderName || data.organization.name,
+      email: data.senderEmail ?? undefined,
+      phone: data.senderPhone ?? undefined,
+      address: data.senderAddress ?? undefined,
+      logoUrl: data.senderLogoUrl ?? undefined,
       tagline: data.brandTagline ?? undefined,
     },
     client: {
@@ -102,6 +106,7 @@ function buildPreview(data: PublicInvoiceDetail): {
   const taxBase = calculation.subtotal - calculation.discountAmount;
   const model: InvoicePreviewModel = {
     invoiceNumber: data.invoiceNumber,
+    poNumber: "",
     issuedAt: data.issuedAt,
     dueAt: data.dueAt,
     currency: data.currency,

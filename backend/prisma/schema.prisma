@@ -41,23 +41,6 @@ enum DiscountType {
   FIXED
 }
 
-enum DeliveryChannel {
-  EMAIL
-  WHATSAPP_LINK
-  WHATSAPP_CLOUD_API
-  SMS
-}
-
-enum DeliveryStatus {
-  PENDING
-  ACCEPTED
-  SENT
-  DELIVERED
-  READ
-  FAILED
-  LINK_OPENED
-}
-
 enum NotificationStatus {
   UNREAD
   READ
@@ -75,6 +58,8 @@ model User {
   emailVerificationExpiresAt DateTime?  @db.Timestamptz(3)
   passwordResetTokenHash String?        @unique @db.VarChar(64)
   passwordResetExpiresAt DateTime?      @db.Timestamptz(3)
+  failedLoginAttempts Int               @default(0)
+  lockedUntil        DateTime?          @db.Timestamptz(3)
   createdAt       DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime             @updatedAt @db.Timestamptz(3)
   memberships     OrganizationMember[]
@@ -82,6 +67,8 @@ model User {
   invitationsSent Invitation[]         @relation("InvitationInviter")
   notifications   Notification[]
   activityLogs    InvoiceActivityLog[] @relation("ActivityActor")
+  invoicesCreated Invoice[]           @relation("InvoiceCreator")
+  invoicesUpdated Invoice[]           @relation("InvoiceUpdater")
 
   @@index([status, createdAt])
 }
@@ -194,6 +181,7 @@ model Invoice {
   fontKey             String               @default("studio") @db.VarChar(32)
   accentColor         String               @default("#F7F2E9") @db.VarChar(7)
   brandTagline         String?              @db.VarChar(255)
+  publicLinkVersion   Int                  @default(0)
   issuedAt            DateTime             @db.Timestamptz(3)
   dueAt               DateTime             @db.Timestamptz(3)
   subtotal            Decimal              @db.Decimal(19, 4)
@@ -214,6 +202,11 @@ model Invoice {
   clientEmail         String?              @db.VarChar(320)
   clientPhone         String?              @db.VarChar(20)
   clientAddress       String?
+  senderName          String?              @db.VarChar(255)
+  senderEmail         String?              @db.VarChar(320)
+  senderPhone         String?              @db.VarChar(20)
+  senderAddress       String?
+  senderLogoUrl       String?              @db.Text
   sentAt              DateTime?            @db.Timestamptz(3)
   viewedAt            DateTime?            @db.Timestamptz(3)
   paidAt              DateTime?            @db.Timestamptz(3)
@@ -224,6 +217,8 @@ model Invoice {
   updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
   organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   client              Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  createdBy           User                 @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy           User?                @relation("InvoiceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
   items               InvoiceItem[]
   activityLogs        InvoiceActivityLog[]
 
@@ -273,20 +268,35 @@ model InvoiceActivityLog {
 }
 
 model Session {
-  id             String        @id @default(uuid()) @db.Uuid
-  userId         String        @db.Uuid
-  organizationId String?       @db.Uuid
-  refreshHash    String        @unique @db.VarChar(64)
-  expiresAt      DateTime      @db.Timestamptz(3)
-  revokedAt      DateTime?     @db.Timestamptz(3)
-  userAgent      String?       @db.VarChar(500)
-  ipAddress      String?       @db.VarChar(45)
-  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
-  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  id                String         @id @default(uuid()) @db.Uuid
+  userId            String         @db.Uuid
+  organizationId    String?        @db.Uuid
+  refreshHash       String         @unique @db.VarChar(64)
+  expiresAt         DateTime       @db.Timestamptz(3)
+  absoluteExpiresAt DateTime       @db.Timestamptz(3)
+  revokedAt         DateTime?      @db.Timestamptz(3)
+  userAgent         String?        @db.VarChar(500)
+  ipAddress         String?        @db.VarChar(45)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization      Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  usedRefreshTokens RefreshToken[]
 
   @@index([userId, revokedAt, expiresAt])
   @@index([organizationId])
+  @@index([expiresAt])
+  @@index([absoluteExpiresAt])
+  @@index([revokedAt])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @db.Uuid
+  tokenHash String   @unique @db.VarChar(64)
+  usedAt    DateTime @default(now()) @db.Timestamptz(3)
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
 
 model EmailSettings {

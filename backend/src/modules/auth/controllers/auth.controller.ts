@@ -1,28 +1,37 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
 } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AppConfig } from '../../../config/configuration';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { AuthenticatedUser } from '../../../common/guards/auth.guard';
+import { CSRF_COOKIE_NAME } from '../../../common/middleware/origin-csrf.middleware';
 import { toPublicAuthResult } from './auth-response';
 import { AuthService, AuthResult } from '../services/auth.service';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { EmailDto } from '../dto/email.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 import { VerificationTokenDto } from '../dto/verification-token.dto';
 import { FirebaseSocialLoginDto } from '../dto/firebase-social-login.dto';
+import { DeleteAccountDto } from '../dto/delete-account.dto';
+import { SwitchOrganizationDto } from '../../organizations/dto/switch-organization.dto';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -102,6 +111,20 @@ export class AuthController {
   }
 
   @Public()
+  @Get('csrf-token')
+  csrfToken(@Res({ passthrough: true }) response: Response) {
+    const token = randomBytes(32).toString('hex');
+    response.cookie(CSRF_COOKIE_NAME, token, {
+      httpOnly: false,
+      secure: this.isCookieSecure(),
+      sameSite: this.cookieSameSite(),
+      path: '/api/v1/auth',
+      maxAge: 15 * 60 * 1000,
+    });
+    return { csrfToken: token };
+  }
+
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -117,21 +140,108 @@ export class AuthController {
     return this.publicResult(result);
   }
 
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiBearerAuth()
   async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const authHeader = request.get('authorization');
+    const bearerMatch = authHeader?.match(/^Bearer\s+(.+)$/i);
+    const bearerToken = bearerMatch?.[1]?.trim();
+    const refreshToken = request.cookies?.[this.config.refreshCookieName] as
+      | string
+      | undefined;
+    await this.auth.logoutFromTokens(bearerToken, refreshToken);
+    this.clearRefreshCookie(response);
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @RequirePermissions()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.auth.changePassword(user.userId, user.sessionId, dto);
+  }
+
+  @Get('sessions')
+  @ApiBearerAuth()
+  @RequirePermissions()
+  listActiveSessions(@CurrentUser() user: AuthenticatedUser) {
+    return this.auth.listActiveSessions(user.userId, user.sessionId);
+  }
+
+  @Post('logout-all')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @RequirePermissions()
+  async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.auth.logout(user.sessionId);
+    await this.auth.logoutAll(user.userId);
     this.clearRefreshCookie(response);
+  }
+
+  @Post('logout-other-devices')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @RequirePermissions()
+  async logoutOtherDevices(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.auth.logoutOtherDevices(user.userId, user.sessionId);
+  }
+
+  @Delete('sessions/:sessionId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @RequirePermissions()
+  async revokeSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', new ParseUUIDPipe({ version: '4' })) sessionId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.auth.revokeSession(user.userId, sessionId);
+    if (sessionId === user.sessionId) {
+      this.clearRefreshCookie(response);
+    }
   }
 
   @Get('me')
   @ApiBearerAuth()
+  @RequirePermissions()
   me(@CurrentUser() user: AuthenticatedUser) {
     return user;
+  }
+
+  @Get('me/export')
+  @RequirePermissions()
+  exportPersonalData(@CurrentUser() user: AuthenticatedUser) {
+    return this.auth.exportPersonalData(user.userId);
+  }
+
+  @Delete('account')
+  @RequirePermissions()
+  deleteAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    return this.auth.deleteAccount(user.userId, dto.confirmationEmail);
+  }
+
+  @Post('switch-organization')
+  @RequirePermissions()
+  switchOrganization(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SwitchOrganizationDto,
+  ) {
+    return this.auth.switchOrganization(user, dto.organizationId);
   }
 
   private publicResult(result: AuthResult) {
@@ -145,22 +255,34 @@ export class AuthController {
     };
   }
 
+  private cookieSameSite(): 'strict' | 'lax' | 'none' {
+    return this.config.cookieSameSite ?? (this.config.isProduction ? 'none' : 'lax');
+  }
+
+  private isCookieSecure(): boolean {
+    return this.config.isProduction || this.cookieSameSite() === 'none';
+  }
+
   private setRefreshCookie(response: Response, result: AuthResult): void {
+    const defaultMaxAge = this.config.refreshTokenTtlDays * 24 * 60 * 60 * 1000;
+    const maxAge = result.sessionExpiresAt
+      ? Math.max(0, Math.min(defaultMaxAge, result.sessionExpiresAt.getTime() - Date.now()))
+      : defaultMaxAge;
     response.cookie(this.config.refreshCookieName, result.refreshToken, {
       httpOnly: true,
-      secure: this.config.isProduction,
-      sameSite: 'strict',
-      path: '/',
-      maxAge: this.config.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
+      secure: this.isCookieSecure(),
+      sameSite: this.cookieSameSite(),
+      path: '/api/v1/auth',
+      maxAge,
     });
   }
 
   private clearRefreshCookie(response: Response): void {
     response.clearCookie(this.config.refreshCookieName, {
       httpOnly: true,
-      secure: this.config.isProduction,
-      sameSite: 'strict',
-      path: '/',
+      secure: this.isCookieSecure(),
+      sameSite: this.cookieSameSite(),
+      path: '/api/v1/auth',
     });
   }
 }

@@ -13,13 +13,16 @@ import {
   signInWithGithubPopup,
   formatFirebaseAuthError,
 } from "../../lib/auth/firebase";
+import { removeToast, useToast } from "../ui/ToastProvider";
 
 export default function LoginForm() {
   const router = useRouter();
+  const showToast = useToast();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
+  const [signupHref, setSignupHref] = useState("/signup");
   const loginFormRef = useRef<HTMLFormElement>(null);
   const oauthPopupPendingRef = useRef(false);
   const popupFocusTimerRef = useRef<number | null>(null);
@@ -30,6 +33,21 @@ export default function LoginForm() {
     window.addEventListener("pageshow", clearLoginFields);
     return () => window.removeEventListener("pageshow", clearLoginFields);
   }, []);
+
+  useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) {
+      setSignupHref(`/signup?next=${encodeURIComponent(next)}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("passwordReset") !== "1") return;
+    showToast("Your password has been reset successfully.", { type: "success" });
+    url.searchParams.delete("passwordReset");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [showToast]);
 
   useEffect(() => {
     function handleWindowFocus() {
@@ -57,6 +75,13 @@ export default function LoginForm() {
     popupFocusTimerRef.current = null;
   }
 
+  async function showLoginSuccessAndContinue(message: string) {
+    const toastId = showToast(message, { type: "success", duration: 500 });
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+    if (toastId) removeToast(toastId);
+    router.push(getPostLoginRedirect());
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -67,13 +92,13 @@ export default function LoginForm() {
         String(formData.get("email") ?? "").trim(),
         String(formData.get("password") ?? ""),
       );
-      router.push(getPostLoginRedirect());
+      await showLoginSuccessAndContinue("You have been signed in successfully.");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not log you in. Please try again.",
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "We could not log you in. Please try again.";
+      setError(message);
+      showToast(message, { type: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -87,10 +112,13 @@ export default function LoginForm() {
       const googleProfile = await signInWithGooglePopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(googleProfile.idToken, googleProfile);
-      router.push(getPostLoginRedirect());
+      await showLoginSuccessAndContinue("You have been signed in with Google.");
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");
-      if (msg) setError(msg);
+      if (msg) {
+        setError(msg);
+        showToast(msg, { type: "error" });
+      }
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -105,10 +133,13 @@ export default function LoginForm() {
       const idToken = await signInWithGithubPopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
-      router.push(getPostLoginRedirect());
+      await showLoginSuccessAndContinue("You have been signed in with GitHub.");
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "GitHub sign-in failed.");
-      if (msg) setError(msg);
+      if (msg) {
+        setError(msg);
+        showToast(msg, { type: "error" });
+      }
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -214,7 +245,7 @@ export default function LoginForm() {
 
       <div className="auth-switch">
         <span>Don't have an account?</span>
-        <Link href="/signup">
+        <Link href={signupHref}>
           Sign Up <img src="/figma/7348c.svg" alt="" />
         </Link>
       </div>

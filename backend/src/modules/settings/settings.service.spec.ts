@@ -1,5 +1,11 @@
 jest.mock('@nestjs/common', () => ({
   Injectable: () => (target: unknown) => target,
+  Optional: () => () => undefined,
+}));
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {
+    get = jest.fn();
+  },
 }));
 
 import { Prisma } from '@prisma/client';
@@ -16,14 +22,18 @@ describe('SettingsService', () => {
     permissions: ['organization:read', 'organization:write'],
   };
 
-  const prisma = {
+  const prisma: any = {
+    organization: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue({ name: 'Workspace' }) },
     workspaceSettings: {
       findUnique: jest.fn(),
       upsert: jest.fn(),
     },
+    $transaction: jest.fn((callback: (transaction: any) => unknown) =>
+      callback(prisma),
+    ),
   };
 
-  const service = new SettingsService(prisma as unknown as PrismaService);
+  const service = new SettingsService(prisma as unknown as PrismaService, {} as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -93,9 +103,9 @@ describe('SettingsService', () => {
     );
   });
 
-  it('creates a row with nulls for omitted fields on first update', async () => {
+  it('uses the organization name when businessName is omitted on first update', async () => {
     prisma.workspaceSettings.upsert.mockResolvedValue({
-      businessName: null,
+      businessName: 'Workspace',
       defaultCurrency: 'USD',
       defaultTaxRate: new Prisma.Decimal('0.2'),
     });
@@ -107,7 +117,7 @@ describe('SettingsService', () => {
         where: { organizationId: user.organizationId },
         create: expect.objectContaining({
           organization: { connect: { id: user.organizationId } },
-          businessName: null,
+          businessName: 'Workspace',
           email: null,
           phone: null,
           address: null,

@@ -1,8 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import nodemailer from 'nodemailer';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
+import { AppConfig } from '../../config/configuration';
+import { encryptSmtpPassword } from '../../common/crypto/smtp-credentials';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { UpdateEmailSettingsDto } from './dto/update-email-settings.dto';
 
 export interface WorkspaceSettingsResponse {
   businessName: string | null;
@@ -58,7 +62,60 @@ function toResponse(settings: SettingsRecord | null): WorkspaceSettingsResponse 
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly config: AppConfig) {}
+
+  async getEmailSettings(user: AuthenticatedUser) {
+    const settings = await this.prisma.emailSettings.findUnique({
+      where: { organizationId: user.organizationId },
+      select: { host: true, port: true, secure: true, authUser: true, fromName: true, fromEmail: true, verifiedAt: true },
+    });
+    if (!settings) return { configured: false, verified: false };
+    const { verifiedAt, ...safeSettings } = settings;
+    return { configured: true, verified: Boolean(verifiedAt), ...safeSettings };
+  }
+
+  async updateEmailSettings(user: AuthenticatedUser, dto: UpdateEmailSettingsDto) {
+    const verifier = nodemailer.createTransport({
+      host: dto.host,
+      port: dto.port,
+      secure: dto.secure,
+      auth: { user: dto.authUser, pass: dto.password },
+    });
+    try {
+      await verifier.verify();
+    } catch {
+      throw new ServiceUnavailableException('SMTP settings could not be verified. Check the host and credentials.');
+    } finally {
+      verifier.close();
+    }
+    const encrypted = encryptSmtpPassword(dto.password, this.config.smtpEncryptionKey);
+    const settings = await this.prisma.emailSettings.upsert({
+      where: { organizationId: user.organizationId },
+      create: {
+        organizationId: user.organizationId,
+        host: dto.host,
+        port: dto.port,
+        secure: dto.secure,
+        authUser: dto.authUser,
+        ...encrypted,
+        fromName: dto.fromName,
+        fromEmail: dto.fromEmail,
+        verifiedAt: new Date(),
+      },
+      update: {
+        host: dto.host,
+        port: dto.port,
+        secure: dto.secure,
+        authUser: dto.authUser,
+        ...encrypted,
+        fromName: dto.fromName,
+        fromEmail: dto.fromEmail,
+        verifiedAt: new Date(),
+      },
+      select: { host: true, port: true, secure: true, authUser: true, fromName: true, fromEmail: true },
+    });
+    return { configured: true, ...settings };
+  }
 
   async getSettings(user: AuthenticatedUser): Promise<WorkspaceSettingsResponse> {
     const settings = await this.prisma.workspaceSettings.findUnique({
@@ -74,7 +131,7 @@ export class SettingsService {
   ): Promise<WorkspaceSettingsResponse> {
     const data: Prisma.WorkspaceSettingsCreateInput = {
       organization: { connect: { id: user.organizationId } },
-      businessName: dto.businessName ?? null,
+      businessName: dto.businessName?.trim() || null,
       email: dto.email ?? null,
       phone: dto.phone ?? null,
       address: dto.address ?? null,
@@ -90,7 +147,7 @@ export class SettingsService {
     };
 
     const updateData: Prisma.WorkspaceSettingsUpdateInput = {
-      ...(dto.businessName !== undefined && { businessName: dto.businessName }),
+      ...(dto.businessName?.trim() && { businessName: dto.businessName.trim() }),
       ...(dto.email !== undefined && { email: dto.email }),
       ...(dto.phone !== undefined && { phone: dto.phone }),
       ...(dto.address !== undefined && { address: dto.address }),
@@ -105,10 +162,29 @@ export class SettingsService {
       ...(dto.defaultNotes !== undefined && { defaultNotes: dto.defaultNotes }),
     };
 
-    const settings = await this.prisma.workspaceSettings.upsert({
-      where: { organizationId: user.organizationId },
-      create: data,
-      update: updateData,
+    const settings = await this.prisma.$transaction(async (transaction) => {
+      const requestedName = dto.businessName?.trim();
+      const organizationUpdate: Prisma.OrganizationUpdateInput = {
+        ...(requestedName && { name: requestedName }),
+        ...(dto.defaultTemplateKey !== undefined && { defaultTemplateKey: dto.defaultTemplateKey }),
+        ...(dto.defaultFontKey !== undefined && { defaultFontKey: dto.defaultFontKey }),
+        ...(dto.defaultAccentColor !== undefined && { defaultAccentColor: dto.defaultAccentColor }),
+      };
+      if (Object.keys(organizationUpdate).length > 0) {
+        await transaction.organization.update({
+          where: { id: user.organizationId },
+          data: organizationUpdate,
+        });
+      }
+      const organizationName = requestedName ?? (await transaction.organization.findUnique({
+        where: { id: user.organizationId },
+        select: { name: true },
+      }))?.name ?? null;
+      return transaction.workspaceSettings.upsert({
+        where: { organizationId: user.organizationId },
+        create: { ...data, businessName: organizationName },
+        update: updateData,
+      });
     });
 
     return toResponse(settings);

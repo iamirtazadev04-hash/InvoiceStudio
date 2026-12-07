@@ -4,6 +4,7 @@ import {
   LEGACY_INVOICE_ACCENT,
   TEMPLATE_FONT_PRESETS,
   contrastRatio,
+  getGalleryTemplateAccent,
   getInvoiceFontPreset,
   invoiceThemeStyle,
   mixHex,
@@ -57,6 +58,18 @@ test("template selection applies its preset fonts and accent", () => {
   expect(theme.presetId).toBe("minimal");
   expect(theme.fonts.body).toContain("--font-inter");
   expect(theme.pageBackground).toBe("#FFFFFF");
+});
+
+test("gallery template selection preserves each color category accent", () => {
+  expect(getGalleryTemplateAccent("gallery-classic-forest-green")).toBe("#1f5a3d");
+  expect(getGalleryTemplateAccent("gallery-banner-sky-blue")).toBe("#2f7fc1");
+  expect(getGalleryTemplateAccent("gallery-side-charcoal")).toBe("#262626");
+  expect(getGalleryTemplateAccent("gallery-min-royal-purple")).toBe("#5b3fa0");
+  expect(getGalleryTemplateAccent("gallery-classic-brick-red")).toBe("#b3322f");
+  expect(getGalleryTemplateAccent("gallery-banner-sand")).toBe("#8a6a3b");
+  expect(getGalleryTemplateAccent("gallery-side-deep-teal")).toBe("#0f7f7a");
+  expect(getGalleryTemplateAccent("gallery-min-apricot")).toBe("#d1601f");
+  expect(getGalleryTemplateAccent("classic")).toBeUndefined();
 });
 
 test("fallback branding applies to new invoices but explicit invoice values win", () => {

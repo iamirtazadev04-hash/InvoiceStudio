@@ -5,6 +5,7 @@ jest.mock('@nestjs/common', () => ({
 }));
 
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PERMISSIONS } from '../../common/constants/permissions.constants';
 import type { AuthenticatedUser } from '../../common/guards/auth.guard';
 import type { PrismaService } from '../../database/prisma.service';
 import { OrganizationsService } from './organizations.service';
@@ -15,12 +16,13 @@ describe('OrganizationsService branding', () => {
     sessionId: 'session-1',
     organizationId: 'workspace-1',
     roleCode: 'OWNER',
-    permissions: ['organization:write'],
+    permissions: [PERMISSIONS.ORGANIZATION_WRITE],
   };
   const transaction = {
     organization: { update: jest.fn().mockResolvedValue({}) },
     workspaceSettings: {
       upsert: jest.fn().mockResolvedValue({ brandTagline: 'Build with care' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
   const prisma = {
@@ -43,12 +45,12 @@ describe('OrganizationsService branding', () => {
       slug: 'jackson-studio',
       defaultCurrency: 'USD',
     };
-    prisma.organization.update.mockResolvedValue(organization);
+    transaction.organization.update.mockResolvedValue(organization);
 
     await expect(
       service.updateName(user, user.organizationId, 'Studio North'),
     ).resolves.toEqual(organization);
-    expect(prisma.organization.update).toHaveBeenCalledWith({
+    expect(transaction.organization.update).toHaveBeenCalledWith({
       where: { id: user.organizationId },
       data: { name: 'Studio North' },
       select: { id: true, name: true, slug: true, defaultCurrency: true },
@@ -59,7 +61,7 @@ describe('OrganizationsService branding', () => {
     expect(() => service.updateName(user, 'workspace-2', 'Studio North')).toThrow(
       NotFoundException,
     );
-    expect(prisma.organization.update).not.toHaveBeenCalled();
+    expect(transaction.organization.update).not.toHaveBeenCalled();
   });
 
   it.each(['OWNER', 'ADMIN'])('allows %s to save workspace branding', async (roleCode) => {
@@ -92,7 +94,7 @@ describe('OrganizationsService branding', () => {
 
   it('rejects non-admin roles before any write', async () => {
     await expect(
-      service.updateBranding({ ...user, roleCode: 'MEMBER' }, 'Workspace', 'Tagline'),
+      service.updateBranding({ ...user, permissions: [] }, 'Workspace', 'Tagline'),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });

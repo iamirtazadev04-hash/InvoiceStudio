@@ -26,6 +26,33 @@ test("adds, edits, and removes invoice items", () => {
   expect(state.invoice.items.map((item) => item.id)).toEqual(["item-2"]);
 });
 
+test("initializes the requested gallery design and accent", () => {
+  const state = createInitialInvoiceBuilderState("gallery-banner-sky-blue");
+
+  expect(state.invoice.theme).toMatchObject({
+    template: "gallery-banner-sky-blue",
+    accentColor: "#2f7fc1",
+  });
+});
+
+test("restores a guest invoice and continues item numbering", () => {
+  let state = createInitialInvoiceBuilderState();
+  state = invoiceBuilderReducer(state, { type: "item.add" });
+  const savedInvoice = {
+    ...state.invoice,
+    items: state.invoice.items.map((item) => ({
+      ...item,
+      description: item.id === "item-2" ? "Saved work" : item.description,
+    })),
+  };
+
+  state = invoiceBuilderReducer(state, { type: "restore", invoice: savedInvoice });
+  state = invoiceBuilderReducer(state, { type: "item.add" });
+
+  expect(state.invoice.items[1]?.description).toBe("Saved work");
+  expect(state.invoice.items[2]?.id).toBe("item-3");
+});
+
 test("updates sender, client, and invoice fields through typed state actions", () => {
   let state = createInitialInvoiceBuilderState();
   state = invoiceBuilderReducer(state, {

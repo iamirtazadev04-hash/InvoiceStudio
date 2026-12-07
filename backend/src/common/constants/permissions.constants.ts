@@ -8,6 +8,8 @@ export const PERMISSIONS = {
   ORGANIZATION_READ: 'organization:read',
   ORGANIZATION_WRITE: 'organization:write',
   MEMBERS_MANAGE: 'members:manage',
+  NOTIFICATIONS_READ: 'notifications:read',
+  NOTIFICATIONS_WRITE: 'notifications:write',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

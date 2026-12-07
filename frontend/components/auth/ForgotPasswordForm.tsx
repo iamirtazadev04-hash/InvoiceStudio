@@ -3,8 +3,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
+import { useToast } from "../ui/ToastProvider";
 
 export default function ForgotPasswordForm() {
+  const showToast = useToast();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -29,12 +31,13 @@ export default function ForgotPasswordForm() {
       await postAuthAction("forgot-password", { email: email.trim() });
       setSent(true);
       setResendSeconds(30);
+      showToast("A password reset link has been sent.", { type: "success" });
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not process your request. Please try again.",
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "We could not process your request. Please try again.";
+      setError(message);
+      showToast(message, { type: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -46,12 +49,13 @@ export default function ForgotPasswordForm() {
     try {
       await postAuthAction("forgot-password", { email: email.trim() });
       setResendSeconds(30);
+      showToast("A password reset link has been sent.", { type: "success" });
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not resend the link. Please try again.",
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "We could not resend the link. Please try again.";
+      setError(message);
+      showToast(message, { type: "error" });
     } finally {
       setSubmitting(false);
     }

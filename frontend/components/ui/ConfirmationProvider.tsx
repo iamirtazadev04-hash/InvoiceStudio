@@ -66,7 +66,7 @@ export default function ConfirmationProvider({ children }: PropsWithChildren) {
 
   return (
     <ConfirmationContext.Provider value={{ confirm }}>
-      {children}
+      <div className={pending ? styles.backgroundBlur : undefined}>{children}</div>
       {pending ? (
         <div
           className={styles.backdrop}

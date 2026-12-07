@@ -72,9 +72,15 @@ if (process.env.NODE_ENV?.trim().toLowerCase() === 'production') {
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET =
   'invoice-studio-e2e-only-access-secret-not-for-production-use';
-process.env.JWT_REFRESH_SECRET =
-  'invoice-studio-e2e-only-refresh-secret-not-for-production-use';
+process.env.PUBLIC_INVOICE_TOKEN_SECRET =
+  'invoice-studio-e2e-only-public-invoice-token-secret';
 process.env.SMTP_ENCRYPTION_KEY = '0'.repeat(64);
 process.env.FIREBASE_PROJECT_ID = 'invoicestudio-b9ca9';
 process.env.CORS_ORIGINS = 'http://localhost:3000';
+process.env.TRUSTED_PROXIES = 'loopback';
+process.env.ENABLE_SWAGGER = 'false';
+process.env.MAIL_HOST = '';
+process.env.MAIL_FROM = '';
+process.env.MAIL_USER = '';
+process.env.MAIL_PASSWORD = '';
 process.env.DATABASE_URL = requireTestDatabaseUrl();

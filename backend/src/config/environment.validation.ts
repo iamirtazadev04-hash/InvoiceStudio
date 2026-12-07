@@ -1,5 +1,8 @@
+import { isIP } from 'node:net';
+
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const ALLOWED_SSL_MODES = new Set(['verify-full', 'verify-ca', 'require']);
+const TRUSTED_PROXY_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
 
 function parseBoundedInt(
   rawValue: unknown,
@@ -32,6 +35,40 @@ function parseOptionalBooleanFlag(
     return false;
   }
   throw new Error(`${key} must be true or false`);
+}
+
+function parseTrustedProxies(rawValue: unknown): string[] {
+  const raw = typeof rawValue === 'string' ? rawValue.trim() : '';
+  if (!raw) return [];
+
+  const configuredProxies = raw.split(',').map((proxy) => proxy.trim());
+  const proxies: string[] = [];
+  for (const configuredProxy of configuredProxies) {
+    const proxy = configuredProxy.toLowerCase();
+    if (TRUSTED_PROXY_NAMES.has(proxy)) {
+      proxies.push(proxy);
+      continue;
+    }
+    const [address, prefix, ...extra] = proxy.split('/');
+    const addressType = isIP(address ?? '');
+    if (extra.length > 0 || addressType === 0) {
+      throw new Error('TRUSTED_PROXIES must be a comma-separated list of IPs/CIDRs or known proxy ranges');
+    }
+    if (prefix !== undefined) {
+      const maxPrefix = addressType === 4 ? 32 : 128;
+      const parsedPrefix = Number(prefix);
+      if (
+        !/^\d+$/.test(prefix) ||
+        !Number.isInteger(parsedPrefix) ||
+        parsedPrefix < 1 ||
+        parsedPrefix > maxPrefix
+      ) {
+        throw new Error('TRUSTED_PROXIES contains an invalid or overly broad CIDR prefix');
+      }
+    }
+    proxies.push(configuredProxy);
+  }
+  return [...new Set(proxies)];
 }
 
 function validateAndConfigureDatabaseUrl(
@@ -141,6 +178,43 @@ function requireEnv(environment: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function validateRedisUrl(
+  environment: Record<string, unknown>,
+  nodeEnv: unknown,
+): string | undefined {
+  const raw =
+    typeof environment.REDIS_URL === 'string'
+      ? environment.REDIS_URL.trim()
+      : '';
+
+  if (!raw) {
+    if (nodeEnv === 'production') {
+      throw new Error(
+        'Production requires REDIS_URL for distributed rate limiting',
+      );
+    }
+    return undefined;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL');
+  }
+
+  if (
+    !['redis:', 'rediss:'].includes(parsed.protocol) ||
+    !parsed.hostname
+  ) {
+    throw new Error(
+      'REDIS_URL must use redis/rediss protocol with a hostname',
+    );
+  }
+
+  return raw;
+}
+
 function isValid32ByteKey(value: string): boolean {
   if (/^[0-9a-fA-F]{64}$/.test(value)) return true;
   if (/^[A-Za-z0-9+/]{43}=?$/.test(value) || /^[A-Za-z0-9+/]{44}$/.test(value)) {
@@ -154,7 +228,7 @@ export function validateEnvironment(
 ): Record<string, unknown> {
   const databaseUrl = requireEnv(environment, 'DATABASE_URL');
   const jwtAccessSecret = requireEnv(environment, 'JWT_ACCESS_SECRET');
-  const jwtRefreshSecret = requireEnv(environment, 'JWT_REFRESH_SECRET');
+  const publicInvoiceTokenSecret = requireEnv(environment, 'PUBLIC_INVOICE_TOKEN_SECRET');
   const smtpEncryptionKey = requireEnv(environment, 'SMTP_ENCRYPTION_KEY');
   const firebaseProjectId = requireEnv(environment, 'FIREBASE_PROJECT_ID');
   const corsOrigins = requireEnv(environment, 'CORS_ORIGINS');
@@ -162,17 +236,31 @@ export function validateEnvironment(
   if (jwtAccessSecret.length < 32) {
     throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
   }
-  if (jwtRefreshSecret.length < 32) {
-    throw new Error('JWT_REFRESH_SECRET must be at least 32 characters');
+  if (publicInvoiceTokenSecret.length < 32) {
+    throw new Error('PUBLIC_INVOICE_TOKEN_SECRET must be at least 32 characters');
   }
-  if (jwtAccessSecret === jwtRefreshSecret) {
-    throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different');
+  if (publicInvoiceTokenSecret === jwtAccessSecret) {
+    throw new Error('PUBLIC_INVOICE_TOKEN_SECRET and JWT_ACCESS_SECRET must be different');
+  }
+  const previousPublicInvoiceTokenSecret =
+    typeof environment.PUBLIC_INVOICE_TOKEN_PREVIOUS_SECRET === 'string'
+      ? environment.PUBLIC_INVOICE_TOKEN_PREVIOUS_SECRET.trim()
+      : '';
+  if (previousPublicInvoiceTokenSecret && previousPublicInvoiceTokenSecret.length < 32) {
+    throw new Error('PUBLIC_INVOICE_TOKEN_PREVIOUS_SECRET must be at least 32 characters');
   }
   if (!isValid32ByteKey(smtpEncryptionKey)) {
     throw new Error('SMTP_ENCRYPTION_KEY must be a valid 32-byte key');
   }
 
   const nodeEnv = environment.NODE_ENV ?? 'development';
+  const enableSwagger =
+    parseOptionalBooleanFlag(environment.ENABLE_SWAGGER, 'ENABLE_SWAGGER') ??
+    false;
+  if (enableSwagger && nodeEnv === 'production') {
+    throw new Error('ENABLE_SWAGGER cannot be true in production');
+  }
+  const trustedProxies = parseTrustedProxies(environment.TRUSTED_PROXIES);
   const dbConfig = validateAndConfigureDatabaseUrl(
     databaseUrl,
     nodeEnv,
@@ -189,7 +277,33 @@ export function validateEnvironment(
   if (accessTokenTtl !== 900) {
     throw new Error('ACCESS_TOKEN_TTL_SECONDS must be exactly 900 (15 minutes)');
   }
-  const refreshTtl = Number(environment.REFRESH_TOKEN_TTL_DAYS ?? 30);
+  const refreshTtl = parseBoundedInt(
+    environment.REFRESH_TOKEN_TTL_DAYS,
+    'REFRESH_TOKEN_TTL_DAYS',
+    7,
+    7,
+    7,
+  );
+  const sessionAbsoluteTtl = parseBoundedInt(
+    environment.SESSION_ABSOLUTE_TTL_DAYS,
+    'SESSION_ABSOLUTE_TTL_DAYS',
+    refreshTtl,
+    90,
+    30,
+  );
+  const rawSameSite =
+    typeof environment.COOKIE_SAME_SITE === 'string' &&
+    environment.COOKIE_SAME_SITE.trim() !== ''
+      ? environment.COOKIE_SAME_SITE.trim().toLowerCase()
+      : nodeEnv === 'production'
+        ? 'none'
+        : 'lax';
+  if (!['strict', 'lax', 'none'].includes(rawSameSite)) {
+    throw new Error('COOKIE_SAME_SITE must be strict, lax, or none');
+  }
+  if (rawSameSite === 'none' && nodeEnv !== 'production' && nodeEnv !== 'test') {
+    throw new Error('COOKIE_SAME_SITE=none requires production HTTPS');
+  }
   const publicInvoiceTokenTtl = parseBoundedInt(
     environment.PUBLIC_INVOICE_TOKEN_TTL_SECONDS,
     'PUBLIC_INVOICE_TOKEN_TTL_SECONDS',
@@ -218,7 +332,27 @@ export function validateEnvironment(
     if (!publicUrl || !String(publicUrl).startsWith('https://')) {
       throw new Error('Production requires an HTTPS APP_PUBLIC_URL');
     }
+
+    const mailHost = String(environment.MAIL_HOST ?? '').trim();
+    const mailFrom = String(environment.MAIL_FROM ?? '').trim();
+    const hasMailAddress = /[^@<>\s]+@[^@<>\s]+\.[^@<>\s]+/.test(mailFrom);
+    if (!mailHost) {
+      throw new Error('Production requires MAIL_HOST for email verification and password reset');
+    }
+    if (!hasMailAddress) {
+      throw new Error('Production requires a valid MAIL_FROM email address');
+    }
+    if (
+      String(environment.MAIL_USER ?? '').trim() === '' ||
+      String(environment.MAIL_PASSWORD ?? '').trim() === ''
+    ) {
+      throw new Error(
+        'Production requires MAIL_USER and MAIL_PASSWORD for email verification and password reset',
+      );
+    }
   }
+
+  const redisUrl = validateRedisUrl(environment, nodeEnv);
 
   return {
     ...environment,
@@ -228,21 +362,26 @@ export function validateEnvironment(
     DB_POOL_TIMEOUT: dbConfig.dbPoolTimeout,
     DB_CONNECT_TIMEOUT: dbConfig.dbConnectTimeout,
     NODE_ENV: nodeEnv,
+    ENABLE_SWAGGER: enableSwagger,
+    TRUSTED_PROXIES: trustedProxies,
     PORT: port,
     ACCESS_TOKEN_TTL_SECONDS: accessTokenTtl,
     REFRESH_TOKEN_TTL_DAYS: refreshTtl,
+    SESSION_ABSOLUTE_TTL_DAYS: sessionAbsoluteTtl,
+    COOKIE_SAME_SITE: rawSameSite,
     PUBLIC_INVOICE_TOKEN_TTL_SECONDS: publicInvoiceTokenTtl,
     REFRESH_COOKIE_NAME:
       environment.REFRESH_COOKIE_NAME ?? 'invoice_studio_refresh',
     JWT_ACCESS_SECRET: jwtAccessSecret,
-    JWT_REFRESH_SECRET: jwtRefreshSecret,
+    PUBLIC_INVOICE_TOKEN_SECRET: publicInvoiceTokenSecret,
     SMTP_ENCRYPTION_KEY: smtpEncryptionKey,
     FIREBASE_PROJECT_ID: firebaseProjectId,
     MAIL_HOST: environment.MAIL_HOST ?? 'smtp.gmail.com',
     MAIL_PORT: mailPort,
     MAIL_SECURE: mailSecure,
-    MAIL_FROM: environment.MAIL_FROM ?? 'Invoice XD <no-reply@gmail.com>',
+    MAIL_FROM: environment.MAIL_FROM ?? 'InvoiceStudio <no-reply@example.com>',
     APP_PUBLIC_URL: publicUrl ?? 'http://localhost:3000',
     CORS_ORIGINS: corsOrigins,
+    ...(redisUrl ? { REDIS_URL: redisUrl } : {}),
   };
 }

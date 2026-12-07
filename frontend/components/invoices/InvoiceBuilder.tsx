@@ -1,8 +1,17 @@
 "use client";
 
-import { useMemo, useReducer, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { createInvoice, forwardInvoice, type CreateInvoiceInput } from "../../lib/api/invoices";
+import { getAccessToken } from "../../lib/auth/auth-api";
 import { calculateInvoice } from "../../lib/invoice/calculations";
-import { formatUsdAmount } from "../../lib/format/usd";
+import { formatCurrencyAmount, SUPPORTED_CURRENCIES } from "../../lib/format/currency";
+import {
+  getGalleryTemplateAccent,
+  getInvoiceTemplateBaseLayout,
+  isInvoiceTemplateId,
+  type InvoiceTemplateId,
+} from "../../lib/invoice/theme";
 import type {
   ClientDetails,
   DiscountType,
@@ -13,6 +22,12 @@ import {
   createInitialInvoiceBuilderState,
   invoiceBuilderReducer,
 } from "./invoiceBuilderState";
+import {
+  clearGuestInvoiceDraft,
+  readGuestInvoiceDraft,
+  saveGuestInvoiceDraft,
+  type GuestInvoiceDraft,
+} from "../../lib/invoice/guestInvoiceDraft";
 import InvoicePreview from "./InvoicePreview";
 import styles from "./InvoiceBuilder.module.css";
 
@@ -175,18 +190,72 @@ function describeIssueField(field: string): string {
   return labels[field] ?? field;
 }
 
-function formatMoney(value: number, _currency: string): string {
-  return formatUsdAmount(value);
+const TEMPLATE_CHOICES: { id: InvoiceTemplateId; label: string; description: string }[] = [
+  { id: "classic", label: "Classic", description: "Clean and familiar" },
+  { id: "minimal", label: "Minimal", description: "Simple and spacious" },
+  { id: "studio", label: "Modern", description: "Bold brand header" },
+  { id: "executive", label: "Executive", description: "Polished editorial" },
+];
+const COVER_CHOICES: { id: InvoiceTemplateId; label: string; color: string; background: string }[] = [
+  { id: "minimal-blue-geometric", label: "Blue", color: "#185abc", background: "linear-gradient(145deg,#10243d 0 45%,#2365a9 46% 72%,#8db6d9 73%)" },
+  { id: "classic-forest-green", label: "Forest", color: "#26734d", background: "linear-gradient(135deg,#102a22,#287653 55%,#adc3a2)" },
+  { id: "classic-purple", label: "Violet", color: "#8052a4", background: "linear-gradient(135deg,#241a38,#7750a8 56%,#d0b3d7)" },
+  { id: "classic-black", label: "Charcoal", color: "#333333", background: "linear-gradient(135deg,#111,#454545 55%,#aaa)" },
+  { id: "minimal-beige", label: "Sand", color: "#b69b73", background: "linear-gradient(135deg,#4b4033,#b69b73 56%,#eadfc9)" },
+  { id: "modern-teal", label: "Teal", color: "#147d79", background: "linear-gradient(135deg,#153f48,#169a91 56%,#c5d8b1)" },
+];
+const ACCENT_CHOICES = ["#185abc", "#e5484d", "#8b5cf6", "#198754", "#e58b1a", "#0e7490", "#171615"];
+const PAYMENT_CHOICES = ["Cash App", "Venmo", "PayPal", "Zelle", "Wire Transfer", "Bank Transfer", "ACH", "Check"];
+
+function formatMoney(value: number, currency: string): string {
+  return formatCurrencyAmount(value, currency);
+}
+
+function normalizePhone(value?: string): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return undefined;
+  const digits = trimmed.replace(/\D/g, "");
+  return trimmed.startsWith("+") && digits ? `+${digits}` : trimmed;
 }
 
 export default function InvoiceBuilder() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeDraft = searchParams.get("resume") === "1";
+  const requestedTemplate = searchParams.get("template");
+  const initialTemplate = !resumeDraft && isInvoiceTemplateId(requestedTemplate)
+    ? requestedTemplate
+    : undefined;
   const [isPdfExporting, setIsPdfExporting] = useState(false);
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState(Boolean(initialTemplate));
+  const [bankDetails, setBankDetails] = useState<Record<string, string>>({});
+  const [acceptedPaymentMethods, setAcceptedPaymentMethods] = useState<string[]>([]);
+  const [logoUploadError, setLogoUploadError] = useState("");
+  const [isSubmittingInvoice, setIsSubmittingInvoice] = useState(false);
+  const [invoiceActionError, setInvoiceActionError] = useState("");
+  const [pendingInvoiceId, setPendingInvoiceId] = useState<string>();
+  const hasResumedRef = useRef(false);
+  const submittingRef = useRef(false);
   const [state, dispatch] = useReducer(
     invoiceBuilderReducer,
-    undefined,
+    initialTemplate,
     createInitialInvoiceBuilderState,
   );
   const invoice = state.invoice;
+  const selectedTemplateLayout = getInvoiceTemplateBaseLayout(
+    isInvoiceTemplateId(invoice.theme?.template) ? invoice.theme.template : "classic",
+  );
+  useEffect(() => {
+    if (!isPreviewExpanded) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousRootOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
+    };
+  }, [isPreviewExpanded]);
   const calculation = useMemo(
     () =>
       calculateInvoice({
@@ -210,6 +279,199 @@ export default function InvoiceBuilder() {
     invoice.issuedAt && invoice.dueAt && invoice.dueAt < invoice.issuedAt
       ? "Due date must be on or after the issue date."
       : undefined;
+  const previewInvoice = {
+    ...invoice,
+    paymentMethod: [invoice.paymentMethod, acceptedPaymentMethods.length ? `Accepted: ${acceptedPaymentMethods.join(", ")}` : ""].filter(Boolean).join("\n"),
+  };
+
+  function toCreateInvoiceInput(draft: GuestInvoiceDraft): CreateInvoiceInput {
+    const savedInvoice = draft.invoice;
+    const items = savedInvoice.items
+      .filter((item) => item.description.trim())
+      .map((item) => ({
+        description: item.description.trim(),
+        quantity: Number(item.quantity),
+        unitPrice: Number(item.unitPrice),
+      }));
+    const templateKey = isInvoiceTemplateId(savedInvoice.theme?.template)
+      ? savedInvoice.theme.template
+      : "classic";
+    const notes = [
+      savedInvoice.notes?.trim(),
+      draft.acceptedPaymentMethods.length
+        ? `Accepted payment methods: ${draft.acceptedPaymentMethods.join(", ")}`
+        : "",
+    ].filter(Boolean).join("\n");
+
+    return {
+      clientName: savedInvoice.client.name.trim(),
+      clientEmail: savedInvoice.client.email?.trim() || undefined,
+      clientPhone: normalizePhone(savedInvoice.client.phone),
+      clientAddress: savedInvoice.client.address?.trim() || undefined,
+      senderName: savedInvoice.sender.name.trim() || undefined,
+      senderEmail: savedInvoice.sender.email?.trim() || undefined,
+      senderPhone: normalizePhone(savedInvoice.sender.phone),
+      senderAddress: savedInvoice.sender.address?.trim() || undefined,
+      senderLogoUrl: savedInvoice.sender.logoUrl || undefined,
+      currency: savedInvoice.currency,
+      issueDate: savedInvoice.issuedAt,
+      dueDate: savedInvoice.dueAt,
+      templateKey,
+      fontKey: savedInvoice.theme?.fontPreset ?? undefined,
+      accentColor: savedInvoice.theme?.accentColor ?? undefined,
+      brandTagline: savedInvoice.sender.tagline ?? undefined,
+      taxRate: Number(savedInvoice.taxRate || 0),
+      globalDiscountType: savedInvoice.discountType ?? "NONE",
+      globalDiscountValue: Number(savedInvoice.discountValue || 0),
+      shippingAmount: Number(savedInvoice.shippingAmount || 0),
+      depositPaid: Number(savedInvoice.paidAmount || 0),
+      notes: notes || undefined,
+      paymentTerms: savedInvoice.paymentTerms?.trim() || undefined,
+      paymentMethod: savedInvoice.paymentMethod?.trim() || undefined,
+      bankDetails: Object.keys(draft.bankDetails).length
+        ? draft.bankDetails
+        : undefined,
+      items,
+    };
+  }
+
+  function validateInvoiceAction(action: "save" | "send"): string | null {
+    if (!invoice.sender.name.trim()) return "Enter your business name before saving.";
+    if (!invoice.client.name.trim()) return "Enter a client name before saving.";
+    if (!invoice.issuedAt || !invoice.dueAt) return "Enter both invoice dates before saving.";
+    if (dateIssue) return dateIssue;
+    for (const [label, email] of [
+      ["business", invoice.sender.email],
+      ["client", invoice.client.email],
+    ] as const) {
+      if (email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return `Enter a valid ${label} email address before saving.`;
+      }
+    }
+    if (!invoice.items.some((item) => item.description.trim())) {
+      return "Add at least one described line item before saving.";
+    }
+    if (!calculation.isValid) return "Fix the highlighted invoice values before saving.";
+    if (action === "send") {
+      const email = invoice.client.email?.trim() ?? "";
+      if (!email) return "Enter the client's email address before sending.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return "Enter a valid client email address before sending.";
+      }
+    }
+    return null;
+  }
+
+  async function processInvoiceDraft(draft: GuestInvoiceDraft) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmittingInvoice(true);
+    setInvoiceActionError("");
+    try {
+      let invoiceId = draft.createdInvoiceId ?? pendingInvoiceId;
+      if (!invoiceId) {
+        const created = await createInvoice(toCreateInvoiceInput(draft));
+        invoiceId = created.id;
+        setPendingInvoiceId(invoiceId);
+        saveGuestInvoiceDraft({ ...draft, createdInvoiceId: invoiceId });
+      }
+
+      if (draft.action === "send") {
+        await forwardInvoice(invoiceId);
+      }
+
+      clearGuestInvoiceDraft();
+      setPendingInvoiceId(undefined);
+      router.replace("/dashboard");
+    } catch (error) {
+      setInvoiceActionError(
+        error instanceof Error ? error.message : "The invoice could not be saved. Please try again.",
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmittingInvoice(false);
+    }
+  }
+
+  async function handleInvoiceAction(action: "save" | "send") {
+    const validationError = validateInvoiceAction(action);
+    if (validationError) {
+      setInvoiceActionError(validationError);
+      return;
+    }
+
+    const draft: GuestInvoiceDraft = {
+      invoice,
+      bankDetails,
+      acceptedPaymentMethods,
+      action,
+    };
+    setInvoiceActionError("");
+
+    if (!getAccessToken()) {
+      try {
+        saveGuestInvoiceDraft(draft);
+        router.push(`/login?next=${encodeURIComponent("/create?resume=1")}`);
+      } catch (error) {
+        setInvoiceActionError(
+          error instanceof Error ? error.message : "The draft could not be saved in this browser.",
+        );
+      }
+      return;
+    }
+
+    try {
+      saveGuestInvoiceDraft(draft);
+      await processInvoiceDraft(draft);
+    } catch (error) {
+      setInvoiceActionError(
+        error instanceof Error ? error.message : "The draft could not be saved in this browser.",
+      );
+    }
+  }
+
+  useEffect(() => {
+    if (resumeDraft && !hasResumedRef.current) {
+      setIsPreviewExpanded(false);
+      hasResumedRef.current = true;
+      try {
+        const draft = readGuestInvoiceDraft();
+        if (!draft) {
+          setInvoiceActionError("Your saved invoice draft could not be found. Please create it again.");
+          return;
+        }
+        dispatch({ type: "restore", invoice: draft.invoice });
+        setPendingInvoiceId(draft.createdInvoiceId);
+        setBankDetails(draft.bankDetails);
+        setAcceptedPaymentMethods(draft.acceptedPaymentMethods);
+        void processInvoiceDraft(draft);
+      } catch (error) {
+        setInvoiceActionError(
+          error instanceof Error ? error.message : "The saved invoice draft could not be restored.",
+        );
+      }
+      return;
+    }
+
+    if (!resumeDraft && isInvoiceTemplateId(requestedTemplate)) {
+      setIsPreviewExpanded(true);
+      const accentColor = getGalleryTemplateAccent(requestedTemplate);
+      dispatch({
+        type: "invoice.patch",
+        patch: {
+          theme: {
+            ...invoice.theme,
+            template: requestedTemplate,
+            ...(accentColor ? { accentColor } : {}),
+          },
+        },
+      });
+      return;
+    }
+    setIsPreviewExpanded(false);
+  // The initial template is applied once; resumed drafts always take precedence.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeDraft, requestedTemplate]);
 
   function updateSender<K extends keyof SenderDetails>(
     key: K,
@@ -281,6 +543,31 @@ export default function InvoiceBuilder() {
                 multiline
                 onChange={(value) => updateSender("address", value)}
               />
+              <div className={styles.field}>
+                <label htmlFor="sender-logo">Business logo (PNG, JPG or WebP; max 512 KB)</label>
+                <input
+                  id="sender-logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (!file) return;
+                    if (file.size > 512 * 1024) {
+                      setLogoUploadError("Choose a logo smaller than 512 KB.");
+                      event.currentTarget.value = "";
+                      return;
+                    }
+                    setLogoUploadError("");
+                    const reader = new FileReader();
+                    reader.onload = () => updateSender("logoUrl", String(reader.result));
+                    reader.readAsDataURL(file);
+                  }}
+                />
+                {logoUploadError ? <span className={styles.fieldError} role="alert">{logoUploadError}</span> : null}
+                {invoice.sender.logoUrl ? (
+                  <button type="button" className={styles.removeItem} onClick={() => { updateSender("logoUrl", ""); setLogoUploadError(""); }}>Remove logo</button>
+                ) : null}
+              </div>
             </div>
           </SectionCard>
 
@@ -334,9 +621,16 @@ export default function InvoiceBuilder() {
                   dispatch({ type: "invoice.patch", patch: { invoiceNumber: value } })
                 }
               />
+              <TextControl id="invoice-po-number" label="PO / VAT number" value={invoice.poNumber ?? ""} placeholder="Optional reference" onChange={(value) => dispatch({ type: "invoice.patch", patch: { poNumber: value } })} />
               <div className={styles.field}>
                 <label>Currency</label>
-                <span className={styles.currencyBadge}>USD ($)</span>
+                <select
+                  aria-label="Invoice currency"
+                  value={invoice.currency}
+                  onChange={(event) => dispatch({ type: "invoice.patch", patch: { currency: event.currentTarget.value } })}
+                >
+                  {SUPPORTED_CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                </select>
               </div>
               <TextControl
                 id="invoice-issued-at"
@@ -415,7 +709,7 @@ export default function InvoiceBuilder() {
                       id={"item-" + item.id + "-unit-price"}
                       label={"Item " + (index + 1) + " unit price"}
                       value={item.unitPrice}
-                      suffix="USD"
+                      suffix={invoice.currency}
                       step="0.0001"
                       invalidMessage={priceIssue}
                       onChange={(value) =>
@@ -481,7 +775,7 @@ export default function InvoiceBuilder() {
                     : "Discount amount"
                 }
                 value={invoice.discountValue}
-                suffix={invoice.discountType === "PERCENTAGE" ? "%" : "USD"}
+                suffix={invoice.discountType === "PERCENTAGE" ? "%" : invoice.currency}
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "discountValue")}
                 onChange={(value) =>
@@ -502,7 +796,7 @@ export default function InvoiceBuilder() {
                 id="invoice-shipping"
                 label="Shipping"
                 value={invoice.shippingAmount}
-                suffix="USD"
+                suffix={invoice.currency}
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "shippingAmount")}
                 onChange={(value) =>
@@ -513,7 +807,7 @@ export default function InvoiceBuilder() {
                 id="invoice-paid"
                 label="Paid amount"
                 value={invoice.paidAmount}
-                suffix="USD"
+                suffix={invoice.currency}
                 step="0.0001"
                 invalidMessage={getIssue(calculation.issues, "paidAmount")}
                 onChange={(value) =>
@@ -522,78 +816,129 @@ export default function InvoiceBuilder() {
               />
             </div>
           </SectionCard>
+          <SectionCard number="06" title="Notes & payment">
+            <div className={styles.fieldGrid}>
+              <TextControl id="invoice-payment-terms" label="Payment terms" value={invoice.paymentTerms ?? ""} placeholder="Due within 14 days" onChange={(value) => dispatch({ type: "invoice.patch", patch: { paymentTerms: value } })} />
+              <TextControl id="invoice-payment-method" label="Payment instructions" value={invoice.paymentMethod ?? ""} placeholder="How should your client pay?" onChange={(value) => dispatch({ type: "invoice.patch", patch: { paymentMethod: value } })} />
+              <TextControl id="invoice-notes" label="Notes & instructions" value={invoice.notes ?? ""} placeholder="Thank you for your business" multiline onChange={(value) => dispatch({ type: "invoice.patch", patch: { notes: value } })} />
+              <div className={styles.field}>
+                <label>Bank account details</label>
+                {(["Account name", "Bank name", "Account number", "Routing / IBAN"] as const).map((label) => (
+                  <input key={label} aria-label={label} placeholder={label} value={bankDetails[label] ?? ""} onChange={(event) => setBankDetails((current) => ({ ...current, [label]: event.currentTarget.value }))} />
+                ))}
+              </div>
+            </div>
+            <div className={styles.paymentMethods}>
+              <strong>Accepted payment methods</strong>
+              <div>{PAYMENT_CHOICES.map((method) => {
+                const selected = acceptedPaymentMethods.includes(method);
+                return <button key={method} type="button" aria-pressed={selected} className={selected ? styles.paymentMethodSelected : styles.paymentMethod} onClick={() => {
+                  setAcceptedPaymentMethods((methods) => selected ? methods.filter((item) => item !== method) : [...methods, method]);
+                }}>{method}</button>;
+              })}</div>
+            </div>
+          </SectionCard>
           </fieldset>
         </form>
 
-        <aside className={styles.summary} aria-labelledby="invoice-summary-title">
-          <div className={styles.summaryHeading}>
-            <div>
-              <p className={styles.eyebrow}>LIVE TOTALS</p>
-              <h2 id="invoice-summary-title">Invoice summary</h2>
-            </div>
-            <span className={styles.currencyBadge}>USD ($)</span>
+        <aside className={styles.previewColumn} aria-label="Invoice design and preview">
+        <section className={styles.designPanel} aria-label="Invoice design options">
+          <div className={styles.designPanelTitle}><span>Templates</span><span>Logo & style</span></div>
+          <div className={styles.templateChoices}>
+            {TEMPLATE_CHOICES.map((template) => {
+              const selected = selectedTemplateLayout === template.id;
+              return <button
+                type="button"
+                key={template.id}
+                aria-pressed={selected}
+                className={selected ? styles.templateChoiceSelected : styles.templateChoice}
+                onClick={() => {
+                  if (selected) return;
+                  dispatch({ type: "invoice.patch", patch: { theme: { ...invoice.theme, template: template.id } } });
+                  setIsPreviewExpanded(true);
+                }}
+              >
+                <span className={styles.templateThumb} data-template={template.id} aria-hidden="true"><i /><i /><i /></span>
+                <strong>{template.label}</strong><small>{template.description}</small>
+              </button>;
+            })}
           </div>
-
-          {!calculation.isValid ? (
-            <div className={styles.validationPanel} role="alert">
-              <strong>Check these values</strong>
-              <ul>
-                {calculation.issues.map((issue, index) => (
-                  <li key={issue.field + "-" + index}>
-                    <span>{describeIssueField(issue.field)}:</span> {issue.message}
-                  </li>
-                ))}
-              </ul>
+          <div className={styles.designOptions}>
+            <label>Accent color</label>
+            <div className={styles.swatches}>
+              {ACCENT_CHOICES.map((color) => <button key={color} type="button" aria-label={`Use ${color} accent`} aria-pressed={invoice.theme?.accentColor === color} className={styles.swatch} style={{ backgroundColor: color }} onClick={() => dispatch({ type: "invoice.patch", patch: { theme: { ...invoice.theme, accentColor: color } } })} />)}
+              <label className={styles.customColor} aria-label="Choose custom accent color"><input type="color" value={invoice.theme?.accentColor ?? "#185abc"} onChange={(event) => dispatch({ type: "invoice.patch", patch: { theme: { ...invoice.theme, accentColor: event.currentTarget.value } } })} /></label>
             </div>
-          ) : null}
-          {dateIssue ? (
-            <p className={styles.dateError} role="alert">
-              {dateIssue}
-            </p>
-          ) : null}
-
-          <dl className={styles.totals} aria-live="polite" aria-atomic="true">
-            <div>
-              <dt>Subtotal</dt>
-              <dd>{formatMoney(calculation.subtotal, invoice.currency)}</dd>
-            </div>
-            <div>
-              <dt>Discount</dt>
-              <dd>−{formatMoney(calculation.discountAmount, invoice.currency)}</dd>
-            </div>
-            <div>
-              <dt>Tax</dt>
-              <dd>{formatMoney(calculation.taxAmount, invoice.currency)}</dd>
-            </div>
-            <div>
-              <dt>Shipping</dt>
-              <dd>{formatMoney(calculation.shippingAmount, invoice.currency)}</dd>
-            </div>
-            <div className={styles.totalRow}>
-              <dt>Total</dt>
-              <dd>{formatMoney(calculation.totalAmount, invoice.currency)}</dd>
-            </div>
-            <div>
-              <dt>Paid</dt>
-              <dd>−{formatMoney(calculation.paidAmount, invoice.currency)}</dd>
-            </div>
-            <div className={styles.balanceRow}>
-              <dt>Remaining balance</dt>
-              <dd>{formatMoney(calculation.remainingBalance, invoice.currency)}</dd>
-            </div>
-          </dl>
-
-          <p className={styles.summaryNote}>
-            Totals recalculate automatically as you edit the invoice.
+          </div>
+          <div className={styles.coverChoices}>
+            <strong>Cover page</strong>
+            <div>{COVER_CHOICES.map((cover) => <button type="button" key={cover.id} aria-label={`Use ${cover.label} cover style`} aria-pressed={invoice.theme?.template === cover.id} className={styles.coverChoice} style={{ background: cover.background }} onClick={() => dispatch({ type: "invoice.patch", patch: { theme: { ...invoice.theme, template: cover.id, accentColor: cover.color } } })}>{cover.label}</button>)}</div>
+          </div>
+        </section>
+        {!calculation.isValid ? (
+          <div className={styles.validationPanel} role="alert">
+            <strong>Check these values</strong>
+            <ul>
+              {calculation.issues.map((issue, index) => (
+                <li key={issue.field + "-" + index}>
+                  <span>{describeIssueField(issue.field)}:</span> {issue.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {dateIssue ? (
+          <p className={styles.dateError} role="alert">
+            {dateIssue}
           </p>
+        ) : null}
+        <section className={styles.invoiceActions} aria-label="Save or send invoice">
+          {invoiceActionError ? <p className={styles.actionError} role="alert">{invoiceActionError}</p> : null}
+          <button
+            className={styles.saveInvoiceButton}
+            type="button"
+            disabled={isSubmittingInvoice || isPdfExporting}
+            onClick={() => void handleInvoiceAction("save")}
+          >
+            {isSubmittingInvoice ? "Saving invoice…" : "Save invoice"}
+          </button>
+          <button
+            className={styles.sendInvoiceButton}
+            type="button"
+            disabled={isSubmittingInvoice || isPdfExporting}
+            onClick={() => void handleInvoiceAction("send")}
+          >
+            {isSubmittingInvoice ? "Processing…" : "Send invoice"}
+          </button>
+        </section>
+        <InvoicePreview
+          invoice={previewInvoice}
+          calculation={calculation}
+          compact
+          livePreviewOnly
+          onExpand={() => setIsPreviewExpanded(true)}
+          showShareActions={false}
+          onExportStateChange={setIsPdfExporting}
+          bankDetails={bankDetails}
+        />
         </aside>
       </div>
-
-      <InvoicePreview
-        invoice={invoice}
-        calculation={calculation}
-        onExportStateChange={setIsPdfExporting}
-      />
+      {isPreviewExpanded ? (
+        <div className={styles.expandedPreview} role="dialog" aria-modal="true" aria-label="Expanded invoice preview">
+          <button
+            type="button"
+            className={styles.closeExpandedPreview}
+            aria-label="Close preview"
+            title="Close preview"
+            onClick={() => setIsPreviewExpanded(false)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+          <InvoicePreview invoice={previewInvoice} calculation={calculation} compact fitToViewport livePreviewOnly showShareActions={false} bankDetails={bankDetails} />
+        </div>
+      ) : null}
     </main>
   );
 }

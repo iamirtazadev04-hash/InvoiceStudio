@@ -26,6 +26,7 @@ import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 const PAGE_SIZE = 5;
 
@@ -227,8 +228,6 @@ export default function DashboardHome() {
   const statusDropdownRef = useRef<HTMLDivElement | null>(null);
   const [openRowStatusId, setOpenRowStatusId] = useState<string | null>(null);
   const rowStatusRef = useRef<HTMLDivElement | null>(null);
-  const [toast, setToast] = useState("");
-  const toastTimerRef = useRef<number | null>(null);
   const [page, setPage] = useState(1);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const {
@@ -236,6 +235,7 @@ export default function DashboardHome() {
     isReady: sidebarStateReady,
     toggleCollapsed: toggleSidebarCollapsed,
   } = useWorkspaceSidebarState();
+  const showToast = useToast();
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -346,12 +346,6 @@ export default function DashboardHome() {
     return () => document.removeEventListener("mousedown", handlePointerDownOutside);
   }, []);
 
-  function showToast(message: string) {
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    setToast(message);
-    toastTimerRef.current = window.setTimeout(() => setToast(""), 4800);
-  }
-
   async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
     setOpenRowStatusId(null);
     const invoice = invoices.find((inv) => inv.id === invoiceId);
@@ -395,19 +389,19 @@ export default function DashboardHome() {
       }
     } catch {}
 
-    showToast(
-      newStatus === "CANCELLED"
-        ? "Invoice cancelled. It now appears under Cancelled."
-        : `Invoice moved to ${statusLabel(newStatus).toLowerCase()}.`,
-    );
+    const successMessage = newStatus === "CANCELLED"
+      ? "Invoice has been cancelled successfully."
+      : `Invoice status updated to ${statusLabel(newStatus).toLowerCase()}.`;
 
     if (!getAccessToken() || previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
+      showToast(successMessage, { type: "success", duration: 4800 });
       return;
     }
 
     // Persist to backend
     try {
       await updateInvoiceStatus(invoiceId, newStatus);
+      showToast(successMessage, { type: "success", duration: 4800 });
     } catch (err) {
       setInvoices((prev) =>
         prev.map((inv) =>
@@ -422,6 +416,10 @@ export default function DashboardHome() {
           );
         } catch {}
       }
+      showToast("Could not update invoice status.", {
+        type: "error",
+        duration: 4800,
+      });
       console.error("Failed to update status on server:", err);
     }
   }
@@ -445,12 +443,11 @@ export default function DashboardHome() {
       }
     } catch {}
     setOpenMenuInvoiceId(null);
-    showToast("Invoice deleted.");
+    showToast("Invoice has been deleted successfully.", { type: "success", duration: 4800 });
   }
 
   function handleShareWhatsApp(invoice: InvoiceSummary) {
     setOpenMenuInvoiceId(null);
-    showToast("Preparing WhatsApp message...");
     const invoiceLink = `${window.location.origin}/create?id=${encodeURIComponent(invoice.id)}`;
     const message = [
       `Hello ${invoice.clientName},`,
@@ -467,7 +464,10 @@ export default function DashboardHome() {
       ? `https://wa.me/${phoneDigits}?text=${text}`
       : `https://wa.me/?text=${text}`;
     window.open(url, "_blank", "noopener,noreferrer");
-    showToast("WhatsApp opened. No PDF is attached; review and send the message manually.");
+    showToast(
+      "WhatsApp opened. Please attach PDF manually.",
+      { type: "info", duration: 4800 },
+    );
   }
 
   function handleViewInvoice(invoice: InvoiceSummary) {
@@ -572,7 +572,6 @@ export default function DashboardHome() {
     window.addEventListener("keydown", handleShortcut);
     return () => {
       window.removeEventListener("keydown", handleShortcut);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -1267,7 +1266,6 @@ export default function DashboardHome() {
           <div className="dash-anchor" id="help" />
         </main>
       </div>
-      {toast && <div className="dash-toast" role="status">{toast}</div>}
     </div>
   );
 }

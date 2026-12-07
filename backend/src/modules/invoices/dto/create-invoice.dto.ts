@@ -20,6 +20,7 @@ import {
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { InvoiceItemDto } from './invoice-item.dto';
+import { SUPPORTED_INVOICE_TEMPLATE_IDS } from '../template-schema';
 
 export class CreateInvoiceDto {
   @IsOptional()
@@ -27,14 +28,14 @@ export class CreateInvoiceDto {
   @IsUUID('4', { message: 'Choose a valid client' })
   clientId?: string;
 
+  @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsNotEmpty({ message: 'Invoice number is required' })
   @IsString({ message: 'Invoice number must be a string' })
   @Matches(/^[a-zA-Z0-9-]+$/, {
     message: "Only letters, numbers and '-' are allowed",
   })
   @MaxLength(32, { message: 'Invoice number must be 32 characters or fewer' })
-  invoiceNumber!: string;
+  invoiceNumber?: string;
 
   @Transform(({ value, obj }) => value || obj?.issuedAt)
   @IsNotEmpty({ message: 'Issue date is required' })
@@ -81,12 +82,38 @@ export class CreateInvoiceDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^[A-Z]{3}$/)
-  currency?: string = 'USD';
+  @MaxLength(255)
+  senderName?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  senderEmail?: string;
 
   @IsOptional()
   @IsString()
-  @IsIn(['classic', 'minimal', 'bold', 'studio', 'essential', 'executive'], {
+  @Matches(/^\+[1-9]\d{1,14}$/)
+  senderPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  senderAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(700000)
+  @Matches(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/)
+  senderLogoUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn([...SUPPORTED_INVOICE_TEMPLATE_IDS], {
     message: 'Choose a valid invoice template',
   })
   templateKey?: string;

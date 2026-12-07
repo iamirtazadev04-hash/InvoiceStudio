@@ -1,5 +1,6 @@
 import {
   getInvoiceFontPreset,
+  getInvoiceTemplateBaseLayout,
   isInvoiceTemplateId,
   TEMPLATE_FONT_PRESETS,
   type InvoiceFontPresetId,
@@ -93,10 +94,14 @@ function templateFields(...names: string[]): InvoiceTemplateFieldDefinition[] {
   return [...COMMON_FIELDS, ...names.map((name) => TEMPLATE_FIELDS[name])];
 }
 
-export const INVOICE_TEMPLATE_SCHEMAS: Record<
-  InvoiceTemplateId,
-  InvoiceTemplateSchema
-> = {
+export const INVOICE_TEMPLATE_SCHEMAS:
+  & Record<
+      "classic" | "minimal" | "bold" | "studio" | "essential" | "executive",
+      InvoiceTemplateSchema
+    >
+  & Partial<Record<Exclude<InvoiceTemplateId,
+      "classic" | "minimal" | "bold" | "studio" | "essential" | "executive"
+    >, InvoiceTemplateSchema>> = {
   classic: {
     id: "classic",
     label: "Classic",
@@ -233,9 +238,10 @@ export const INVOICE_TEMPLATE_SCHEMAS: Record<
 
 export function getTemplateSchema(templateKey?: string | null): InvoiceTemplateSchema {
   if (isInvoiceTemplateId(templateKey)) {
-    return INVOICE_TEMPLATE_SCHEMAS[templateKey];
+    const baseTemplate = getInvoiceTemplateBaseLayout(templateKey);
+    return INVOICE_TEMPLATE_SCHEMAS[baseTemplate] ?? INVOICE_TEMPLATE_SCHEMAS.classic!;
   }
-  return INVOICE_TEMPLATE_SCHEMAS.classic;
+  return INVOICE_TEMPLATE_SCHEMAS.classic!;
 }
 
 export function hasTemplateField(

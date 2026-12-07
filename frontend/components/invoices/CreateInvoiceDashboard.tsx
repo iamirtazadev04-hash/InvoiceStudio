@@ -46,6 +46,7 @@ import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../.
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { useToast } from "../ui/ToastProvider";
 
 interface ClientOption {
   id: string;
@@ -453,6 +454,7 @@ function CustomSelect({ id, ariaLabel, value, options, open, onToggle, onSelect 
 export default function CreateInvoiceDashboard() {
   const router = useRouter();
   const confirm = useConfirmation();
+  const showToast = useToast();
   const searchParams = useSearchParams();
   const requestedTemplateKey = searchParams.get("template");
   const requestedTemplateSchema = isInvoiceTemplateId(requestedTemplateKey)
@@ -582,12 +584,16 @@ export default function CreateInvoiceDashboard() {
   );
 
   async function closeNewClientModal(force = false) {
-    if (!force && clientFormHasChanges && !await confirm({
-      title: "Discard new client?",
-      message: "The client details you entered will be lost.",
-      confirmLabel: "Discard details",
-      tone: "danger",
-    })) return;
+    let discardedDraft = false;
+    if (!force && clientFormHasChanges) {
+      if (!await confirm({
+        title: "Discard new client?",
+        message: "The client details you entered will be lost.",
+        confirmLabel: "Discard details",
+        tone: "danger",
+      })) return;
+      discardedDraft = true;
+    }
     setIsNewClientOpen(false);
     setNewClientName("");
     setNewClientEmail("");
@@ -600,6 +606,7 @@ export default function CreateInvoiceDashboard() {
     setIsCountryDropdownOpen(false);
     setClientErrors({});
     setClientCreationError("");
+    if (discardedDraft) showToast("New client details discarded.", { type: "info" });
   }
 
   const filteredCountries = useMemo(() => {
@@ -786,6 +793,7 @@ export default function CreateInvoiceDashboard() {
             clientCountry?: string | null;
             paymentMethod?: string | null;
           };
+          if (detail.senderName) setWorkspaceName(detail.senderName);
           const client = {
             id: detail.clientId ?? `local-client-${detail.id}`,
             name: detail.clientName,
@@ -952,7 +960,11 @@ export default function CreateInvoiceDashboard() {
           });
           createdId = created.id;
         } catch (err) {
-          setClientCreationError(err instanceof Error ? err.message : "Could not create client on the server.");
+          const message = err instanceof Error
+            ? err.message
+            : "Could not create client on the server.";
+          setClientCreationError(message);
+          showToast(message, { type: "error" });
           return;
         }
       }
@@ -972,6 +984,7 @@ export default function CreateInvoiceDashboard() {
       setClientEmail(newClient.email);
       setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
       closeNewClientModal(true);
+      showToast("Client has been created successfully.", { type: "success" });
     } finally {
       setIsCreatingClient(false);
     }
@@ -1087,14 +1100,17 @@ export default function CreateInvoiceDashboard() {
       event.preventDefault();
       event.stopPropagation();
       void confirmDiscard().then((confirmed) => {
-        if (confirmed) router.push(`${url.pathname}${url.search}${url.hash}`);
+        if (confirmed) {
+          showToast("Invoice changes discarded.", { type: "info" });
+          router.push(`${url.pathname}${url.search}${url.hash}`);
+        }
       });
     };
     document.addEventListener("click", handleDocumentClick, true);
     return () => {
       document.removeEventListener("click", handleDocumentClick, true);
     };
-  }, [hasUnsavedChanges, router]);
+  }, [hasUnsavedChanges, router, showToast]);
 
   function confirmDiscard(): Promise<boolean> {
     return !hasUnsavedChanges
@@ -1196,13 +1212,13 @@ export default function CreateInvoiceDashboard() {
     ]);
   }
 
-  const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
-
   function handleRemoveItem(id: string) {
     clearTemplateFieldError("items");
     if (items.length <= 1) {
-      setDeleteWarning("At least one item is required");
-      setTimeout(() => setDeleteWarning(null), 2000);
+      showToast("Please add at least one invoice item.", {
+        type: "warning",
+        duration: 2000,
+      });
       return;
     }
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -1237,6 +1253,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   async function handleSaveDraft(values: InvoiceFormValues) {
+    const isUpdatingDraft = Boolean(invoiceId);
     setFormError("");
     setTemplateFieldErrors({});
     setItemsSubmitted(true);
@@ -1391,7 +1408,9 @@ export default function CreateInvoiceDashboard() {
         setInvoiceStatus("DRAFT");
         window.dispatchEvent(new Event("invoice-data-changed"));
       } catch (error) {
-        setFormError(error instanceof Error ? error.message : "Could not save invoice locally.");
+        const message = error instanceof Error ? error.message : "Could not save invoice locally.";
+        setFormError(message);
+        showToast(message, { type: "error" });
         setIsSaving(false);
         return;
       }
@@ -1458,8 +1477,11 @@ export default function CreateInvoiceDashboard() {
         if (error instanceof InvoiceApiError && error.status === 409) {
           setError("invoiceNumber", { type: "duplicate", message: error.message });
           setFormError("Please choose a different invoice number.");
+          showToast("Please choose a different invoice number.", { type: "error" });
         } else {
-          setFormError(error instanceof Error ? error.message : "Failed to save invoice.");
+          const message = error instanceof Error ? error.message : "Failed to save invoice.";
+          setFormError(message);
+          showToast(message, { type: "error" });
         }
         setIsSaving(false);
         return;
@@ -1470,6 +1492,9 @@ export default function CreateInvoiceDashboard() {
     setSavedDigest(currentDigest);
     setIsSaved(true);
     setIsSaving(false);
+    showToast(isUpdatingDraft ? "Invoice has been updated successfully." : "Invoice has been created successfully.", {
+      type: "success",
+    });
   }
 
   function formatDate(dStr: string) {
@@ -1606,7 +1631,10 @@ export default function CreateInvoiceDashboard() {
                     type="button"
                     className={styles.btnCancel}
                     onClick={async () => {
-                      if (await confirmDiscard()) router.push("/dashboard");
+                      if (await confirmDiscard()) {
+                        if (hasUnsavedChanges) showToast("Invoice changes discarded.", { type: "info" });
+                        router.push("/dashboard");
+                      }
                     }}
                   >
                     Cancel
@@ -1966,11 +1994,6 @@ export default function CreateInvoiceDashboard() {
                     <span>+ Add another item</span>
                   </button>
 
-                  {deleteWarning && (
-                    <div className={styles.deleteWarningToast} role="alert">
-                      {deleteWarning}
-                    </div>
-                  )}
                 </div>
                 {templateFieldErrors.items ? <span className={styles.fieldError} role="alert">{templateFieldErrors.items}</span> : null}
 

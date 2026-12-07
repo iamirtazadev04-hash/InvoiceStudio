@@ -71,6 +71,16 @@ export class InvoicesController {
     return this.invoices.getPublicLink(user, id);
   }
 
+  @Delete(':id/public-link')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PERMISSIONS.INVOICES_WRITE)
+  revokePublicLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.invoices.revokePublicLink(user, id);
+  }
+
   @Post(':id/forward')
   @RequirePermissions(PERMISSIONS.INVOICES_WRITE)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

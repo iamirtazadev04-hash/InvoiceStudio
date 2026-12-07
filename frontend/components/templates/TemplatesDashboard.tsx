@@ -15,50 +15,21 @@ import AppProfileMenu from "../layout/AppProfileMenu";
 import TemplateInvoicePreview from "./TemplateInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
 import { isInvoiceTemplateId, type InvoiceTemplateId } from "../../lib/invoice/theme";
+import { useToast } from "../ui/ToastProvider";
 
 interface TemplateItem {
   id: InvoiceTemplateId;
   name: string;
   description: string;
   highlighted?: boolean;
+  accent?: string;
 }
 
-const TEMPLATES: TemplateItem[] = [
-  {
-    id: "classic",
-    name: "Classic",
-    description: "Timeless and professional and more focus on your work.",
-    highlighted: true,
-  },
-  {
-    id: "minimal",
-    name: "Minimal",
-    description: "Less noise. More focus on your work.",
-  },
-  {
-    id: "bold",
-    name: "Bold",
-    description: "A confident first impression, every time.",
-  },
-  {
-    id: "studio",
-    name: "Studio",
-    description: "For creative work with a personal touch.",
-  },
-  {
-    id: "essential",
-    name: "Essential",
-    description: "Refined typography and generous space.",
-  },
-  {
-    id: "executive",
-    name: "Executive",
-    description: "Detailed line items, beautifully organized.",
-  },
-];
+const TEMPLATES: TemplateItem[] = [];
 
 export default function TemplatesDashboard() {
   const router = useRouter();
+  const showToast = useToast();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -170,7 +141,9 @@ export default function TemplatesDashboard() {
   async function handleSaveBrandName() {
     if (isBrandingSaving) return;
     if (!organizationId || !canEditBrandName) {
-      setBrandingError("You do not have permission to edit this workspace name.");
+      const message = "You do not have permission to edit this workspace name.";
+      setBrandingError(message);
+      showToast("You do not have permission to edit.", { type: "error" });
       return;
     }
 
@@ -183,10 +156,13 @@ export default function TemplatesDashboard() {
       setBrandTagline(saved.brandTagline);
       setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
+      showToast("Workspace branding has been saved successfully.", { type: "success" });
     } catch (error: unknown) {
-      setBrandingError(
-        error instanceof Error ? error.message : "Could not save workspace branding.",
-      );
+      const message = error instanceof Error
+        ? error.message
+        : "Could not save workspace branding.";
+      setBrandingError(message);
+      showToast(message, { type: "error" });
     } finally {
       setIsBrandingSaving(false);
     }
@@ -355,6 +331,7 @@ export default function TemplatesDashboard() {
                               workspaceName={workspaceName}
                               brandTagline={brandTagline}
                               workspaceInitials={workspaceInfo.initials}
+                              accentColor={template.accent}
                             />
                           </div>
                           {/* Card Info Below Preview */}
@@ -382,8 +359,9 @@ export default function TemplatesDashboard() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
-            backdropFilter: "blur(4px)",
+            background: "rgba(10, 10, 12, 0.48)",
+            backdropFilter: "blur(14px) saturate(75%)",
+            WebkitBackdropFilter: "blur(14px) saturate(75%)",
             zIndex: 100,
             display: "flex",
             alignItems: "center",

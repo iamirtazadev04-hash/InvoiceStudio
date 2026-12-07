@@ -1,3 +1,5 @@
+import { GUEST_INVOICE_DRAFT_KEY } from "../invoice/guestInvoiceDraft";
+
 const API_BASE_URL =
   (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace(
     /\/+$/,
@@ -492,20 +494,22 @@ export function getAuthenticatedUser(): LoginResponse["user"] | null {
 }
 
 export function getPostLoginRedirect(): string {
-  if (typeof window === "undefined") return "/dashboard";
-  try {
+  if (typeof window !== "undefined") {
     const next = new URLSearchParams(window.location.search).get("next");
-    if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
     if (
-      next.startsWith("/api/") ||
-      next === "/login" ||
-      next === "/signup" ||
-      next === "/logout"
+      next?.startsWith("/") &&
+      !next.startsWith("//") &&
+      !next.includes("\\")
     ) {
+      return next;
+    }
+    try {
+      if (window.sessionStorage.getItem(GUEST_INVOICE_DRAFT_KEY)) {
+        return "/create?resume=1";
+      }
+    } catch {
       return "/dashboard";
     }
-    return next;
-  } catch {
-    return "/dashboard";
   }
+  return "/dashboard";
 }

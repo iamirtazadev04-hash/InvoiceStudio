@@ -11,16 +11,19 @@ import { AppConfig } from '../src/config/configuration';
 @Controller('test-hardening')
 class TestHardeningController {
   @Get('ok')
+  @RequirePermissions()
   ok(@Req() req: Request) {
     return { ok: true, ip: req.ip };
   }
 
   @Post('echo')
+  @RequirePermissions()
   echo(@Body() body: Record<string, unknown>) {
     return { received: Boolean(body) };
   }
 
   @Get('fail')
+  @RequirePermissions()
   fail() {
     throw new Error('Crash with Bearer secret.jwt.token');
   }
@@ -52,12 +55,14 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
             environment: 'production',
             isProduction: true,
             corsOrigins: ['http://localhost:3000'],
+            trustedProxies: ['loopback'],
+            enableSwagger: false,
           },
         },
       ],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ bodyParser: false });
     app.use((req: Request & { user?: { permissions: string[] } }, _res: Response, next: NextFunction) => {
       req.user = { permissions: ['invoices:read'] };
       next();
@@ -76,6 +81,7 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
   it('generates a UUID correlation ID when missing and preserves valid client IDs', async () => {
     const res1 = await request(app.getHttpServer()).get('/api/v1/test-hardening/ok');
     expect(res1.status).toBe(200);
+    expect(res1.headers['cache-control']).toBe('no-store, private');
     expect(res1.headers['x-correlation-id']).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
@@ -99,7 +105,7 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     );
   });
 
-  it('accepts normal JSON payloads and rejects >1MB JSON/urlencoded payloads with HTTP 413', async () => {
+  it('accepts JSON, rejects oversized JSON, and does not parse form-encoded bodies', async () => {
     const small = await request(app.getHttpServer())
       .post('/api/v1/test-hardening/echo')
       .send({ note: 'hello' });
@@ -113,12 +119,12 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
     expect(largeJson.headers['x-correlation-id']).toBeTruthy();
     expect(largeJson.body.statusCode).toBe(413);
 
-    const oversizedForm = `data=${'y'.repeat(1_200_000)}`;
-    const largeForm = await request(app.getHttpServer())
+    const form = await request(app.getHttpServer())
       .post('/api/v1/test-hardening/echo')
       .set('Content-Type', 'application/x-www-form-urlencoded')
-      .send(oversizedForm);
-    expect(largeForm.status).toBe(413);
+      .send('note=hello');
+    expect(form.status).toBe(201);
+    expect(form.body.received).toBe(false);
   });
 
   it('includes correlationId in error responses and redacts Bearer tokens in logs', async () => {
@@ -149,5 +155,10 @@ describe('P2 Security Hardening (Body Limits, Correlation ID, Redaction)', () =>
       .set('X-Forwarded-For', '203.0.113.42');
     expect(res.status).toBe(200);
     expect(res.body.ip).toBe('203.0.113.42');
+  });
+
+  it('does not expose Swagger when it is not explicitly enabled', async () => {
+    const res = await request(app.getHttpServer()).get('/api/docs');
+    expect(res.status).toBe(404);
   });
 });

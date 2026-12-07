@@ -24,6 +24,11 @@ export type InvoiceSummary = InvoiceBrandingFields & {
   clientCompany?: string | null;
   clientPhone?: string | null;
   clientAddress?: string | null;
+  senderName?: string | null;
+  senderEmail?: string | null;
+  senderPhone?: string | null;
+  senderAddress?: string | null;
+  senderLogoUrl?: string | null;
 };
 
 export type InvoiceDetail = InvoiceSummary & {
@@ -63,6 +68,11 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
   clientEmail?: string;
   clientPhone?: string;
   clientAddress?: string;
+  senderName?: string;
+  senderEmail?: string;
+  senderPhone?: string;
+  senderAddress?: string;
+  senderLogoUrl?: string;
   currency: string;
   issueDate?: string;
   issuedAt?: string;
@@ -285,6 +295,11 @@ export type PublicInvoiceDetail = {
   brandTagline?: string | null;
   clientName: string;
   clientCompany?: string | null;
+  senderName?: string | null;
+  senderEmail?: string | null;
+  senderPhone?: string | null;
+  senderAddress?: string | null;
+  senderLogoUrl?: string | null;
   organization: { name: string };
   viewedAt?: string | null;
   paidAt?: string | null;
@@ -422,7 +437,12 @@ export function isInvoiceSummary(value: unknown): value is InvoiceSummary {
       typeof value.paidAt === "string") &&
     isOptionalString(value.templateKey) &&
     isOptionalString(value.fontKey) &&
-    isOptionalString(value.accentColor)
+    isOptionalString(value.accentColor) &&
+    isOptionalString(value.senderName) &&
+    isOptionalString(value.senderEmail) &&
+    isOptionalString(value.senderPhone) &&
+    isOptionalString(value.senderAddress) &&
+    isOptionalString(value.senderLogoUrl)
   );
 }
 

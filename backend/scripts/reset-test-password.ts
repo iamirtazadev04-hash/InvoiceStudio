@@ -7,7 +7,7 @@ import {
   PASSWORD_UPPERCASE_PATTERN,
 } from '../src/common/constants/auth.constants';
 
-const TEST_EMAIL = 'your-email@example.com';
+const TEST_EMAIL = (process.env.TEST_EMAIL ?? '').trim().toLowerCase();
 const EXPECTED_DATABASE = 'InvoiceStudio';
 const EXPECTED_SCHEMA = 'public';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -45,6 +45,9 @@ function assertSafeTarget(databaseUrl: string | undefined): void {
 }
 
 async function main(): Promise<void> {
+  if (!TEST_EMAIL) {
+    throw new ResetScriptError('Set TEST_EMAIL to the local test account email.');
+  }
   if (process.env.NODE_ENV?.trim().toLowerCase() === 'production') {
     throw new ResetScriptError('Refusing to run when NODE_ENV is production.');
   }

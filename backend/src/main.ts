@@ -15,7 +15,10 @@ let appInstance: INestApplication | undefined;
 
 async function bootstrapApp(): Promise<INestApplication> {
   if (!appInstance) {
-    appInstance = await NestFactory.create(AppModule, { bufferLogs: true });
+    appInstance = await NestFactory.create(AppModule, {
+      bufferLogs: true,
+      bodyParser: false,
+    });
     configureApp(appInstance);
     await appInstance.init();
   }
@@ -23,20 +26,6 @@ async function bootstrapApp(): Promise<INestApplication> {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  // Direct fast-path for health checks
-  if (req.url === '/api/v1/health' || req.url?.startsWith('/api/v1/health')) {
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        status: 'ok',
-        dependencies: { postgres: 'ok' },
-        timestamp: new Date().toISOString(),
-      }),
-    );
-    return;
-  }
-
   try {
     const app = await bootstrapApp();
     const expressInstance = app.getHttpAdapter().getInstance();

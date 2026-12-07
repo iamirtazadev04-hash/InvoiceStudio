@@ -6,6 +6,41 @@ export type InvoiceTemplateId =
   | 'essential'
   | 'executive';
 
+const GALLERY_COLORS = [
+  'forest-green',
+  'sky-blue',
+  'charcoal',
+  'royal-purple',
+  'brick-red',
+  'sand',
+  'deep-teal',
+  'apricot',
+] as const;
+
+export const SUPPORTED_INVOICE_TEMPLATE_IDS: readonly string[] = [
+  'classic',
+  'minimal',
+  'bold',
+  'studio',
+  'essential',
+  'executive',
+  'minimal-blue-geometric',
+  'classic-black',
+  'classic-forest-green',
+  'classic-purple',
+  'minimal-beige',
+  'modern-blue',
+  'classic-blue',
+  'azure-dark',
+  'teal-yellow',
+  'floral-purple',
+  'artistic-purple',
+  'modern-teal',
+  ...(['gallery-classic-', 'gallery-banner-', 'gallery-side-', 'gallery-min-'] as const)
+    .flatMap((prefix) => GALLERY_COLORS.map((color) => `${prefix}${color}`)),
+];
+const supportedTemplateIds = new Set(SUPPORTED_INVOICE_TEMPLATE_IDS);
+
 export type InvoiceTemplateFieldType =
   | 'text'
   | 'email'
@@ -90,26 +125,49 @@ export const INVOICE_TEMPLATE_FIELD_SCHEMAS: Record<InvoiceTemplateId, InvoiceTe
   executive: schema('executive', ['brandTagline', 'globalDiscountType', 'globalDiscountValue', 'taxRate', 'shippingAmount', 'depositPaid', 'bankDetails', 'bankDetails.bankName', 'bankDetails.bankAccountNumber', 'paymentTerms', 'paymentMethod', 'notes']),
 };
 
-export function isInvoiceTemplateId(value: unknown): value is InvoiceTemplateId {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(INVOICE_TEMPLATE_FIELD_SCHEMAS, value);
+export function getInvoiceTemplateSchemaId(value: unknown): InvoiceTemplateId | null {
+  if (typeof value !== 'string' || !supportedTemplateIds.has(value)) return null;
+  if (Object.prototype.hasOwnProperty.call(INVOICE_TEMPLATE_FIELD_SCHEMAS, value)) {
+    return value as InvoiceTemplateId;
+  }
+  if (value.startsWith('gallery-banner-')) return 'studio';
+  if (value.startsWith('gallery-side-')) return 'minimal';
+  if (value.startsWith('gallery-min-')) return 'executive';
+  if (value.startsWith('gallery-classic-') || value.startsWith('classic-')) return 'classic';
+  if (value === 'minimal-blue-geometric' || value === 'minimal-beige') return 'minimal';
+  if (value === 'modern-blue' || value === 'modern-teal') return 'studio';
+  if (value === 'azure-dark') return 'bold';
+  if (value === 'teal-yellow' || value === 'floral-purple') return 'essential';
+  if (value === 'artistic-purple') return 'executive';
+  return null;
+}
+
+export function isInvoiceTemplateId(value: unknown): value is string {
+  return getInvoiceTemplateSchemaId(value) !== null;
+}
+
+export interface InvoiceTemplateValidationOptions {
+  allowMissingInvoiceNumber?: boolean;
 }
 
 export function validateInvoiceTemplateData(
   templateId: unknown,
   payload: Record<string, unknown>,
+  options: InvoiceTemplateValidationOptions = {},
 ): Record<string, string> {
-  if (!isInvoiceTemplateId(templateId)) {
+  const schemaId = getInvoiceTemplateSchemaId(templateId);
+  if (!schemaId) {
     return { templateKey: 'Choose one of the available invoice templates.' };
   }
 
-  const schema = INVOICE_TEMPLATE_FIELD_SCHEMAS[templateId];
+  const schema = INVOICE_TEMPLATE_FIELD_SCHEMAS[schemaId];
   const fieldErrors: Record<string, string> = {};
   const allowedNames = new Set(schema.fields.map((field) => field.name));
   const optionalNames = Object.keys(TEMPLATE_FIELDS);
 
   for (const name of optionalNames) {
     if (!allowedNames.has(name) && payload[name] !== undefined && payload[name] !== null) {
-      fieldErrors[name] = `${TEMPLATE_FIELDS[name]?.label ?? name} is not part of the ${templateId} template.`;
+      fieldErrors[name] = `${TEMPLATE_FIELDS[name]?.label ?? name} is not part of the ${schemaId} template.`;
     }
   }
 
@@ -124,6 +182,7 @@ export function validateInvoiceTemplateData(
     }, payload);
     const empty = value === undefined || value === null || value === '';
     if (field.required && empty) {
+      if (options.allowMissingInvoiceNumber && field.name === 'invoiceNumber') continue;
       fieldErrors[field.name] = `${field.label} is required.`;
       continue;
     }

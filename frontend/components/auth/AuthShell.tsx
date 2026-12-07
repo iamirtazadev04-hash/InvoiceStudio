@@ -36,7 +36,7 @@ export default function AuthShell({
         </div>
       </section>
 
-      <aside className="auth-showcase" aria-label="Invoice XD">
+      <aside className="auth-showcase" aria-label="Customer testimonial">
         <AuthHighlight />
       </aside>
     </main>

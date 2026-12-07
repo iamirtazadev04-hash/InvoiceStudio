@@ -17,6 +17,7 @@ import {
 import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
 import PasswordField from "./PasswordField";
 import PasswordRequirements from "./PasswordRequirements";
+import { useToast } from "../ui/ToastProvider";
 
 export default function SignupForm({
   initialEmail = "",
@@ -24,6 +25,7 @@ export default function SignupForm({
   initialEmail?: string;
 }) {
   const router = useRouter();
+  const showToast = useToast();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
@@ -67,11 +69,15 @@ export default function SignupForm({
     setError("");
 
     if (!passwordMeetsRequirements(password)) {
-      setError("Please meet every password requirement before continuing.");
+      const message = "Please meet every password requirement before continuing.";
+      setError(message);
+      showToast("Please meet all password requirements.", { type: "warning" });
       return;
     }
     if (!acceptedTerms) {
-      setError("Please agree to the Terms & Policy before continuing.");
+      const message = "Please agree to the Terms & Policy before continuing.";
+      setError(message);
+      showToast("Please agree to the Terms & Policy.", { type: "warning" });
       return;
     }
 
@@ -92,24 +98,27 @@ export default function SignupForm({
       if (emailRequired) {
         setNeedsEmailVerification(true);
         setSubmitted(true);
+        showToast("Account created. Check your email to verify.", { type: "success" });
         return;
       }
 
       // If auto-verified, attempt direct login for seamless onboarding
       try {
         await loginAuthUser(email.trim(), password);
+        showToast("Your account has been created successfully.", { type: "success" });
         router.push(getPostLoginRedirect());
         return;
       } catch {
         setNeedsEmailVerification(false);
         setSubmitted(true);
+        showToast("Account created. Please sign in.", { type: "success" });
       }
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "We could not create your account. Please try again.",
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "We could not create your account. Please try again.";
+      setError(message);
+      showToast(message, { type: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -123,10 +132,14 @@ export default function SignupForm({
       const googleProfile = await signInWithGooglePopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(googleProfile.idToken, googleProfile);
+      showToast("Your account has been created with Google.", { type: "success" });
       router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "Google sign-up failed.");
-      if (msg) setError(msg);
+      if (msg) {
+        setError(msg);
+        showToast(msg, { type: "error" });
+      }
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);
@@ -141,10 +154,14 @@ export default function SignupForm({
       const idToken = await signInWithGithubPopup();
       stopPopupCloseWatch();
       await socialLoginAuthUser(idToken);
+      showToast("Your account has been created with GitHub.", { type: "success" });
       router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
       const msg = formatFirebaseAuthError(submitError, "GitHub sign-up failed.");
-      if (msg) setError(msg);
+      if (msg) {
+        setError(msg);
+        showToast(msg, { type: "error" });
+      }
     } finally {
       stopPopupCloseWatch();
       setSocialSubmitting(false);

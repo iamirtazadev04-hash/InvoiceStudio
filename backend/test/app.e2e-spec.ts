@@ -20,6 +20,26 @@ describe('Backend E2E Suite (test DB)', () => {
   let invoiceBId = '';
   let invoiceAId = '';
 
+  async function getCsrfHeaders() {
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'http://localhost:3000');
+    expect(csrf.status).toBe(200);
+    const setCookieHeader = csrf.headers['set-cookie'];
+    const cookies = Array.isArray(setCookieHeader)
+      ? setCookieHeader
+      : setCookieHeader
+        ? [setCookieHeader]
+        : [];
+    const cookie = cookies.find((value) => value.startsWith('invoice_studio_csrf='));
+    if (!cookie) throw new Error('CSRF cookie was not issued');
+    return {
+      origin: 'http://localhost:3000',
+      cookie: cookie.split(';')[0]!,
+      token: csrf.body.csrfToken as string,
+    };
+  }
+
   async function registerAndLogin(email: string, orgName: string) {
     createdEmails.push(email);
     const regRes = await request(app.getHttpServer())
@@ -70,42 +90,35 @@ describe('Backend E2E Suite (test DB)', () => {
         select: { id: true },
       });
       const userIds = users.map((u) => u.id);
-      const memberships = await prisma.organizationMember.findMany({
-        where: { userId: { in: userIds } },
-        select: { organizationId: true },
-      });
-      const orgIds = memberships.map((m) => m.organizationId);
+      const organizationOwners = new Map<string, string>();
 
-      if (orgIds.length > 0) {
-        await prisma.notification.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.invoiceActivityLog.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.invoiceItem.deleteMany({
-          where: { invoice: { organizationId: { in: orgIds } } },
-        });
-        await prisma.invoice.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.invoiceSequence.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.client.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.workspaceSettings.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.session.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.organizationMember.deleteMany({
-          where: { organizationId: { in: orgIds } },
-        });
-        await prisma.organization.deleteMany({
-          where: { id: { in: orgIds } },
+      for (const userId of userIds) {
+        const memberships = await prisma.withUser(userId, (transaction) =>
+          transaction.organizationMember.findMany({
+            where: { userId },
+            select: { organizationId: true },
+          }),
+        );
+        for (const membership of memberships) {
+          organizationOwners.set(membership.organizationId, userId);
+        }
+      }
+
+      for (const [organizationId, userId] of organizationOwners) {
+        await prisma.withOrganization(organizationId, userId, async (transaction) => {
+          await transaction.invitation.deleteMany({ where: { organizationId } });
+          await transaction.notification.deleteMany({ where: { organizationId } });
+          await transaction.invoiceActivityLog.deleteMany({ where: { organizationId } });
+          await transaction.invoiceItem.deleteMany({
+            where: { invoice: { organizationId } },
+          });
+          await transaction.invoice.deleteMany({ where: { organizationId } });
+          await transaction.invoiceSequence.deleteMany({ where: { organizationId } });
+          await transaction.client.deleteMany({ where: { organizationId } });
+          await transaction.workspaceSettings.deleteMany({ where: { organizationId } });
+          await transaction.session.deleteMany({ where: { organizationId } });
+          await transaction.organizationMember.deleteMany({ where: { organizationId } });
+          await transaction.organization.deleteMany({ where: { id: organizationId } });
         });
       }
       if (userIds.length > 0) {
@@ -152,9 +165,12 @@ describe('Backend E2E Suite (test DB)', () => {
     });
 
     it('rotates refresh token via POST /api/v1/auth/refresh', async () => {
+      const csrf = await getCsrfHeaders();
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Cookie', refreshCookieA);
+        .set('Origin', csrf.origin)
+        .set('Cookie', [refreshCookieA, csrf.cookie])
+        .set('X-CSRF-Token', csrf.token);
       expect([200, 201]).toContain(res.status);
       expect(res.body.accessToken).toBeTruthy();
       tokenA = res.body.accessToken;
@@ -167,12 +183,16 @@ describe('Backend E2E Suite (test DB)', () => {
       );
       const logoutRes = await request(app.getHttpServer())
         .post('/api/v1/auth/logout')
+        .set('Origin', 'http://localhost:3000')
         .set('Authorization', `Bearer ${authTemp.accessToken}`);
       expect([200, 201, 204]).toContain(logoutRes.status);
 
+      const csrf = await getCsrfHeaders();
       const refreshAfter = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
-        .set('Cookie', authTemp.refreshCookie);
+        .set('Origin', csrf.origin)
+        .set('Cookie', [authTemp.refreshCookie, csrf.cookie])
+        .set('X-CSRF-Token', csrf.token);
       expect(refreshAfter.status).toBe(401);
     });
   });
@@ -233,6 +253,100 @@ describe('Backend E2E Suite (test DB)', () => {
         .delete(`/api/v1/invoices/${invoiceBId}`)
         .set('Authorization', `Bearer ${tokenA}`);
       expect([403, 404]).toContain(delInvA.status);
+
+      const organizationsA = await request(app.getHttpServer())
+        .get('/api/v1/organizations')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(organizationsA.status).toBe(200);
+      expect(organizationsA.body.map((membership: { organization: { name: string } }) =>
+        membership.organization.name,
+      )).toEqual(['Org Alpha']);
+
+      const settingsB = await request(app.getHttpServer())
+        .patch('/api/v1/settings')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ businessName: 'Beta Private Settings' });
+      expect(settingsB.status).toBe(200);
+
+      const settingsA = await request(app.getHttpServer())
+        .get('/api/v1/settings')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(settingsA.status).toBe(200);
+      expect(settingsA.body.businessName).not.toBe('Beta Private Settings');
+
+      const draftLink = await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${invoiceBId}/public-link`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(draftLink.status).toBe(400);
+
+      const sentInvoiceB = await request(app.getHttpServer())
+        .patch(`/api/v1/invoices/${invoiceBId}/status`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ status: 'SENT' });
+      expect(sentInvoiceB.status).toBe(200);
+
+      const firstLink = await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${invoiceBId}/public-link`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(firstLink.status).toBe(200);
+      const firstPublicRead = await request(app.getHttpServer())
+        .get(`/api/v1/public/invoices/${firstLink.body.token}`);
+      expect(firstPublicRead.status).toBe(200);
+      expect(firstPublicRead.body.status).toBe('SENT');
+
+      const invoiceAfterPublicGet = await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${invoiceBId}`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(invoiceAfterPublicGet.body.status).toBe('SENT');
+
+      const replacementLink = await request(app.getHttpServer())
+        .get(`/api/v1/invoices/${invoiceBId}/public-link`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(replacementLink.status).toBe(200);
+      const stalePublicRead = await request(app.getHttpServer())
+        .get(`/api/v1/public/invoices/${firstLink.body.token}`);
+      expect(stalePublicRead.status).toBe(404);
+
+      const revokeLink = await request(app.getHttpServer())
+        .delete(`/api/v1/invoices/${invoiceBId}/public-link`)
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(revokeLink.status).toBe(200);
+      const revokedPublicRead = await request(app.getHttpServer())
+        .get(`/api/v1/public/invoices/${replacementLink.body.token}`);
+      expect(revokedPublicRead.status).toBe(404);
+
+      const paidInvoiceB = await request(app.getHttpServer())
+        .patch(`/api/v1/invoices/${invoiceBId}/status`)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .send({ status: 'PAID' });
+      expect(paidInvoiceB.status).toBe(200);
+
+      const dashboardA = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/stats')
+        .set('Authorization', `Bearer ${tokenA}`);
+      const dashboardB = await request(app.getHttpServer())
+        .get('/api/v1/dashboard/stats')
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(dashboardA.status).toBe(200);
+      expect(dashboardB.status).toBe(200);
+      expect(dashboardA.body.paidThisMonth.count).toBe(0);
+      expect(dashboardB.body.paidThisMonth.count).toBe(1);
+
+      const notificationsB = await request(app.getHttpServer())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${tokenB}`);
+      const notificationsA = await request(app.getHttpServer())
+        .get('/api/v1/notifications')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(notificationsB.status).toBe(200);
+      expect(notificationsB.body.items).toHaveLength(1);
+      expect(notificationsA.status).toBe(200);
+      expect(notificationsA.body.items).toHaveLength(0);
+
+      const crossTenantRead = await request(app.getHttpServer())
+        .patch(`/api/v1/notifications/${notificationsB.body.items[0].id}/read`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(crossTenantRead.status).toBe(404);
     });
   });
 

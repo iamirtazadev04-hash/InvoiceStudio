@@ -9,10 +9,17 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(7, 7, 7, 0.76);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(10, 10, 12, 0.48);
+  backdrop-filter: blur(14px) saturate(75%);
+  -webkit-backdrop-filter: blur(14px) saturate(75%);
   animation: fadeIn 180ms ease-out;
+}
+
+.backgroundBlur {
+  filter: blur(8px);
+  pointer-events: none;
+  user-select: none;
+  transition: filter 180ms ease-out;
 }
 
 .dialog {
@@ -31,14 +38,16 @@
 }
 
 .dangerDialog {
-  width: min(600px, 100%);
-  height: 400px;
-  min-height: 400px;
-  max-height: 400px;
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
+  width: min(420px, calc(100vw - 32px));
+  height: min(300px, calc(100dvh - 32px));
+  min-height: min(260px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid rgba(214, 197, 167, 0.58);
-  border-radius: 18px;
+  border-radius: 20px;
   background: #191817;
   box-shadow: 0 0 0 1px rgba(214, 197, 167, 0.1), 0 22px 60px rgba(0, 0, 0, 0.62), 0 0 30px rgba(214, 197, 167, 0.06);
 }
@@ -122,15 +131,16 @@
 }
 
 .dangerDialog .copy h2 {
-  margin-bottom: 10px;
-  font-size: 26px;
+  margin-bottom: 8px;
+  padding-right: 28px;
+  font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.035em;
 }
 
 .dangerDialog .copy p {
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 .actions {
@@ -197,16 +207,39 @@
 }
 
 .dangerDialog .actions > button {
-  min-height: 50px;
-  gap: 9px;
+  min-height: 44px;
+  gap: 8px;
   padding-inline: 12px;
-  border-radius: 10px;
+  border-radius: 11px;
   font-size: 14px;
 }
 
 .dangerDialog .actions svg {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
+}
+
+.dangerDialog .content {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: 48px 1px minmax(0, 1fr);
+  gap: 12px 10px;
+  padding: 16px 14px;
+}
+
+.dangerDialog .dangerMark {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+}
+
+.dangerDialog .dangerMark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dangerDialog .divider {
+  height: 48px;
 }
 
 .dangerDialog .cancel {
@@ -254,6 +287,20 @@
   transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
+.dangerDialog .close {
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border-color: rgba(244, 239, 230, 0.48);
+  background: rgba(8, 8, 8, 0.5);
+}
+
+.dangerDialog .close svg {
+  width: 19px;
+  height: 19px;
+}
+
 .close svg {
   width: 19px;
   height: 19px;
@@ -267,7 +314,6 @@
 
 .illustration {
   display: none;
-  display: grid;
   min-width: 0;
   min-height: 100%;
   grid-column: 2;
@@ -283,9 +329,41 @@
 
 .illustration svg {
   display: block;
-  width: min(92%, 330px);
+  width: min(92%, 450px);
   max-height: 86%;
   filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.42));
+}
+
+.dangerDialog .illustration {
+  display: grid;
+}
+
+.dangerDialog .illustration svg {
+  width: min(92%, 145px);
+  max-height: 82%;
+}
+
+@media (max-width: 760px) {
+  .dangerDialog {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(420px, calc(100vw - 32px));
+    height: min(300px, calc(100dvh - 32px));
+  }
+
+  .dangerDialog .illustration {
+    display: none;
+  }
+
+  .dangerDialog .content {
+    padding: 16px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .dangerDialog .actions > button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
 }
 
 .cancel:focus-visible,

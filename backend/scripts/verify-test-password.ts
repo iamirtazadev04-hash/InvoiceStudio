@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 loadEnv({ path: resolve(__dirname, '..', '.env'), quiet: true });
 
-const TEST_EMAIL = 'your-email@example.com'.trim().toLowerCase();
+const TEST_EMAIL = (process.env.TEST_EMAIL ?? '').trim().toLowerCase();
 const EXPECTED_DATABASE = 'InvoiceStudio';
 const EXPECTED_SCHEMA = 'public';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -38,6 +38,7 @@ function assertSafeTarget(databaseUrl: string | undefined): void {
 }
 
 async function main(): Promise<void> {
+  if (!TEST_EMAIL) throw new Error('Set TEST_EMAIL to the local test account email.');
   if (process.env.NODE_ENV?.trim().toLowerCase() === 'production') {
     throw new Error();
   }

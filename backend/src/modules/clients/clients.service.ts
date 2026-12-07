@@ -307,16 +307,16 @@ export class ClientsService {
   async update(user: AuthenticatedUser, id: string, dto: UpdateClientDto) {
     await this.findOne(user, id);
     return this.prisma.client.update({
-      where: { id },
+      where: { id, organizationId: user.organizationId, deletedAt: null },
       data: dto,
     });
   }
 
   async remove(user: AuthenticatedUser, id: string): Promise<void> {
-    await this.findOne(user, id);
-    await this.prisma.client.update({
-      where: { id },
+    const result = await this.prisma.client.updateMany({
+      where: { id, organizationId: user.organizationId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
+    if (result.count === 0) throw new NotFoundException('Client not found');
   }
 }

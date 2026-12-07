@@ -14,6 +14,7 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import { useToast } from "../ui/ToastProvider";
 
 type FaqTopic = "invoices" | "clients" | "account";
 
@@ -119,6 +120,7 @@ function isSessionError(error: unknown): boolean {
 
 export default function HelpDashboard() {
   const router = useRouter();
+  const showToast = useToast();
 
   const [workspaceName, setWorkspaceName] = useState("");
   const [userName, setUserName] = useState("");
@@ -283,6 +285,9 @@ export default function HelpDashboard() {
     setContactSubject("");
     setContactMessage("");
     setShowContactModal(false);
+    showToast("Your email draft is ready to send.", {
+      type: "info",
+    });
   }
 
   return (
@@ -523,6 +528,8 @@ export default function HelpDashboard() {
             position: "fixed",
             inset: 0,
             background: "rgba(0, 0, 0, 0.75)",
+            backdropFilter: "blur(14px) saturate(75%)",
+            WebkitBackdropFilter: "blur(14px) saturate(75%)",
             zIndex: 100,
             display: "flex",
             alignItems: "center",

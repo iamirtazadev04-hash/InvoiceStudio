@@ -1,0 +1,2 @@
+ALTER TABLE "Invoice"
+ADD COLUMN "publicLinkVersion" INTEGER NOT NULL DEFAULT 0;

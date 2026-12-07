@@ -7,6 +7,7 @@ type PreviewSourceItem = Invoice["items"][number] & {
 
 export interface InvoicePreviewModel {
   invoiceNumber: string;
+  poNumber: string;
   issuedAt: string;
   dueAt: string;
   currency: string;
@@ -42,6 +43,7 @@ export function createInvoicePreviewModel(
 ): InvoicePreviewModel {
   return {
     invoiceNumber: invoice.invoiceNumber,
+    poNumber: invoice.poNumber ?? "",
     issuedAt: invoice.issuedAt,
     dueAt: invoice.dueAt,
     currency: invoice.currency,

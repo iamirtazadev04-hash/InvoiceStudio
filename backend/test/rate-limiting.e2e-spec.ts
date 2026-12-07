@@ -80,7 +80,7 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
             isProduction: true,
             corsOrigins: ['http://localhost:3000'],
             refreshCookieName: 'invoice_studio_refresh',
-            refreshTokenTtlDays: 30,
+            refreshTokenTtlDays: 7,
           },
         },
         { provide: APP_GUARD, useClass: AppThrottlerGuard },
@@ -113,7 +113,7 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
       ],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ bodyParser: false });
     configureApp(app);
     await app.init();
   });
@@ -166,18 +166,33 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
   });
 
   it('enforces 10/60s on POST /api/v1/auth/refresh', async () => {
+    const csrf = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf-token')
+      .set('Origin', 'http://localhost:3000');
+    expect(csrf.status).toBe(200);
+    const csrfCookie = (Array.isArray(csrf.headers['set-cookie'])
+      ? csrf.headers['set-cookie']
+      : [csrf.headers['set-cookie'] ?? ''])
+      .find((cookie) => cookie.startsWith('invoice_studio_csrf='))
+      ?.split(';')[0];
+    expect(csrfCookie).toBeTruthy();
+
     for (let i = 0; i < 10; i++) {
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
+        .set('Origin', 'http://localhost:3000')
         .set('X-Forwarded-For', '198.51.100.3')
-        .set('Cookie', ['invoice_studio_refresh=valid-cookie']);
+        .set('Cookie', ['invoice_studio_refresh=valid-cookie', csrfCookie!])
+        .set('X-CSRF-Token', csrf.body.csrfToken);
       expect(res.status).toBe(200);
     }
 
     const blocked = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
+      .set('Origin', 'http://localhost:3000')
       .set('X-Forwarded-For', '198.51.100.3')
-      .set('Cookie', ['invoice_studio_refresh=valid-cookie']);
+      .set('Cookie', ['invoice_studio_refresh=valid-cookie', csrfCookie!])
+      .set('X-CSRF-Token', csrf.body.csrfToken);
     expect(blocked.status).toBe(429);
   });
 

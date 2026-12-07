@@ -3,8 +3,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
+import { useToast } from "../ui/ToastProvider";
 
 export default function VerifyEmailPanel() {
+  const showToast = useToast();
   const [token, setToken] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"loading" | "ready" | "verified">(
@@ -40,6 +42,7 @@ export default function VerifyEmailPanel() {
       .then((result) => {
         setMessage(result.message);
         setStatus("verified");
+        showToast("Your email has been verified successfully.", { type: "success" });
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -48,10 +51,14 @@ export default function VerifyEmailPanel() {
             ? error.message
             : "This verification link is invalid or expired.",
         );
+        showToast(
+          error instanceof Error ? error.message : "This verification link is invalid or expired.",
+          { type: "error" },
+        );
         setStatus("ready");
       });
     return () => controller.abort();
-  }, []);
+  }, [showToast]);
 
   async function resendVerification(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,12 +69,13 @@ export default function VerifyEmailPanel() {
         email: email.trim(),
       });
       setMessage(result.message);
+      showToast("A verification email has been sent.", { type: "success" });
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "We could not send a new link. Please try again.",
-      );
+      const errorMessage = error instanceof Error
+        ? error.message
+        : "We could not send a new link. Please try again.";
+      setMessage(errorMessage);
+      showToast(errorMessage, { type: "error" });
     } finally {
       setSubmitting(false);
     }

@@ -11,6 +11,7 @@ import cookieParser from 'cookie-parser';
 import express, { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { createOriginCsrfMiddleware } from './common/middleware/origin-csrf.middleware';
 import {
   CORRELATION_ID_HEADER,
   formatLogEvent,
@@ -44,13 +45,19 @@ export function configureApp(app: INestApplication): AppConfig {
   app.enableShutdownHooks();
   const httpInstance = app.getHttpAdapter()?.getInstance?.();
   if (httpInstance && typeof httpInstance.set === 'function') {
-    // Trust first reverse-proxy hop (Nginx) so ThrottlerGuard/logging resolve real client IP
-    httpInstance.set('trust proxy', 1);
+    httpInstance.set('trust proxy', config.trustedProxies ?? false);
   }
   app.use(helmet());
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
   app.use(cookieParser());
+  const allowedOrigins = new Set(config.corsOrigins.filter((origin) => origin !== '*'));
+  app.use(createOriginCsrfMiddleware(allowedOrigins));
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }));
-  app.use(express.urlencoded({ extended: true, limit: REQUEST_BODY_LIMIT }));
   app.use((req: Request & { correlationId?: string }, res: Response, next: NextFunction) => {
     const correlationId = resolveCorrelationId(req.headers[CORRELATION_ID_HEADER]);
     req.correlationId = correlationId;
@@ -77,11 +84,6 @@ export function configureApp(app: INestApplication): AppConfig {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
-  const allowedOrigins = new Set([
-    ...config.corsOrigins.filter((origin) => origin !== '*'),
-    'https://invoicexd.com',
-    'https://www.invoicexd.com',
-  ]);
   app.enableCors({
     origin: (
       origin: string | undefined,
@@ -95,7 +97,7 @@ export function configureApp(app: INestApplication): AppConfig {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'X-CSRF-Token'],
     exposedHeaders: ['X-Correlation-Id'],
   });
   app.useGlobalPipes(
@@ -113,7 +115,7 @@ export function configureApp(app: INestApplication): AppConfig {
   );
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  if (config.environment !== 'production') {
+  if (config.enableSwagger) {
     const swagger = new DocumentBuilder()
       .setTitle('Invoice XD API')
       .setDescription('NestJS REST API for Invoice XD')
