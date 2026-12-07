@@ -220,7 +220,7 @@ function normalizePhone(value?: string): string | undefined {
 
 export default function InvoiceBuilder() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const searchParams = useSearchParams() ?? new URLSearchParams();
   const resumeDraft = searchParams.get("resume") === "1";
   const requestedTemplate = searchParams.get("template");
   const initialTemplate = !resumeDraft && isInvoiceTemplateId(requestedTemplate)
