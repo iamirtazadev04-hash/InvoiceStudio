@@ -1,4 +1,4 @@
-import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
 import type {
   NotificationItem,
   NotificationPayload,
@@ -70,7 +70,7 @@ function networkError(): Error {
 }
 
 export async function getNotifications(signal?: AbortSignal): Promise<NotificationsResponse> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) {
     throw new Error("Your session has expired. Please sign in again.");
   }
@@ -114,7 +114,7 @@ export async function markNotificationAsRead(id: string): Promise<void> {
     throw new Error("Notification id is required.");
   }
 
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) {
     throw new Error("Your session has expired. Please sign in again.");
   }
@@ -143,7 +143,7 @@ export async function markNotificationAsRead(id: string): Promise<void> {
 }
 
 export async function markAllNotificationsAsRead(): Promise<void> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) {
     throw new Error("Your session has expired. Please sign in again.");
   }

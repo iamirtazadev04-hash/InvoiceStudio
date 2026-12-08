@@ -17,7 +17,7 @@ export default function WorkspaceRouteTransition({
   const previousPathname = useRef(pathname);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
     const scrollContainer = document.querySelector<HTMLElement>(
       ".app-dashboard-shell > main, .dashboard-page > .dash-main",
     );
@@ -29,28 +29,42 @@ export default function WorkspaceRouteTransition({
       if (previousPathname.current === pathname) return;
       previousPathname.current = pathname;
 
-      const pageContent = transitionRef.current?.querySelector<HTMLElement>(
-        ".app-dashboard-shell > main, .dashboard-page > .dash-main",
-      );
+      const root = transitionRef.current;
       if (
-        !pageContent ||
+        !root ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ) {
         return;
       }
 
+      const main = root.querySelector<HTMLElement>(
+        ".app-dashboard-shell > main, .dashboard-page > .dash-main",
+      );
+      const targets = main
+        ? Array.from(main.children).filter(
+            (el): el is HTMLElement =>
+              el instanceof HTMLElement && !el.classList.contains("dash-topbar"),
+          )
+        : root.firstElementChild instanceof HTMLElement
+          ? [root.firstElementChild]
+          : [];
+
+      if (targets.length === 0) return;
+
+      gsap.killTweensOf(targets);
       gsap.fromTo(
-        pageContent,
-        { autoAlpha: 0.88 },
+        targets,
+        { autoAlpha: 0, y: 8 },
         {
           autoAlpha: 1,
-          duration: 0.2,
-          ease: "power2.out",
-          clearProps: "opacity,visibility",
+          y: 0,
+          duration: 0.28,
+          ease: "power3.out",
+          clearProps: "opacity,visibility,transform",
         },
       );
     },
-    { scope: transitionRef, dependencies: [pathname], revertOnUpdate: true },
+    { scope: transitionRef, dependencies: [pathname] },
   );
 
   return (

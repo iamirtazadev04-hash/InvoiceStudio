@@ -3,7 +3,7 @@ import { RoleCode } from '@prisma/client';
 import { JwtStrategy } from './jwt.strategy';
 
 describe('JwtStrategy', () => {
-  it('avoids deep role/permission joins on repeated requests while checking session status', async () => {
+  it('loads current membership permissions on each request and rejects revoked sessions immediately', async () => {
     const findFirst = jest
       .fn()
       .mockResolvedValueOnce({
@@ -11,13 +11,16 @@ describe('JwtStrategy', () => {
         userId: 'user-1',
         absoluteExpiresAt: new Date(Date.now() + 60_000),
         user: {
-          memberships: [{ role: { code: RoleCode.OWNER } }],
+          memberships: [{ role: { code: RoleCode.OWNER, permissions: [{ permission: { key: 'invoices:write' } }] } }],
         },
       })
       .mockResolvedValueOnce({
         id: 'session-1',
         userId: 'user-1',
         absoluteExpiresAt: new Date(Date.now() + 60_000),
+        user: {
+          memberships: [{ role: { code: RoleCode.MEMBER, permissions: [{ permission: { key: 'invoices:read' } }] } }],
+        },
       });
 
     const prisma = {
@@ -35,26 +38,24 @@ describe('JwtStrategy', () => {
     });
     expect(first.roleCode).toBe(RoleCode.OWNER);
     expect(first.permissions.length).toBeGreaterThan(0);
-    expect(findFirst.mock.calls[0][0].include).toBeUndefined();
     expect(findFirst.mock.calls[0][0].select.user).toBeDefined();
 
-    // Second request uses cached membership without querying user/memberships/roles/permissions
     const second = await strategy.validate({
       sub: 'user-1',
       sid: 'session-1',
       org: 'org-1',
     });
-    expect(second.permissions).toEqual(first.permissions);
-    expect(findFirst.mock.calls[1][0].select.user).toBeUndefined();
+    expect(second.roleCode).toBe(RoleCode.MEMBER);
+    expect(second.permissions).toEqual(['invoices:read']);
+    expect(findFirst.mock.calls[1][0].select.user).toBeDefined();
 
-    // Expired absoluteExpiresAt is rejected immediately
-    findFirst.mockResolvedValueOnce({
-      id: 'session-1',
-      userId: 'user-1',
-      absoluteExpiresAt: new Date(Date.now() - 1_000),
-    });
+    // A revoked session is rejected even if the access JWT is not expired.
+    findFirst.mockResolvedValueOnce(null);
     await expect(
       strategy.validate({ sub: 'user-1', sid: 'session-1', org: 'org-1' }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(findFirst.mock.calls[2][0].where).toEqual(
+      expect.objectContaining({ revokedAt: null }),
+    );
   });
 });

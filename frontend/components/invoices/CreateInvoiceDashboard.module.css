@@ -415,6 +415,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
   background: var(--dash-bg);
   scrollbar-width: thin;
   scrollbar-color: rgba(214, 197, 167, 0.25) transparent;

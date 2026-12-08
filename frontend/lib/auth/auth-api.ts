@@ -1,5 +1,3 @@
-import { GUEST_INVOICE_DRAFT_KEY } from "../invoice/guestInvoiceDraft";
-
 const API_BASE_URL =
   (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace(
     /\/+$/,
@@ -30,6 +28,30 @@ let authenticatedUser: LoginResponse["user"] | null = null;
 let refreshPromise: Promise<LoginResponse | null> | null = null;
 let restorePromise: Promise<LoginResponse | null> | null = null;
 
+type AuthLockManager = {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+};
+
+async function withRefreshLock<T>(callback: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined") return callback();
+  const locks = (navigator as unknown as { locks?: AuthLockManager }).locks;
+  return locks
+    ? await locks.request("invoice-studio-auth-refresh", callback)
+    : callback();
+}
+
+function setSessionMarker(): void {
+  if (typeof document === "undefined") return;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${SESSION_MARKER_COOKIE}=1; Path=/; Max-Age=${SESSION_MARKER_MAX_AGE}; SameSite=Lax${secure}`;
+}
+
+function clearSessionMarker(): void {
+  if (typeof document === "undefined") return;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${SESSION_MARKER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+}
+
 function isJwtExpired(token: string): boolean {
   try {
     const parts = token.split(".");
@@ -52,41 +74,17 @@ function isJwtExpired(token: string): boolean {
   }
 }
 
-function sessionMarkerCookie(value: string, maxAge: number): string {
-  const secure =
-    typeof window !== "undefined" && window.location.protocol === "https:"
-      ? "; Secure"
-      : "";
-  return `${SESSION_MARKER_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
-}
-
-function setSessionMarker(): void {
-  if (typeof document === "undefined") return;
-  document.cookie = sessionMarkerCookie("1", SESSION_MARKER_MAX_AGE);
-}
-
-function clearSessionMarker(): void {
-  if (typeof document === "undefined") return;
-  document.cookie = sessionMarkerCookie("", 0);
-}
-
-// Initialize from localStorage if in client environment
+// Keep only display data in localStorage. Legacy access tokens are discarded.
 if (typeof window !== "undefined") {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        typeof parsed.accessToken === "string" &&
-        !isJwtExpired(parsed.accessToken) &&
-        parsed.user
-      ) {
-        accessToken = parsed.accessToken;
+      if (parsed?.user && typeof parsed.user.id === "string") {
         authenticatedUser = parsed.user;
-      } else {
-        window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user: parsed.user }));
       }
+      else window.localStorage.removeItem(STORAGE_KEY);
     }
   } catch {
     // Ignore storage parse issues
@@ -96,19 +94,20 @@ if (typeof window !== "undefined") {
 function persistSession(token: string, user: LoginResponse["user"]): void {
   accessToken = token;
   authenticatedUser = user;
+  setSessionMarker();
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ accessToken: token, user }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user }));
     } catch {
       // Ignore quota errors
     }
   }
-  setSessionMarker();
 }
 
 export function clearAuthSession(): void {
   accessToken = null;
   authenticatedUser = null;
+  clearSessionMarker();
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -116,7 +115,6 @@ export function clearAuthSession(): void {
       // Ignore errors
     }
   }
-  clearSessionMarker();
 }
 
 export function getCachedAuthUser(): LoginResponse["user"] | null {
@@ -184,7 +182,7 @@ async function postAuth(
 async function refreshAuthSession(): Promise<LoginResponse | null> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = (async () => {
+  refreshPromise = withRefreshLock(async () => {
     let csrfToken: string;
     try {
       const csrfResponse = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
@@ -208,12 +206,15 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
         headers: { "X-CSRF-Token": csrfToken },
         credentials: "include",
       });
-    } catch {
-      const curToken = accessToken;
-      const curUser = authenticatedUser;
-      if (curToken && curUser) {
-        return { accessToken: curToken, expiresIn: 0, user: curUser };
+      for (let retry = 0; response.status === 409 && retry < 4; retry += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrfToken },
+          credentials: "include",
+        });
       }
+    } catch {
       throw new Error("Could not reach the account service. Check your connection and try again.");
     }
 
@@ -226,11 +227,6 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
     try {
       payload = await response.json();
     } catch {
-      const curToken = accessToken;
-      const curUser = authenticatedUser;
-      if (curToken && curUser) {
-        return { accessToken: curToken, expiresIn: 0, user: curUser };
-      }
       throw new Error("The account service returned an unreadable response.");
     }
 
@@ -244,11 +240,6 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
       typeof payload.user.email !== "string" ||
       typeof payload.user.fullName !== "string"
     ) {
-      const curToken = accessToken;
-      const curUser = authenticatedUser;
-      if (curToken && curUser) {
-        return { accessToken: curToken, expiresIn: 0, user: curUser };
-      }
       throw new Error(responseMessage(payload) ?? "The account service returned an unexpected response.");
     }
 
@@ -262,7 +253,7 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
     };
     persistSession(payload.accessToken, user);
     return { accessToken: payload.accessToken, expiresIn: payload.expiresIn, user };
-  })();
+  });
 
   try {
     return await refreshPromise;
@@ -275,6 +266,7 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
   const curToken = accessToken;
   const curUser = authenticatedUser;
   if (curToken && curUser && !isJwtExpired(curToken)) {
+    setSessionMarker();
     return { accessToken: curToken, expiresIn: 0, user: curUser };
   }
   if (restorePromise) return restorePromise;
@@ -285,18 +277,11 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (
-            parsed &&
-            typeof parsed.accessToken === "string" &&
-            !isJwtExpired(parsed.accessToken) &&
-            parsed.user &&
-            typeof parsed.user.id === "string"
-          ) {
-            accessToken = parsed.accessToken;
+          if (parsed?.user && typeof parsed.user.id === "string") {
             authenticatedUser = parsed.user;
-            return { accessToken: parsed.accessToken, expiresIn: 0, user: parsed.user };
+          } else if (raw) {
+            window.localStorage.removeItem(STORAGE_KEY);
           }
-          clearAuthSession();
         }
       } catch {
         // Ignore
@@ -315,13 +300,11 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
 export async function logoutAuthUser(): Promise<void> {
   const token = accessToken;
   try {
-    if (token) {
-      await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "include",
-      });
-    }
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: "include",
+    });
   } catch {
     // Clear the local session and let the user leave even when the API is offline.
   } finally {
@@ -454,25 +437,18 @@ export async function socialLoginAuthUser(
 }
 
 export function getAccessToken(): string | null {
-  if (!accessToken && typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.accessToken) {
-          accessToken = parsed.accessToken;
-          authenticatedUser = parsed.user;
-        }
-      }
-    } catch {
-      // Ignore
-    }
-  }
   if (accessToken && isJwtExpired(accessToken)) {
     clearAuthSession();
     return null;
   }
   return accessToken;
+}
+
+export async function getValidAccessToken(): Promise<string | null> {
+  const token = getAccessToken();
+  if (token) return token;
+  const session = await restoreAuthSession();
+  return session?.accessToken ?? null;
 }
 
 export function getAuthenticatedUser(): LoginResponse["user"] | null {
@@ -481,8 +457,7 @@ export function getAuthenticatedUser(): LoginResponse["user"] | null {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed?.user) {
-          accessToken = parsed.accessToken;
+        if (parsed?.user && typeof parsed.user.id === "string") {
           authenticatedUser = parsed.user;
         }
       }
@@ -502,13 +477,6 @@ export function getPostLoginRedirect(): string {
       !next.includes("\\")
     ) {
       return next;
-    }
-    try {
-      if (window.sessionStorage.getItem(GUEST_INVOICE_DRAFT_KEY)) {
-        return "/create?resume=1";
-      }
-    } catch {
-      return "/dashboard";
     }
   }
   return "/dashboard";

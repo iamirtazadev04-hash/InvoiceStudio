@@ -9,6 +9,7 @@ import type { InvoiceCalculationResult } from "../../lib/invoice/calculations";
 import type { Invoice } from "../../lib/invoice/types";
 import InvoicePreview from "./InvoicePreview";
 import type { InvoicePreviewModel } from "./invoicePreviewModel";
+import { PublicInvoiceSkeleton } from "../ui/Skeleton";
 import styles from "./PublicInvoiceView.module.css";
 
 type PublicInvoiceViewProps = {
@@ -176,14 +177,7 @@ export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
   }
 
   if (!data) {
-    return (
-      <main className={styles.page}>
-        <div className={styles.card} role="status" aria-live="polite">
-          <p className={styles.eyebrow}>Invoice link</p>
-          <h1>Opening invoice…</h1>
-        </div>
-      </main>
-    );
+    return <PublicInvoiceSkeleton />;
   }
 
   const preview = buildPreview(data);

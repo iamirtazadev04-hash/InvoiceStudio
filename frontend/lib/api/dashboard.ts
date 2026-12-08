@@ -1,4 +1,4 @@
-import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
@@ -15,7 +15,7 @@ export type DashboardStats = {
 };
 
 export async function fetchDashboardStats(signal?: AbortSignal): Promise<DashboardStats> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
 
   let response: Response;

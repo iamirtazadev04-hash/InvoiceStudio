@@ -12,8 +12,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   clearAuthSession,
-  getAccessToken,
   getCachedAuthUser,
+  getValidAccessToken,
   restoreAuthSession,
 } from "../../lib/auth/auth-api";
 import { listInvoices, updateInvoiceStatus, type InvoiceSummary } from "../../lib/api/invoices";
@@ -26,6 +26,7 @@ import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 const PAGE_SIZE = 5;
@@ -139,61 +140,6 @@ function matchesFilter(invoice: InvoiceSummary, filter: StatusFilter): boolean {
   return invoice.status === filter;
 }
 
-function numericValue(value: string | number | null | undefined): number {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function deriveDashboardStats(invoices: InvoiceSummary[]): DashboardStats {
-  const now = new Date();
-  const zero = { amount: 0, count: 0, byCurrency: {} as Record<string, number> };
-  const stats: DashboardStats = {
-    currency: invoices.find((invoice) => invoice.currency)?.currency ?? "USD",
-    totalReceivables: { ...zero },
-    paidThisMonth: { ...zero },
-    pendingInvoices: { ...zero },
-    overdueAccounts: { ...zero },
-    asOf: now.toISOString(),
-  };
-
-  for (const invoice of invoices) {
-    if (invoice.status === "PAID") {
-      const paidAt = invoice.paidAt ? new Date(invoice.paidAt) : null;
-      if (
-        paidAt &&
-        !Number.isNaN(paidAt.getTime()) &&
-        paidAt.getUTCFullYear() === now.getUTCFullYear() &&
-        paidAt.getUTCMonth() === now.getUTCMonth()
-      ) {
-        const currency = (invoice.currency || "USD").toUpperCase();
-        stats.paidThisMonth.byCurrency![currency] = (stats.paidThisMonth.byCurrency![currency] ?? 0) + numericValue(invoice.totalAmount);
-        stats.paidThisMonth.amount += numericValue(invoice.totalAmount);
-        stats.paidThisMonth.count += 1;
-      }
-      continue;
-    }
-    if (invoice.status === "CANCELLED") continue;
-
-    const balance = numericValue(invoice.balanceDue);
-    const currency = (invoice.currency || "USD").toUpperCase();
-    stats.totalReceivables.byCurrency![currency] = (stats.totalReceivables.byCurrency![currency] ?? 0) + balance;
-    stats.totalReceivables.amount += balance;
-    stats.totalReceivables.count += 1;
-
-    if (invoice.status === "OVERDUE") {
-      stats.overdueAccounts.byCurrency![currency] = (stats.overdueAccounts.byCurrency![currency] ?? 0) + balance;
-      stats.overdueAccounts.amount += balance;
-      stats.overdueAccounts.count += 1;
-    } else {
-      stats.pendingInvoices.byCurrency![currency] = (stats.pendingInvoices.byCurrency![currency] ?? 0) + numericValue(invoice.totalAmount);
-      stats.pendingInvoices.amount += numericValue(invoice.totalAmount);
-      stats.pendingInvoices.count += 1;
-    }
-  }
-
-  return stats;
-}
-
 function pageNumbers(current: number, total: number): number[] {
   if (total <= 5) {
     return Array.from({ length: total }, (_, index) => index + 1);
@@ -247,6 +193,7 @@ export default function DashboardHome() {
     const refreshStats = () => {
       controller.abort();
       controller = new AbortController();
+      setStatsError("");
       void fetchDashboardStats(controller.signal)
         .then((stats) => {
           if (!active) return;
@@ -255,19 +202,12 @@ export default function DashboardHome() {
         })
         .catch((loadError: unknown) => {
           if (!active || (loadError instanceof DOMException && loadError.name === "AbortError")) return;
-          // Silently ignore auth errors — stats will reload on invoice-data-changed after auth restores
           const msg = loadError instanceof Error ? loadError.message : "";
-          if (
-            msg.toLowerCase().includes("session") ||
-            msg.toLowerCase().includes("sign in") ||
-            msg.includes("401")
-          ) return;
+          setDashboardStats(null);
           setStatsError(msg || "Dashboard stats could not be loaded.");
         });
     };
-    // Do NOT call refreshStats() on mount — getAccessToken() is null until restoreAuthSession()
-    // completes. The auth effect dispatches "invoice-data-changed" after session is restored,
-    // which triggers refreshStats() at the right time.
+    // Wait for restoreAuthSession() before requesting protected dashboard stats.
     window.addEventListener("invoice-data-changed", refreshStats);
     return () => {
       active = false;
@@ -393,8 +333,27 @@ export default function DashboardHome() {
       ? "Invoice cancelled successfully. It now appears under Cancelled."
       : `Invoice status changed to ${statusLabel(newStatus).toLowerCase()} successfully.`;
 
-    if (!getAccessToken() || previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
+    if (previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
       showToast(successMessage, { type: "success", duration: 4800 });
+      return;
+    }
+
+    let token: string | null = null;
+    try {
+      token = await getValidAccessToken();
+    } catch {
+      // Treat refresh failures as an unavailable session and restore the prior status.
+    }
+    if (!token) {
+      setInvoices((prev) =>
+        prev.map((inv) => inv.id === invoiceId ? { ...inv, status: currentStatus } : inv),
+      );
+      if (previousLocalInvoices) {
+        try {
+          localStorage.setItem("invoicestudio_local_invoices", JSON.stringify(previousLocalInvoices));
+        } catch {}
+      }
+      showToast("Your session has expired. Please sign in again.", { type: "error" });
       return;
     }
 
@@ -502,7 +461,21 @@ export default function DashboardHome() {
           }
           return;
         }
-        window.dispatchEvent(new Event("invoice-data-changed"));
+        void fetchDashboardStats()
+          .then((stats) => {
+            if (!active) return;
+            setDashboardStats(stats);
+            setStatsError("");
+          })
+          .catch((statsLoadError: unknown) => {
+            if (!active) return;
+            setDashboardStats(null);
+            setStatsError(
+              statsLoadError instanceof Error
+                ? statsLoadError.message
+                : "Dashboard stats could not be loaded.",
+            );
+          });
         setDisplayName(session.user.fullName?.trim() || session.user.email.split("@")[0]);
         setUserPhotoURL(session.user.photoURL);
         void fetchUserProfile().then((profile) => {
@@ -583,36 +556,33 @@ export default function DashboardHome() {
     return formatWorkspaceDisplay(workspaceName, displayName);
   }, [workspaceName, displayName]);
 
-  const resolvedStats = useMemo(
-    () => (dashboardStats && !statsError ? dashboardStats : deriveDashboardStats(invoices)),
-    [dashboardStats, statsError, invoices],
-  );
+  const resolvedStats = dashboardStats;
 
   const metrics = useMemo(() => {
-    const currency = resolvedStats.currency ?? "USD";
+    const currency = resolvedStats?.currency ?? "USD";
     return [
       {
         label: "Total receivables",
-        value: resolvedStats.totalReceivables.amount,
-        byCurrency: resolvedStats.totalReceivables.byCurrency ?? {},
+        value: resolvedStats?.totalReceivables.amount ?? 0,
+        byCurrency: resolvedStats?.totalReceivables.byCurrency ?? {},
         icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
         label: "Paid this month",
-        value: resolvedStats.paidThisMonth.amount,
-        byCurrency: resolvedStats.paidThisMonth.byCurrency ?? {},
+        value: resolvedStats?.paidThisMonth.amount ?? 0,
+        byCurrency: resolvedStats?.paidThisMonth.byCurrency ?? {},
         icon: "/figma/dashboard/metric-paid.svg",
       },
       {
         label: "Pending invoices",
-        value: resolvedStats.pendingInvoices.amount,
-        byCurrency: resolvedStats.pendingInvoices.byCurrency ?? {},
+        value: resolvedStats?.pendingInvoices.amount ?? 0,
+        byCurrency: resolvedStats?.pendingInvoices.byCurrency ?? {},
         icon: "/figma/dashboard/metric-pending.svg",
       },
       {
         label: "Overdue accounts",
-        value: resolvedStats.overdueAccounts.amount,
-        byCurrency: resolvedStats.overdueAccounts.byCurrency ?? {},
+        value: resolvedStats?.overdueAccounts.amount ?? 0,
+        byCurrency: resolvedStats?.overdueAccounts.byCurrency ?? {},
         icon: "/figma/dashboard/metric-overdue.svg",
       },
     ].map((metric) => ({ ...metric, currency }));
@@ -676,7 +646,7 @@ export default function DashboardHome() {
 
   return (
     <div
-      className={`dashboard-page${statusDropdownOpen ? " has-status-menu-open" : ""}`}
+      className={`app-dashboard-shell dashboard-page${sidebarCollapsed ? " is-sidebar-collapsed" : ""}${statusDropdownOpen ? " has-status-menu-open" : ""}`}
       ref={pageRef}
     >
       <WorkspaceSidebar
@@ -751,7 +721,13 @@ export default function DashboardHome() {
 
           {staleInvoices && (
             <p className="dash-data-notice" role="status">
-              Offline/stale data: saved local invoices are being shown. Dashboard cards are based on the available invoice list.
+              Offline/stale data: saved local invoices are being shown in the table. Dashboard cards require server data.
+            </p>
+          )}
+
+          {statsError && (
+            <p className="dash-data-notice" role="alert">
+              Dashboard stats could not be loaded from the server: {statsError}
             </p>
           )}
 
@@ -765,11 +741,15 @@ export default function DashboardHome() {
                   </span>
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
-                <strong>{Object.keys(metric.byCurrency ?? {}).length > 0
-                  ? Object.entries(metric.byCurrency ?? {}).map(([currency, value]) => (
-                    <span key={currency} className="dash-metric-currency">{amount(value, currency)}</span>
-                  ))
-                  : amount(metric.value, metric.currency)}</strong>
+                <strong>{loading && !dashboardStats
+                  ? <Skeleton width={96} height={26} />
+                  : !dashboardStats
+                    ? "—"
+                    : Object.keys(metric.byCurrency ?? {}).length > 0
+                    ? Object.entries(metric.byCurrency ?? {}).map(([currency, value]) => (
+                      <span key={currency} className="dash-metric-currency">{amount(value, currency)}</span>
+                    ))
+                    : amount(metric.value, metric.currency)}</strong>
               </article>
             ))}
           </section>

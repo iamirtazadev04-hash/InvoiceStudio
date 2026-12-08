@@ -32,6 +32,7 @@ const ALLOWED_SOCIAL_PROVIDERS = new Set(['google.com', 'github.com']);
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
 const DEFAULT_SESSION_ABSOLUTE_TTL_DAYS = 30;
+const REFRESH_CONCURRENCY_GRACE_MS = 15_000;
 const DUMMY_PASSWORD_HASH =
   '$argon2id$v=19$m=19456,p=1,t=2$mitqWIQVnA+g+80fFLoySg$QHcvBx4mWGPUOUtn22tI7VEqU8Bo6MNizcSe3jvmUS8';
 
@@ -698,9 +699,25 @@ export class AuthService {
     if (!session) {
       const reusedToken = await this.prisma.refreshToken?.findUnique?.({
         where: { tokenHash: oldHash },
-        select: { sessionId: true },
+        select: { sessionId: true, usedAt: true },
       });
       if (reusedToken) {
+        const activeSession = await this.prisma.session.findFirst({
+          where: {
+            id: reusedToken.sessionId,
+            revokedAt: null,
+            expiresAt: { gt: now },
+            absoluteExpiresAt: { gt: now },
+          },
+          select: { id: true },
+        });
+        if (
+          activeSession &&
+          reusedToken.usedAt instanceof Date &&
+          now.getTime() - reusedToken.usedAt.getTime() <= REFRESH_CONCURRENCY_GRACE_MS
+        ) {
+          throw new ConflictException('A concurrent session refresh completed. Retry with the updated session cookie.');
+        }
         await this.prisma.session.updateMany({
           where: { id: reusedToken.sessionId, revokedAt: null },
           data: { revokedAt: now },
@@ -760,10 +777,6 @@ export class AuthService {
         data: { refreshHash, expiresAt, userAgent: request.userAgent, ipAddress: request.ip },
       });
       if (rotation.count !== 1) {
-        await transaction.session.updateMany({
-          where: { id: session.id, revokedAt: null },
-          data: { revokedAt: now },
-        });
         return false;
       }
       await transaction.refreshToken?.createMany?.({
@@ -773,6 +786,19 @@ export class AuthService {
       return true;
     });
     if (!rotated) {
+      const activeSession = await this.prisma.session.findFirst({
+        where: {
+          id: session.id,
+          refreshHash: { not: oldHash },
+          revokedAt: null,
+          expiresAt: { gt: now },
+          absoluteExpiresAt: { gt: now },
+        },
+        select: { id: true },
+      });
+      if (activeSession) {
+        throw new ConflictException('A concurrent session refresh completed. Retry with the updated session cookie.');
+      }
       throw new UnauthorizedException('Refresh token has already been used');
     }
 

@@ -19,7 +19,7 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { invoiceSchema, type InvoiceFormValues } from "../../lib/validations/invoice";
-import { getAccessToken, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { getValidAccessToken, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
@@ -46,6 +46,7 @@ import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../.
 import InvoicePreview from "./InvoicePreview";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { CreateInvoiceSkeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 interface ClientOption {
@@ -949,7 +950,7 @@ export default function CreateInvoiceDashboard() {
 
       let createdId = makeLocalId();
       const formattedAddress = [newClientAddress.trim().slice(0, MAX_ADDRESS_LENGTH), trimmedCountry].filter(Boolean).join(", ");
-      const token = getAccessToken();
+      const token = await getValidAccessToken();
       if (token) {
         try {
           const created = await createClient({
@@ -1258,12 +1259,21 @@ export default function CreateInvoiceDashboard() {
     setTemplateFieldErrors({});
     setItemsSubmitted(true);
     let savedInvoiceId = invoiceId;
+    let token: string | null = null;
+    if (invoiceSource === "backend") {
+      try {
+        token = await getValidAccessToken();
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : "Could not restore your session.");
+        return;
+      }
+    }
     if (hasItemValidationErrors) {
       const firstError = itemValidation.find((error) => Object.keys(error).length > 0);
       setFormError(firstError?.description ?? firstError?.quantity ?? firstError?.rate ?? "Check the invoice items.");
       return;
     }
-    if (invoiceSource === "backend" && !getAccessToken()) {
+    if (invoiceSource === "backend" && !token) {
       router.replace("/login");
       return;
     }
@@ -1338,7 +1348,6 @@ export default function CreateInvoiceDashboard() {
       }
       return;
     }
-    const token = getAccessToken();
     if (!token || invoiceSource === "local") {
       try {
         const raw = localStorage.getItem("invoicestudio_local_invoices");
@@ -1524,15 +1533,7 @@ export default function CreateInvoiceDashboard() {
   }, [invoiceId, invoiceStatus]);
 
   if (searchParams.get("id") && isHydrating) {
-    return (
-      <div className={styles.invoiceState} role="status" aria-live="polite">
-        <div className={styles.invoiceStateCard}>
-          <span className={styles.invoiceStateSpinner} aria-hidden="true" />
-          <h1 className={styles.invoiceStateTitle}>Loading invoice</h1>
-          <p className={styles.invoiceStateText}>Preparing the invoice editor and preview...</p>
-        </div>
-      </div>
-    );
+    return <CreateInvoiceSkeleton />;
   }
 
   if (invoiceLoadFailed) {

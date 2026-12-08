@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import AuthShell from "../../../components/auth/AuthShell";
-import LoginForm from "../../../components/auth/LoginForm";
+import LoginPageClient from "../_login-client";
 
 export const metadata: Metadata = {
   title: "Log in | Invoice XD",
@@ -8,13 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  return (
-    <AuthShell
-      variant="login"
-      title="Welcome back."
-      description="Sign in to continue to your Invoice generator workspace. Your business is right where you left it."
-    >
-      <LoginForm />
-    </AuthShell>
-  );
+  return <LoginPageClient />;
 }

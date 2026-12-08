@@ -10,6 +10,7 @@ import {
   Post,
   Req,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -32,6 +33,8 @@ import { VerificationTokenDto } from '../dto/verification-token.dto';
 import { FirebaseSocialLoginDto } from '../dto/firebase-social-login.dto';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { SwitchOrganizationDto } from '../../organizations/dto/switch-organization.dto';
+
+const SESSION_MARKER_COOKIE = 'invoicestudio_session_marker';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -132,12 +135,17 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.refresh(
-      request.cookies?.[this.config.refreshCookieName] as string | undefined,
-      this.requestMetadata(request),
-    );
-    this.setRefreshCookie(response, result);
-    return this.publicResult(result);
+    try {
+      const result = await this.auth.refresh(
+        request.cookies?.[this.config.refreshCookieName] as string | undefined,
+        this.requestMetadata(request),
+      );
+      this.setRefreshCookie(response, result);
+      return this.publicResult(result);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) this.clearRefreshCookie(response);
+      throw error;
+    }
   }
 
   @Public()
@@ -153,8 +161,11 @@ export class AuthController {
     const refreshToken = request.cookies?.[this.config.refreshCookieName] as
       | string
       | undefined;
-    await this.auth.logoutFromTokens(bearerToken, refreshToken);
-    this.clearRefreshCookie(response);
+    try {
+      await this.auth.logoutFromTokens(bearerToken, refreshToken);
+    } finally {
+      this.clearRefreshCookie(response);
+    }
   }
 
   @Post('change-password')
@@ -275,6 +286,13 @@ export class AuthController {
       path: '/api/v1/auth',
       maxAge,
     });
+    response.cookie(SESSION_MARKER_COOKIE, '1', {
+      httpOnly: true,
+      secure: this.isCookieSecure(),
+      sameSite: this.cookieSameSite(),
+      path: '/',
+      maxAge,
+    });
   }
 
   private clearRefreshCookie(response: Response): void {
@@ -283,6 +301,12 @@ export class AuthController {
       secure: this.isCookieSecure(),
       sameSite: this.cookieSameSite(),
       path: '/api/v1/auth',
+    });
+    response.clearCookie(SESSION_MARKER_COOKIE, {
+      httpOnly: true,
+      secure: this.isCookieSecure(),
+      sameSite: this.cookieSameSite(),
+      path: '/',
     });
   }
 }

@@ -15,6 +15,7 @@ import AppProfileMenu from "../layout/AppProfileMenu";
 import TemplateInvoicePreview from "./TemplateInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
 import { isInvoiceTemplateId, type InvoiceTemplateId } from "../../lib/invoice/theme";
+import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 interface TemplateItem {
@@ -301,7 +302,22 @@ export default function TemplatesDashboard() {
 
           {/* Templates Grid (2 rows x 3 columns) */}
           {activeTab === "recent" && recentLoading ? (
-            <p role="status">Loading recently used templates…</p>
+            <div className={styles.templateGallery} role="status" aria-label="Loading recently used templates">
+              <div className={styles.templateRow}>
+                {Array.from({ length: 3 }, (_, idx) => (
+                  <div key={`tpl-skeleton-${idx}`} className={styles.templateCard} aria-hidden="true">
+                    <div className={styles.previewCanvas}>
+                      <Skeleton width="100%" height="100%" radius={12} />
+                    </div>
+                    <div className={styles.cardInfo}>
+                      <Skeleton width="55%" height={18} />
+                      <Skeleton width="88%" height={12} />
+                      <Skeleton width="38%" height={12} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : activeTab === "recent" && recentTemplates.length === 0 ? (
             <p role="status">{recentError ? `Could not load recent templates: ${recentError}` : "No recently used templates yet."}</p>
           ) : filteredTemplates.length === 0 ? (

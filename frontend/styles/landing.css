@@ -19,6 +19,7 @@ html {
   scroll-padding-top: 104px;
   overflow-x: clip;
   overscroll-behavior: none;
+  scrollbar-gutter: stable;
 }
 
 #top,

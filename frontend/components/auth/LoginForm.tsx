@@ -13,7 +13,7 @@ import {
   signInWithGithubPopup,
   formatFirebaseAuthError,
 } from "../../lib/auth/firebase";
-import { removeToast, useToast } from "../ui/ToastProvider";
+import { useToast } from "../ui/ToastProvider";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -76,9 +76,8 @@ export default function LoginForm() {
   }
 
   async function showLoginSuccessAndContinue(message: string) {
-    const toastId = showToast(message, { type: "success", duration: 500 });
-    await new Promise((resolve) => window.setTimeout(resolve, 500));
-    if (toastId) removeToast(toastId);
+    showToast(message, { type: "success", duration: 3500 });
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
     router.push(getPostLoginRedirect());
   }
 

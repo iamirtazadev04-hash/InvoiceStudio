@@ -30,7 +30,7 @@ export default function CtaBanner() {
       </div>
       <a
         className="button-gold cta-button button-arrow"
-        href="/login"
+        href="/signup"
       >
         <span>Get Started Free - No Credit Card Required</span>
         <img

@@ -23,7 +23,9 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
+import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
+import { useConfirmation } from "../ui/ConfirmationProvider";
 
 const PAGE_SIZE = 10;
 
@@ -232,12 +234,10 @@ export default function ClientsDashboard() {
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState<ClientSummary | null>(null);
-  const [deleteAction, setDeleteAction] = useState<"archive" | "delete">("delete");
-  const [deleteError, setDeleteError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const showToast = useToast();
+  const confirm = useConfirmation();
 
   const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -479,11 +479,18 @@ export default function ClientsDashboard() {
     void submitClient();
   }
 
-  function openDestructiveDialog(client: ClientSummary, action: "archive" | "delete") {
-    setDeleteTarget(client);
-    setDeleteAction(action);
-    setDeleteError("");
+  async function openDestructiveDialog(client: ClientSummary, action: "archive" | "delete") {
     setOpenMenuId(null);
+    const isArchive = action === "archive";
+    if (!await confirm({
+      title: isArchive ? "Archive client?" : "Delete client?",
+      message: isArchive
+        ? `${client.name} will be archived and hidden from the directory. Existing invoices will remain.`
+        : `${client.name} will be deleted. Existing invoices will remain.`,
+      confirmLabel: isArchive ? "Archive client" : "Delete client",
+      tone: "danger",
+    })) return;
+    await handleDelete(client, action);
   }
 
   function handleSendStatement(client: ClientSummary) {
@@ -513,15 +520,13 @@ export default function ClientsDashboard() {
     router.push(`/invoices?clientId=${encodeURIComponent(client.id)}`);
   }
 
-  async function handleDelete() {
-    if (!deleteTarget) return;
-    setDeleteError("");
+  async function handleDelete(client: ClientSummary, action: "archive" | "delete") {
+    if (isDeleting) return;
     setIsDeleting(true);
     try {
-      await deleteClient(deleteTarget.id);
-      setDeleteTarget(null);
+      await deleteClient(client.id);
       showToast(
-        deleteAction === "archive"
+        action === "archive"
           ? "Client archived successfully."
           : "Client deleted successfully.",
         { type: "success", duration: 3500 },
@@ -530,8 +535,7 @@ export default function ClientsDashboard() {
     } catch (error) {
       const message = error instanceof Error
         ? error.message
-        : `Could not ${deleteAction} the client. Please retry.`;
-      setDeleteError(message);
+        : `Could not ${action} the client. Please retry.`;
       showToast(message, { type: "error", duration: 3500 });
     } finally {
       setIsDeleting(false);
@@ -774,9 +778,37 @@ export default function ClientsDashboard() {
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr>
-                      <td colSpan={7} className={styles.emptyStateCell}>Loading clients...</td>
-                    </tr>
+                    Array.from({ length: 5 }, (_, idx) => (
+                      <tr key={`client-skeleton-${idx}`} aria-hidden="true">
+                        <td className={styles.leftCell}>
+                          <div className={styles.clientCell}>
+                            <Skeleton width={34} height={34} radius={7} />
+                            <div className={styles.clientInfo}>
+                              <Skeleton width={120} height={13} />
+                              <Skeleton width={150} height={11} />
+                            </div>
+                          </div>
+                        </td>
+                        <td className={`${styles.centerCell} ${styles.tabularCell}`}>
+                          <Skeleton width={26} height={14} />
+                        </td>
+                        <td className={`${styles.rightCell} ${styles.tabularCell}`}>
+                          <Skeleton width={76} height={14} />
+                        </td>
+                        <td className={`${styles.rightCell} ${styles.tabularCell}`}>
+                          <Skeleton width={72} height={14} />
+                        </td>
+                        <td className={styles.leftCell}>
+                          <Skeleton width={82} height={13} />
+                        </td>
+                        <td className={styles.centerCell}>
+                          <Skeleton width={64} height={24} radius={999} />
+                        </td>
+                        <td className={styles.centerCell}>
+                          <Skeleton width={22} height={18} radius={6} />
+                        </td>
+                      </tr>
+                    ))
                   ) : loadError ? (
                     <tr>
                       <td colSpan={7} className={styles.emptyStateCell}>
@@ -955,37 +987,6 @@ export default function ClientsDashboard() {
                 ) : null}
               </div>
             </form>
-          </div>
-        </div>
-      ) : null}
-
-      {deleteTarget ? (
-        <div className={styles.modalBackdrop} onClick={() => !isDeleting && setDeleteTarget(null)}>
-          <div className={styles.modalCard} role="dialog" aria-modal="true" aria-labelledby="delete-client-title" onClick={(event) => event.stopPropagation()}>
-            <h3 id="delete-client-title" className={styles.modalTitle}>
-              {deleteAction === "archive" ? "Archive client?" : "Delete client?"}
-            </h3>
-            <p className={styles.notice}>
-              {deleteAction === "archive"
-                ? `${deleteTarget.name} will be archived and hidden from the directory. Existing invoices will remain.`
-                : `${deleteTarget.name} will be deleted. Existing invoices will remain.`}
-            </p>
-            {deleteError ? (
-              <div className={styles.formError} role="alert">
-                <span>{deleteError}</span>
-                <button type="button" className={styles.linkBtn} onClick={() => void handleDelete()}>Retry</button>
-              </div>
-            ) : null}
-            <div className={styles.modalActions}>
-              <button type="button" className={styles.btnSecondary} onClick={() => setDeleteTarget(null)} disabled={isDeleting}>Cancel</button>
-              <button type="button" className={styles.dangerBtnSolid} onClick={() => void handleDelete()} disabled={isDeleting}>
-                {isDeleting
-                  ? "Working..."
-                  : deleteAction === "archive"
-                    ? "Archive Client"
-                    : "Delete Client"}
-              </button>
-            </div>
           </div>
         </div>
       ) : null}

@@ -2,6 +2,7 @@
 
 import type { NotificationItem as NotificationItemType } from "../../lib/notifications/types";
 import NotificationItem from "./NotificationItem";
+import { Skeleton } from "../ui/Skeleton";
 import styles from "./NotificationDropdown.module.css";
 
 interface NotificationDropdownProps {
@@ -63,9 +64,16 @@ export default function NotificationDropdown({
       </div>
 
       {status === "loading" ? (
-        <div className={styles.state} role="status">
-          <span className={styles.spinner} aria-hidden="true" />
-          Loading notifications...
+        <div className={styles.skeletonList} role="status" aria-label="Loading notifications">
+          {Array.from({ length: 3 }, (_, idx) => (
+            <div key={`notif-skeleton-${idx}`} className={styles.skeletonRow} aria-hidden="true">
+              <Skeleton width={8} height={8} radius={999} style={{ marginTop: 4 }} />
+              <div className={styles.skeletonCopy}>
+                <Skeleton width={idx === 1 ? "72%" : "86%"} height={12} />
+                <Skeleton width="42%" height={10} />
+              </div>
+            </div>
+          ))}
         </div>
       ) : null}
 

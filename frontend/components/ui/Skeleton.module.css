@@ -1,0 +1,205 @@
+.bone {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.055) 25%,
+    rgba(214, 197, 167, 0.13) 50%,
+    rgba(255, 255, 255, 0.055) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.45s ease-in-out infinite;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}
+
+/* Shared dark workspace shell for route skeletons */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  width: 100%;
+  background: #141312;
+  color: #f8fafc;
+}
+
+.sidebar {
+  display: flex;
+  width: 248px;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 18px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: #181614;
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 36px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.topbarRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 36px;
+}
+
+.cardGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rowLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Create Invoice Editor + Preview split skeleton */
+.createGrid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(320px, 1fr) minmax(360px, 1fr);
+  gap: 28px;
+  padding: 28px 36px;
+}
+
+.paperWrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.paper {
+  display: flex;
+  width: min(100%, 540px);
+  aspect-ratio: 210 / 297;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Public invoice skeleton */
+.publicPage {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 48px 20px 72px;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(99, 102, 241, 0.14), transparent 36%),
+    radial-gradient(circle at 85% 10%, rgba(6, 182, 212, 0.1), transparent 32%),
+    #0b0f19;
+}
+
+.publicCard {
+  display: flex;
+  width: min(100%, 1050px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 32px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 20px;
+  background: rgba(17, 24, 39, 0.78);
+}
+
+/* Public / Templates page grid skeleton */
+.templatesPage {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: 56px 24px 72px;
+  background: #141312;
+}
+
+.templatesGrid {
+  display: grid;
+  width: min(1280px, 100%);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+
+@media (max-width: 1024px) {
+  .sidebar {
+    display: none;
+  }
+  .createGrid {
+    grid-template-columns: 1fr;
+  }
+  .templatesGrid,
+  .cardGrid3 {
+    grid-template-columns: 1fr;
+  }
+  .topbar,
+  .content,
+  .createGrid {
+    padding-inline: 18px;
+  }
+}

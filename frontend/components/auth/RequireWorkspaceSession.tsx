@@ -7,6 +7,7 @@ import { clearAuthSession, restoreAuthSession } from "../../lib/auth/auth-api";
 export default function RequireWorkspaceSession({ children }: PropsWithChildren) {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -16,19 +17,21 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
         if (!active) return;
         if (session?.accessToken) {
           setAuthorized(true);
+          setChecked(true);
           return;
         }
 
         clearAuthSession();
+        setChecked(true);
         const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
         router.replace(`/login?next=${encodeURIComponent(next)}`);
       })
       .catch(() => {
         if (!active) return;
-        // A temporary refresh/network failure is not proof that the user signed out.
-        // Keep the current dashboard route; confirmed unauthenticated sessions still
-        // redirect above when restoreAuthSession resolves to null.
-        setAuthorized(true);
+        clearAuthSession();
+        setChecked(true);
+        const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
       });
 
     return () => {
@@ -36,5 +39,6 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
     };
   }, [router]);
 
+  if (!checked) return null;
   return authorized ? children : null;
 }

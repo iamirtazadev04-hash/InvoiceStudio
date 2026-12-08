@@ -472,6 +472,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -620,12 +622,13 @@
 .dash-account {
   display: flex;
   box-sizing: border-box;
-  width: 220px;
+  width: auto;
+  max-width: 240px;
   height: 41px;
   flex: none;
   align-items: center;
-  gap: 12px;
-  padding: 0 10px 0 1px;
+  gap: 10px;
+  padding: 0 14px 0 1px;
   border: 1px solid var(--dash-line);
   border-radius: 66px;
   background: var(--dash-card);
@@ -1753,9 +1756,10 @@
   }
 
   .dash-account {
-    width: 88px;
+    width: auto;
     justify-content: center;
-    padding: 0 6px;
+    gap: 6px;
+    padding: 0 10px 0 1px;
   }
 
   .dash-account > span {

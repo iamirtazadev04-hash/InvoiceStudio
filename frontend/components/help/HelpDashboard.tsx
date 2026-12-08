@@ -7,7 +7,7 @@ import styles from "./HelpDashboard.module.css";
 import { fetchClientDirectory } from "../../lib/api/clients";
 import { listInvoices } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
+import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import { getSettings } from "../../services/settings";
 import NotificationBell from "../notifications/NotificationBell";
@@ -115,7 +115,7 @@ const CHECKLIST_STEPS: ChecklistStep[] = [
 ];
 
 function isSessionError(error: unknown): boolean {
-  return error instanceof Error && /session|unauthori[sz]ed|sign in/i.test(error.message);
+  return error instanceof Error && error.name === "SessionExpiredError";
 }
 
 export default function HelpDashboard() {
@@ -154,10 +154,11 @@ export default function HelpDashboard() {
 
     async function load() {
       setChecklistLoading(true);
-      const session = await restoreAuthSession();
+      const session = await restoreAuthSession().catch(() => null);
+      if (!active || controller.signal.aborted) return;
       if (!session) {
-        clearAuthSession();
-        router.replace("/login");
+        setChecklistError(true);
+        setChecklistLoading(false);
         return;
       }
 
@@ -172,8 +173,8 @@ export default function HelpDashboard() {
 
       const results = [profileRes, settingsRes, clientsRes, invoicesRes];
       if (results.some((result) => result.status === "rejected" && isSessionError(result.reason))) {
-        clearAuthSession();
-        router.replace("/login");
+        setChecklistError(true);
+        setChecklistLoading(false);
         return;
       }
 
@@ -205,13 +206,8 @@ export default function HelpDashboard() {
       setChecklistLoading(false);
     }
 
-    load().catch((error: unknown) => {
+    load().catch(() => {
       if (!active || controller.signal.aborted) return;
-      if (isSessionError(error)) {
-        clearAuthSession();
-        router.replace("/login");
-        return;
-      }
       setChecklistError(true);
       setChecklistLoading(false);
     });

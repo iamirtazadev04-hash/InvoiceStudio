@@ -1,6 +1,6 @@
 import type { InvoiceStatus } from "../dashboard/types";
 import type { InvoiceBrandingFields } from "../invoice/types";
-import { clearAuthSession, getAccessToken } from "../auth/auth-api";
+import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
 import { getTemplateSchema, hasTemplateField } from "../invoice/templateSchemas";
 
 const API_BASE_URL = (
@@ -178,7 +178,7 @@ async function readInvoiceResponse(response: Response, action: string): Promise<
 }
 
 export async function getInvoice(id: string): Promise<InvoiceDetail> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
   let response: Response;
   try {
@@ -198,7 +198,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail> {
 }
 
 export async function updateInvoice(id: string, dto: UpdateInvoiceInput): Promise<InvoiceDetail> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
   let response: Response;
   try {
@@ -223,7 +223,7 @@ export async function updateInvoice(id: string, dto: UpdateInvoiceInput): Promis
 }
 
 export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Promise<InvoiceSummary> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
 
   let response: Response;
@@ -333,7 +333,7 @@ export async function getPublicInvoice(token: string): Promise<PublicInvoiceDeta
 }
 
 export async function getPublicLink(id: string): Promise<PublicInvoiceLinkResult> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
 
   let response: Response;
@@ -364,7 +364,7 @@ export async function forwardInvoice(
   id: string,
   input: ForwardInvoiceInput = {},
 ): Promise<ForwardInvoiceResult> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");
 
   let response: Response;
@@ -451,7 +451,7 @@ export function serializeCreateInvoiceInput(dto: CreateInvoiceInput): string {
 }
 
 export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary[]> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) {
     throw new Error("Your session has expired. Please sign in again.");
   }
@@ -497,7 +497,7 @@ export async function listInvoices(signal?: AbortSignal): Promise<InvoiceSummary
 }
 
 export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSummary> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   if (!token) {
     throw new Error("Your session has expired. Please sign in again.");
   }
@@ -525,7 +525,12 @@ export async function createInvoice(dto: CreateInvoiceInput): Promise<InvoiceSum
 }
 
 export async function getNextInvoiceNumber(): Promise<string> {
-  const token = getAccessToken();
+  let token: string | null = null;
+  try {
+    token = await getValidAccessToken();
+  } catch {
+    // Keep local invoice creation available when the account service is offline.
+  }
   if (token) {
     try {
       const response = await fetch(`${API_BASE_URL}/invoices/next-number`, {

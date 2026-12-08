@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createInvoice, forwardInvoice, type CreateInvoiceInput } from "../../lib/api/invoices";
-import { getAccessToken } from "../../lib/auth/auth-api";
+import { getAccessToken, getValidAccessToken } from "../../lib/auth/auth-api";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { formatCurrencyAmount, SUPPORTED_CURRENCIES } from "../../lib/format/currency";
 import {
@@ -408,7 +408,15 @@ export default function InvoiceBuilder() {
     };
     setInvoiceActionError("");
 
-    if (!getAccessToken()) {
+    let token = getAccessToken();
+    if (!token) {
+      try {
+        token = await getValidAccessToken();
+      } catch {
+        token = null;
+      }
+    }
+    if (!token) {
       try {
         saveGuestInvoiceDraft(draft);
         router.push(`/login?next=${encodeURIComponent("/create?resume=1")}`);
