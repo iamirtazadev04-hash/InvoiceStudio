@@ -766,6 +766,36 @@
   font-family: var(--body, "Archivo", Arial, sans-serif);
 }
 
+.auth-highlight-viewport {
+  position: relative;
+  min-height: 260px;
+  overflow: hidden;
+}
+
+.auth-highlight-slide {
+  width: 100%;
+  padding: 2px 0;
+}
+
+.auth-highlight-dots {
+  display: flex;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.auth-highlight-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+  transition: width 250ms ease, background-color 250ms ease;
+}
+
+.auth-highlight-dots span.is-active {
+  width: 20px;
+  background: #d6c5a7;
+}
+
 .auth-highlight h2 {
   max-width: 592px;
   margin: 0;

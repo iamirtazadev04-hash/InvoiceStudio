@@ -35,15 +35,15 @@ const DEMO_PRESETS: DemoPreset[] = [
     service: "Brand Identity & UI",
     amount: 1250,
     initialColorIndex: 0,
-    nextColorIndex: 1,
+    nextColorIndex: 0,
     invoiceNo: "INV-042",
   },
   {
-    templateIndex: 2,
+    templateIndex: 0,
     client: "Northstar Labs",
     service: "Product Design Sprint",
     amount: 1800,
-    initialColorIndex: 1,
+    initialColorIndex: 0,
     nextColorIndex: 0,
     invoiceNo: "INV-043",
   },
@@ -209,7 +209,7 @@ export default function InvoiceBuilderShowcase() {
   const parsedAmount = Number(amountText.replace(/[^0-9.]/g, "")) || 0;
   const taxAmount = parsedAmount * 0.1;
   const totalAmount = parsedAmount + taxAmount;
-  const activeColor = ACCENT_COLORS[colorIndex] ?? ACCENT_COLORS[0];
+  const activeColor = ACCENT_COLORS[0];
   const cursorPos =
     activeField && activeField !== null
       ? CURSOR_POSITIONS[activeField]
@@ -406,58 +406,31 @@ export default function InvoiceBuilderShowcase() {
               <div
                 className={`builder-invoice-paper builder-paper-tpl-${templateIndex}`}
               >
-                <div
-                  className="builder-paper-accent"
-                  style={{ backgroundColor: activeColor.hex }}
-                />
-                <div className="builder-paper-top">
-                  <div className="builder-paper-brand">
-                    <span
-                      className="builder-paper-avatar"
-                      style={{ backgroundColor: activeColor.hex }}
-                    >
-                      XD
-                    </span>
-                    <div>
-                      <strong>Invoice XD</strong>
-                      <small>{clientText || "Client Name"}</small>
-                    </div>
+                <div className="builder-paper-hero">
+                  <div>
+                    <strong className="builder-paper-brand-name">Jackson Studio</strong>
+                    <span className="builder-paper-kicker">CREATIVE SERVICES</span>
+                    <h3>INVOICE</h3>
+                    <span className="builder-paper-number">{invoiceNo}</span>
                   </div>
-                  <span
-                    className="builder-paper-tag"
-                    style={{
-                      color: activeColor.hex,
-                      backgroundColor: activeColor.soft,
-                    }}
-                  >
-                    {invoiceNo}
-                  </span>
+                  <div className="builder-paper-hero-total">
+                    <span>TOTAL DUE</span>
+                    <strong>{formatUsd(totalAmount)}</strong>
+                  </div>
                 </div>
-
-                <div className="builder-paper-divider" />
-
-                <div className="builder-paper-row is-header">
-                  <span>DESCRIPTION</span>
-                  <span>AMOUNT</span>
+                <div className="builder-paper-dates">
+                  <span><small>ISSUED</small>May 01, 2026</span>
+                  <span><small>DUE DATE</small>May 15, 2026</span>
+                  <span><small>INVOICE NO.</small>{invoiceNo}</span>
                 </div>
-                <div className="builder-paper-row">
-                  <span>{serviceText || "Service item"}</span>
-                  <strong>{formatUsd(parsedAmount)}</strong>
+                <div className="builder-paper-people">
+                  <div><small>BILL TO</small><strong>{clientText || "Client Name"}</strong><span>New York, NY</span></div>
+                  <div><small>FROM</small><strong>Jackson Studio</strong><span>hello@jackson.studio</span></div>
                 </div>
-                <div className="builder-paper-row is-muted">
-                  <span>Tax (10%)</span>
-                  <span>{formatUsd(taxAmount)}</span>
-                </div>
-
-                <div
-                  className="builder-paper-total"
-                  style={{ backgroundColor: activeColor.soft }}
-                >
-                  <span>Total Due</span>
-                  <strong style={{ color: activeColor.hex }}>
-                    {formatUsd(totalAmount)}
-                  </strong>
-                </div>
+                <div className="builder-paper-table-head"><span>DESCRIPTION</span><span>QTY</span><span>RATE</span><span>AMOUNT</span></div>
+                <div className="builder-paper-item"><span><strong>{serviceText || "Service item"}</strong><small>Creative services</small></span><span>1</span><span>{formatUsd(parsedAmount)}</span><strong>{formatUsd(parsedAmount)}</strong></div>
+                <div className="builder-paper-item is-extra"><span><strong>Additional design work</strong><small>Production support</small></span><span>1</span><span>$0.00</span><strong>$0.00</strong></div>
+                <div className="builder-paper-summary"><span>Subtotal <strong>{formatUsd(parsedAmount)}</strong></span><span>Tax (10%) <strong>{formatUsd(taxAmount)}</strong></span><div>Total Due <strong>{formatUsd(totalAmount)}</strong></div></div>
               </div>
 
               <div className="builder-preview-foot">

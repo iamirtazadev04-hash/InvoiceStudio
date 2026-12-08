@@ -19,14 +19,16 @@ export default function TemplateGallery() {
     <section
       id="template-gallery"
       aria-labelledby="template-gallery-heading"
-      className="mx-auto mt-[80px] w-[min(1280px,calc(100%-48px))] scroll-mt-[112px] pb-6"
+      className="mt-[80px] w-full scroll-mt-[112px] overflow-x-clip pb-6"
     >
-      <h2
-        id="template-gallery-heading"
-        className="mb-2 text-center text-[clamp(32px,3.6vw,48px)] font-normal leading-[1.2] text-white [font-family:var(--display)]"
-      >
-        Template Gallery <span className="!text-[#d6c5a7]">Showcase</span>
-      </h2>
+      <div className="mx-auto w-[min(1280px,calc(100%-48px))]">
+        <h2
+          id="template-gallery-heading"
+          className="mb-2 text-center text-[clamp(32px,3.6vw,48px)] font-normal leading-[1.2] text-white [font-family:var(--display)]"
+        >
+          Template Gallery <span className="!text-[#d6c5a7]">Showcase</span>
+        </h2>
+      </div>
       <CurvedLensCarousel
         slides={TEMPLATE_SLIDES}
         label="A4 Template Gallery"
@@ -40,7 +42,7 @@ export default function TemplateGallery() {
         autoSpeed={0.22}
       />
 
-      <div className="mt-1 flex justify-center px-6">
+      <div className="mx-auto mt-1 flex w-[min(1280px,calc(100%-48px))] justify-center px-6">
         <Link
           href="/templates"
           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.28)] bg-[#211f1c] px-6 py-2.5 text-[14px] !font-semibold !text-[#f2ede4] !no-underline transition-colors hover:border-[#d6c5a7] hover:!text-[#d6c5a7]"
