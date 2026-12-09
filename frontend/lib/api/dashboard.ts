@@ -1,8 +1,6 @@
 import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 export type DashboardMetric = { amount: number; count: number; byCurrency?: Record<string, number> };
 export type DashboardStats = {

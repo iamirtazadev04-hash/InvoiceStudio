@@ -77,7 +77,6 @@ export default function LoginForm() {
 
   async function showLoginSuccessAndContinue(message: string) {
     showToast(message, { type: "success", duration: 3500 });
-    await new Promise((resolve) => window.setTimeout(resolve, 900));
     router.push(getPostLoginRedirect());
   }
 

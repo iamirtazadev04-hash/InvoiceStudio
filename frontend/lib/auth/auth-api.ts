@@ -1,8 +1,4 @@
-const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1").replace(
-    /\/+$/,
-    "",
-  );
+const API_BASE_URL = "/api/v1";
 
 type AuthMessage = {
   message: string;
@@ -97,7 +93,10 @@ function persistSession(token: string, user: LoginResponse["user"]): void {
   setSessionMarker();
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user }));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ accessToken: token, user }),
+      );
     } catch {
       // Ignore quota errors
     }
@@ -183,11 +182,13 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = withRefreshLock(async () => {
+    const signal = AbortSignal.timeout(10000);
     let csrfToken: string;
     try {
       const csrfResponse = await fetch(`${API_BASE_URL}/auth/csrf-token`, {
         method: "GET",
         credentials: "include",
+        signal,
       });
       const csrfPayload: unknown = await csrfResponse.json();
       if (!csrfResponse.ok || !isRecord(csrfPayload) || typeof csrfPayload.csrfToken !== "string") {
@@ -205,6 +206,7 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
         method: "POST",
         headers: { "X-CSRF-Token": csrfToken },
         credentials: "include",
+        signal,
       });
       for (let retry = 0; response.status === 409 && retry < 4; retry += 1) {
         await new Promise((resolve) => setTimeout(resolve, 120));
@@ -212,6 +214,7 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
           method: "POST",
           headers: { "X-CSRF-Token": csrfToken },
           credentials: "include",
+          signal,
         });
       }
     } catch {
@@ -263,11 +266,9 @@ async function refreshAuthSession(): Promise<LoginResponse | null> {
 }
 
 export async function restoreAuthSession(): Promise<LoginResponse | null> {
-  const curToken = accessToken;
-  const curUser = authenticatedUser;
-  if (curToken && curUser && !isJwtExpired(curToken)) {
+  if (accessToken && authenticatedUser && !isJwtExpired(accessToken)) {
     setSessionMarker();
-    return { accessToken: curToken, expiresIn: 0, user: curUser };
+    return { accessToken, expiresIn: 0, user: authenticatedUser };
   }
   if (restorePromise) return restorePromise;
 
@@ -279,7 +280,10 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
           const parsed = JSON.parse(raw);
           if (parsed?.user && typeof parsed.user.id === "string") {
             authenticatedUser = parsed.user;
-          } else if (raw) {
+            if (!accessToken && typeof parsed.accessToken === "string") {
+              accessToken = parsed.accessToken;
+            }
+          } else {
             window.localStorage.removeItem(STORAGE_KEY);
           }
         }
@@ -287,7 +291,18 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
         // Ignore
       }
     }
-    return refreshAuthSession();
+
+    if (authenticatedUser && (!accessToken || isJwtExpired(accessToken))) {
+      return refreshAuthSession();
+    }
+
+    if (accessToken && authenticatedUser) {
+      setSessionMarker();
+      return { accessToken, expiresIn: 0, user: authenticatedUser };
+    }
+
+    clearAuthSession();
+    return null;
   })();
 
   try {
@@ -295,6 +310,13 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
   } finally {
     restorePromise = null;
   }
+}
+
+export async function getValidAccessToken(): Promise<string | null> {
+  if (accessToken && !isJwtExpired(accessToken)) return accessToken;
+  if (accessToken) clearAuthSession();
+  const session = await restoreAuthSession();
+  return session?.accessToken ?? null;
 }
 
 export async function logoutAuthUser(): Promise<void> {
@@ -442,13 +464,6 @@ export function getAccessToken(): string | null {
     return null;
   }
   return accessToken;
-}
-
-export async function getValidAccessToken(): Promise<string | null> {
-  const token = getAccessToken();
-  if (token) return token;
-  const session = await restoreAuthSession();
-  return session?.accessToken ?? null;
 }
 
 export function getAuthenticatedUser(): LoginResponse["user"] | null {

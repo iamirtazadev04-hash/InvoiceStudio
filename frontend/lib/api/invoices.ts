@@ -3,9 +3,7 @@ import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
 import { getTemplateSchema, hasTemplateField } from "../invoice/templateSchemas";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 export type InvoiceSummary = InvoiceBrandingFields & {
   id: string;
@@ -243,9 +241,13 @@ export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Pr
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401) clearAuthSession();
-    const message =
-      payload && typeof payload.message === "string"
-        ? payload.message
+    const responseMessage = payload && typeof payload === "object" && "message" in payload
+      ? payload.message
+      : undefined;
+    const message = typeof responseMessage === "string"
+      ? responseMessage
+      : Array.isArray(responseMessage) && responseMessage.every((item) => typeof item === "string")
+        ? responseMessage.join(" ")
         : `Failed to update invoice status (${response.status}).`;
     throw new Error(message);
   }

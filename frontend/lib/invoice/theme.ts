@@ -497,7 +497,9 @@ export function resolveInvoiceTheme(
     LEGACY_INVOICE_ACCENT;
 
   const pageBackground = clampToLightSurface(accentSource);
-  const textInk = chooseInk(pageBackground);
+  const textInk = selectionAccent
+    ? ensureContrast(selectionAccent, pageBackground, MINIMUM_TEXT_CONTRAST)
+    : chooseInk(pageBackground);
   const accent = ensureContrast(
     accentSource,
     pageBackground,

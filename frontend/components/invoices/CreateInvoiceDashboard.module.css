@@ -11,6 +11,12 @@
   --dash-faint: #746c63;
   --dash-gold: #e5d5b8;
   --dash-bronze: #c8a97e;
+  /* Shared invoice design tokens */
+  --invoice-card: var(--dash-card);
+  --invoice-input: var(--dash-shell);
+  --invoice-line: var(--dash-line);
+  --invoice-gold: var(--dash-gold);
+  --invoice-muted: var(--dash-muted);
   position: relative;
   display: grid;
   grid-template-columns: 312px 1fr;
@@ -223,7 +229,7 @@
 
 .navLink:hover {
   background: rgba(255, 255, 255, 0.03);
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
 }
 
 .navLink:hover .navIcon {
@@ -237,7 +243,7 @@
     rgba(182, 155, 115, 0.16),
     rgba(182, 155, 115, 0.04)
   );
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
   box-shadow: inset 2px 0 0 var(--dash-bronze);
 }
 
@@ -284,7 +290,7 @@
   padding: 20px;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 20px;
   background: #2b2722;
   text-decoration: none;
@@ -305,7 +311,7 @@
 
 .quickGuideCard p {
   margin: 0;
-  color: var(--dash-muted);
+  color: var(--invoice-muted);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -344,7 +350,7 @@
   align-items: center;
   gap: 12px;
   padding-top: 18px;
-  border-top: 1px solid var(--dash-line);
+  border-top: 1px solid var(--invoice-line);
 }
 
 .profileAvatar {
@@ -352,7 +358,7 @@
   height: 42px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1.5px solid var(--dash-muted);
+  border: 1.5px solid var(--invoice-muted);
   flex: none;
   background: var(--dash-shell);
 }
@@ -445,13 +451,19 @@
   top: 0;
   z-index: 30;
   display: flex;
-  height: 89px;
+  height: 58px;
   align-items: center;
   justify-content: flex-end;
   gap: 24px;
-  padding: 0 40px;
+  padding: 0 36px;
   background: var(--dash-shell);
-  border-bottom: 1px solid var(--dash-line);
+  border-bottom: 1px solid var(--invoice-line);
+}
+
+.dashboard :global(.dash-topbar) {
+  height: 58px;
+  min-height: 58px;
+  padding: 0 36px;
 }
 
 .topbarActions {
@@ -484,10 +496,10 @@
   align-items: center;
   gap: 12px;
   padding: 0 12px 0 2px;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 66px;
-  background: var(--dash-card);
-  color: var(--dash-muted);
+  background: var(--invoice-card);
+  color: var(--invoice-muted);
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
@@ -499,7 +511,7 @@
   flex: 0 0 36px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--dash-muted);
+  border: 2px solid var(--invoice-muted);
   background: var(--dash-shell);
 }
 
@@ -513,27 +525,28 @@
   background: transparent;
   border: none;
   border-radius: 0;
-  padding: 40px 50px 48px;
+  padding: 14px 36px 48px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  flex: 1;
-  min-height: calc(100vh - 76px);
+  gap: 10px;
+  flex: 1 0 auto;
+  min-height: calc(100dvh - 58px);
 }
 
 /* Header with Title and Cancel/Save Draft */
 .pageHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
 .titleArea h1 {
-  margin: 0 0 6px;
+  margin: 0 0 2px;
   color: var(--dash-ink);
   font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
-  font-size: 32px;
+  font-size: 26px;
+  line-height: 1.15;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
@@ -541,7 +554,7 @@
 .titleArea p {
   margin: 0;
   color: var(--dash-dim);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .headerActions {
@@ -560,7 +573,7 @@
   border: 1px solid #38332c;
   border-radius: 8px;
   background: transparent;
-  color: var(--dash-muted);
+  color: var(--invoice-muted);
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -651,7 +664,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 32px;
-  padding: 12px 20px;
+  padding: 8px 16px;
   border: 1px solid #2e2924;
   border-radius: 10px;
   background: #211f1c;
@@ -667,9 +680,14 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #ffffff;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f2ede4;
+  font: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .stepNumberActive {
@@ -679,7 +697,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #ffffff;
+  background: #e5d5b8;
   color: #171615;
   font-size: 12px;
   font-weight: 700;
@@ -689,9 +707,19 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #746c63;
+  font: inherit;
   font-size: 13.5px;
   font-weight: 400;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.stepInactive:hover {
+  color: #b8aea1;
 }
 
 .stepNumberInactive {
@@ -711,29 +739,239 @@
   font-size: 12px;
 }
 
+.searchShortcut {
+  flex: none;
+  color: var(--dash-dim);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
 /* 2-Column Grid */
 .layoutGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.68fr) minmax(320px, 1fr);
+  gap: 16px;
   align-items: start;
+}
+
+/* Review & Send Step */
+.reviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.reviewSummaryCard {
+  padding: 24px 28px;
+  gap: 0;
+}
+
+.reviewSummaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.reviewSummaryHeader h3 {
+  margin: 0;
+  color: var(--dash-ink);
+  font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.btnSendPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: #e5d5b8;
+  color: #171615;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.btnSendPrimary:hover:not(:disabled) {
+  background: #f0e4cd;
+  transform: translateY(-1px);
+}
+
+.btnSendPrimary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.reviewSummaryRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.reviewSummaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 0;
+  border-bottom: 1px solid #2e2924;
+}
+
+.reviewSummaryLabel {
+  color: var(--dash-dim);
+  font-size: 13px;
+}
+
+.reviewSummaryRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.reviewSummaryValue {
+  color: var(--dash-ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewSummarySub {
+  color: var(--dash-dim);
+  font-size: 11.5px;
+}
+
+.reviewSummaryItemName {
+  color: var(--dash-ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.reviewSummaryTotalBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 20px;
+}
+
+.reviewTotalLabel {
+  color: var(--dash-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.reviewTotalBottomRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.reviewAttachmentPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #2e2924;
+  border-radius: 999px;
+  background: #282521;
+  color: var(--dash-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.reviewAttachmentPill:hover {
+  border-color: rgba(214, 197, 167, 0.4);
+  background: #2f2b26;
+  color: var(--dash-ink);
+}
+
+.reviewTotalAmount {
+  color: var(--dash-ink);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.reviewPreviewCard {
+  padding: 20px 22px 22px;
+  gap: 14px;
+}
+
+.reviewChannelTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #2e2924;
+  padding-bottom: 10px;
+}
+
+.reviewChannelTab {
+  position: relative;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--dash-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.reviewChannelTab:hover {
+  color: var(--dash-ink);
+}
+
+.reviewChannelTabActive {
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+
+.reviewChannelTabActive::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -11px;
+  height: 2px;
+  border-radius: 2px;
+  background: #e5d5b8;
 }
 
 .formColumn {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 10px;
 }
 
 /* Card Container */
 .card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 24px;
-  border: 1px solid var(--dash-line);
-  border-radius: 16px;
-  background: var(--dash-card);
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 14px;
+  background: var(--invoice-card);
 }
 
 .cardHeader {
@@ -762,14 +1000,52 @@
   font-size: 12px;
 }
 
+.currencyPillWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.currencyPillSelect {
+  height: 30px;
+  padding: 0 26px 0 12px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  color: var(--invoice-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.currencyPillSelect:hover,
+.currencyPillSelect:focus-visible {
+  border-color: rgba(214, 197, 167, 0.45);
+  color: var(--dash-ink);
+  outline: none;
+}
+
+.currencyPillChevron {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-55%);
+  color: var(--dash-dim);
+  font-size: 11px;
+  pointer-events: none;
+}
+
 .fieldGroup {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .fieldLabel {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: #aba196;
 }
@@ -777,7 +1053,7 @@
 .clientSelectRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .selectWrap {
@@ -787,13 +1063,13 @@
 
 .selectInput {
   width: 100%;
-  height: 42px;
-  padding: 0 34px 0 14px;
-  border: 1px solid var(--dash-line);
+  height: 36px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
-  font-size: 13.5px;
+  font-size: 13px;
   appearance: none;
   cursor: pointer;
 }
@@ -816,32 +1092,172 @@
   font-size: 12px;
 }
 
-.btnNewClient {
+.customSelectWrap {
+  position: relative;
+  width: 100%;
+}
+
+.customSelectWrapPill {
+  width: auto;
   display: inline-flex;
+}
+
+.customSelectTrigger {
+  display: flex;
+  width: 100%;
+  height: 36px;
   align-items: center;
-  gap: 6px;
-  height: 42px;
-  padding: 0 16px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
+  font-family: inherit;
   font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.customSelectTrigger:hover {
+  border-color: rgba(214, 197, 167, 0.4);
+}
+
+.customSelectTrigger.selectInputPlaceholder {
+  color: #787168;
+}
+
+.customSelectTriggerOpen,
+.customSelectTrigger:focus-visible,
+.customSelectPillTrigger:focus-visible {
+  border-color: var(--dash-gold);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
+}
+
+.customSelectPillTrigger {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  color: var(--dash-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.customSelectPillTrigger:hover {
+  border-color: rgba(214, 197, 167, 0.45);
+  color: var(--dash-ink);
+}
+
+.customSelectValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customSelectChevron {
+  flex: none;
+  color: var(--dash-dim);
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.customSelectChevronOpen {
+  transform: rotate(180deg);
+  color: var(--dash-gold);
+}
+
+.customSelectMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 90;
+  display: flex;
+  max-height: 220px;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid #3d362e;
+  border-radius: 10px;
+  background: #1c1a17;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+}
+
+.customSelectMenuPill {
+  left: auto;
+  right: 0;
+  min-width: 130px;
+}
+
+.customSelectOption {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #c8beb1;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.customSelectOption:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.customSelectOptionActive {
+  background: rgba(214, 197, 167, 0.14);
+  color: var(--dash-gold);
+  font-weight: 500;
+}
+
+.btnNewClient {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 8px;
+  background: var(--dash-shell);
+  color: var(--dash-ink);
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btnNewClient:hover {
-  border-color: var(--dash-gold);
+  border-color: var(--invoice-gold);
 }
 
 /* Client Subcard */
 .clientDetailsBox {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 8px 12px;
   border-radius: 9px;
   background: var(--dash-shell);
   border: 1px solid #282420;
@@ -849,14 +1265,14 @@
 
 .clientAvatar {
   display: flex;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 8px;
   background: #332d26;
   color: #f2ede4;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   border: 1px solid #453e34;
   flex-shrink: 0;
@@ -891,7 +1307,7 @@
 .datesGrid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  gap: 10px;
 }
 
 .fieldError {
@@ -904,12 +1320,13 @@
 
 .textInput {
   width: 100%;
-  height: 42px;
-  padding: 0 14px;
-  border: 1px solid var(--dash-line);
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
+  font-family: inherit;
   font-size: 13.5px;
 }
 
@@ -928,13 +1345,16 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 42px;
-  padding: 0 14px;
-  border: 1px solid var(--dash-line);
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
-  font: inherit;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
   user-select: none;
@@ -943,18 +1363,6 @@
 
 .datePickerTrigger:hover {
   border-color: rgba(214, 197, 167, 0.4);
-}
-
-.dateDisplayText {
-  font-size: 13.5px;
-  color: var(--dash-ink);
-  font-weight: 400;
-}
-
-.dateDisplayTextPlaceholder {
-  font-size: 13.5px;
-  color: #787168;
-  font-weight: 400;
 }
 
 .demoValue {
@@ -982,7 +1390,7 @@
   width: 100%;
   height: 42px;
   padding: 0 42px 0 14px;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
@@ -993,7 +1401,7 @@
 }
 
 .dateInputWrap:focus-within {
-  border-color: var(--dash-gold);
+  border-color: var(--invoice-gold);
   box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
 }
 
@@ -1051,30 +1459,30 @@
 .itemsTable {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .itemsHeader {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) 52px 92px 92px 32px;
+  grid-template-columns: minmax(0, 1.8fr) 44px 90px 92px 28px;
   gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--dash-line);
+  padding-bottom: 2px;
+  border-bottom: none;
   color: #746c63;
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
 }
 
 .itemBlock {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .itemRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) 52px 92px 92px 32px;
+  grid-template-columns: minmax(0, 1.8fr) 44px 90px 92px 28px;
   gap: 12px;
   align-items: center;
 }
@@ -1084,26 +1492,33 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  height: auto;
+  height: 32px;
   border: 0;
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent;
   overflow: visible;
+  font-variant-numeric: tabular-nums;
   transition: color 160ms ease;
 }
 
 .rateInputWrap:focus-within {
-  color: var(--dash-gold);
-  outline: 1px solid var(--dash-gold);
+  color: var(--invoice-gold);
+  outline: 1px solid var(--invoice-gold);
   outline-offset: 2px;
 }
 
 .rateSymbol {
+  display: inline-flex;
+  height: 32px;
   flex: 0 0 auto;
+  align-items: center;
   padding-left: 0;
-  padding-right: 4px;
-  color: var(--dash-muted);
-  font-size: 13px;
+  padding-right: 1px;
+  color: #787168;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.4;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -1116,7 +1531,10 @@
   border: none;
   background: transparent;
   color: var(--dash-ink);
+  font-family: inherit;
   font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.4;
   -moz-appearance: textfield;
 }
 
@@ -1158,7 +1576,7 @@
 
 .itemRow .qtyInput:focus-visible {
   border-radius: 4px;
-  outline: 1px solid var(--dash-gold);
+  outline: 1px solid var(--invoice-gold);
   box-shadow: none;
 }
 
@@ -1179,15 +1597,19 @@
 .itemAmount {
   font-size: 13.5px;
   font-weight: 600;
-  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: #f2ede4;
   text-align: right;
   padding-right: 4px;
 }
 
 .itemAmountPlaceholder {
   font-size: 13.5px;
-  font-weight: 600;
-  color: #787168;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color: #d6cfc4;
   text-align: right;
   padding-right: 4px;
 }
@@ -1236,7 +1658,7 @@
   gap: 6px;
   background: transparent;
   border: none;
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -1257,7 +1679,7 @@
   padding: 2px 0 6px;
   border: 0;
   background: transparent;
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -1271,28 +1693,28 @@
 .summaryRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--dash-line);
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--invoice-line);
 }
 
 .paymentTermsRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 12px;
 }
 
 .textareaInput {
   width: 100%;
-  height: 41px;
-  min-height: 41px;
-  max-height: 50px;
-  padding: 10px 14px;
-  border: 1px solid var(--dash-line);
+  height: 36px;
+  min-height: 36px;
+  max-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
-  font-size: 13.5px;
+  font-size: 13px;
   font-family: inherit;
   resize: none;
   overflow-y: hidden;
@@ -1306,9 +1728,10 @@
 .previewColumn {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   position: sticky;
-  top: 110px;
+  top: 72px;
+  margin-top: 10px;
 }
 
 .previewColumn > section:first-child {
@@ -1320,9 +1743,18 @@
   order: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 8px;
-  padding-bottom: 46px;
+  gap: 10px;
+  margin-top: 0;
+  padding-bottom: 0;
+}
+
+.compactPreviewEmbed {
+  margin: 0;
+  padding: 0;
+}
+
+.card .compactPreviewEmbed .compactPreviewViewport {
+  height: clamp(320px, 43dvh, 430px);
 }
 
 /* Miniature A4 Paper (Warm Cream Default) */
@@ -1348,18 +1780,18 @@
 .paperContainer {
   position: relative;
   width: 100%;
-  min-height: 380px;
+  min-height: 340px;
   border: 1px solid var(--invoice-accent-line, #e2d9ca);
   border-radius: 8px;
-  padding: 30px 26px 32px;
+  padding: 24px 22px 24px;
   background: var(--invoice-page-bg, #f7f2e9);
   color: var(--invoice-text-ink, #1c1917);
   font-family: var(--invoice-body, "Archivo", Arial, sans-serif);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-  font-size: 11px;
+  font-size: 10.5px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   transition: background-color 0.2s ease;
 }
 
@@ -1371,20 +1803,20 @@
 
 .paperBrand h4 {
   margin: 0;
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--invoice-text-ink, #171615);
   font-family: var(--invoice-display, "Aclonica", serif);
 }
 
 .paperBrand p {
-  margin: 3px 0 0;
-  font-size: 10.5px;
+  margin: 2px 0 0;
+  font-size: 9.5px;
   color: #78716c;
 }
 
 .paperInvoiceTitle {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--invoice-text-ink, #171615);
@@ -1393,7 +1825,7 @@
 .paperDivider {
   height: 1px;
   background: var(--invoice-accent-line, rgba(0, 0, 0, 0.1));
-  margin: 2px 0 4px;
+  margin: 0 0 2px;
 }
 
 .paperMetaRow {
@@ -1469,7 +1901,7 @@
 
 .paperTableHeader {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px 64px;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   padding: 6px 10px;
   border-radius: 4px;
@@ -1480,19 +1912,17 @@
   letter-spacing: 0.5px;
 }
 
-.paperTableHeader span:nth-child(2),
-.paperTableHeader span:nth-child(3),
-.paperTableRow > span:nth-child(2),
+.paperTableHeader span:last-child,
 .paperTableRow > strong {
   text-align: right;
 }
 
 .paperTableRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px 64px;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
-  padding: 6px 10px;
+  padding: 5px 10px;
   font-size: 10.5px;
   color: #292524;
 }
@@ -1556,19 +1986,19 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--invoice-accent-line, rgba(0, 0, 0, 0.1));
-  margin-top: 8px;
+  margin-top: auto;
 }
 
 .paperTotalLabel {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--invoice-text-ink, #44403c);
 }
 
 .paperTotalValue {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--invoice-text-ink, #0c0a09);
   letter-spacing: -0.02em;
@@ -1585,15 +2015,17 @@
 .swatchesRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .swatchBtn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1602,23 +2034,23 @@
 }
 
 .swatchActive {
-  box-shadow: 0 0 0 2px var(--dash-card), 0 0 0 4px var(--dash-gold);
+  box-shadow: 0 0 0 2px var(--invoice-card), 0 0 0 4px var(--invoice-gold);
 }
 
 .customColorRow {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .rainbowWheel {
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .btnCustomColor {
@@ -1627,8 +2059,8 @@
   gap: 6px;
   background: transparent;
   border: none;
-  color: var(--dash-muted);
-  font-size: 12.5px;
+  color: var(--dash-ink);
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   padding: 0;
@@ -1648,10 +2080,10 @@
 
 /* Typography Section */
 .typeSubtext {
-  margin: 6px 0 0;
-  font-size: 11.5px;
+  margin: 2px 0 0;
+  font-size: 11px;
   color: var(--dash-dim);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 /* New Client Modal */
@@ -1659,7 +2091,7 @@
   width: min(440px, 100%);
   border-radius: 12px;
   background: #1e1c1a;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -1690,10 +2122,10 @@
 .btnModalCancel {
   height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 6px;
   background: transparent;
-  color: var(--dash-muted);
+  color: var(--invoice-muted);
   font-size: 13px;
   cursor: pointer;
 }
@@ -1735,7 +2167,7 @@
   width: 100%;
   height: 42px;
   padding: 0 36px 0 14px;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   color: var(--dash-ink);
@@ -1745,7 +2177,7 @@
 }
 
 .countryInput:focus {
-  border-color: var(--dash-gold);
+  border-color: var(--invoice-gold);
   box-shadow: 0 0 0 2px rgba(214, 197, 167, 0.15);
 }
 
@@ -1753,14 +2185,14 @@
   display: flex;
   height: 42px;
   overflow: visible;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 8px;
   background: var(--dash-shell);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .phoneInputRow:focus-within {
-  border-color: var(--dash-gold);
+  border-color: var(--invoice-gold);
   box-shadow: 0 0 0 2px rgba(214, 197, 167, 0.15);
 }
 
@@ -1779,10 +2211,10 @@
   gap: 7px;
   padding: 0 9px 0 12px;
   border: 0;
-  border-right: 1px solid var(--dash-line);
+  border-right: 1px solid var(--invoice-line);
   border-radius: 0;
   background: #211f1c;
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -1816,8 +2248,8 @@
   align-items: center;
   gap: 3px;
   padding: 0 5px;
-  border-bottom: 1px solid var(--dash-line);
-  color: var(--dash-gold);
+  border-bottom: 1px solid var(--invoice-line);
+  color: var(--invoice-gold);
 }
 
 .phoneCodeSearch input {
@@ -1860,7 +2292,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--dash-muted);
+  color: var(--invoice-muted);
   font: inherit;
   font-size: 10px;
   text-align: left;
@@ -1877,7 +2309,7 @@
 .phoneCodeOption:hover,
 .phoneCodeOptionActive {
   background: #38332c;
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
 }
 
 .phoneCodeNoResults {
@@ -1924,7 +2356,7 @@
 }
 
 .countryChevronBtn:hover {
-  color: var(--dash-gold);
+  color: var(--invoice-gold);
 }
 
 .countryDropdownMenu {
@@ -1974,17 +2406,17 @@
 
 .countryOption:hover {
   background: #2d2822;
-  color: var(--dash-gold, #d6c5a7);
+  color: var(--invoice-gold, #d6c5a7);
 }
 
 .countryOptionActive {
   background: rgba(214, 197, 167, 0.12);
-  color: var(--dash-gold, #d6c5a7);
+  color: var(--invoice-gold, #d6c5a7);
   font-weight: 550;
 }
 
 .countryCheckmark {
-  color: var(--dash-gold, #d6c5a7);
+  color: var(--invoice-gold, #d6c5a7);
   font-size: 12px;
 }
 
@@ -2015,7 +2447,7 @@
   overflow-y: auto;
   border-radius: 12px;
   background: #1e1c1a;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   padding: clamp(16px, 3vw, 28px);
 }
 
@@ -2128,11 +2560,13 @@
   .dashboardCollapsed {
     grid-template-columns: 1fr;
   }
-  .layoutGrid {
+  .layoutGrid,
+  .reviewGrid {
     grid-template-columns: 1fr;
   }
   .previewColumn {
     position: static;
+    margin-top: 0;
   }
 }
 
@@ -2250,9 +2684,9 @@
   justify-content: center;
   gap: 4px;
   padding: 0;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 10px;
-  background: var(--dash-card);
+  background: var(--invoice-card);
   cursor: pointer;
 }
 
@@ -2260,7 +2694,7 @@
   width: 14px;
   height: 1.5px;
   border-radius: 2px;
-  background: var(--dash-muted);
+  background: var(--invoice-muted);
 }
 
 @media (max-width: 1180px) {
@@ -2413,7 +2847,7 @@
   align-items: center;
   gap: 12px;
   padding: 40px 32px;
-  border: 1px solid var(--dash-line);
+  border: 1px solid var(--invoice-line);
   border-radius: 18px;
   background: var(--dash-panel);
   box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
@@ -2424,7 +2858,7 @@
   width: 30px;
   height: 30px;
   border: 3px solid rgba(214, 197, 167, 0.2);
-  border-top-color: var(--dash-gold);
+  border-top-color: var(--invoice-gold);
   border-radius: 50%;
   animation: invoiceStateSpin 0.8s linear infinite;
 }
@@ -2460,7 +2894,7 @@
 .invoiceStateText {
   max-width: 340px;
   margin: 0;
-  color: var(--dash-muted);
+  color: var(--invoice-muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -2478,7 +2912,7 @@
   justify-content: center;
   padding: 0 20px;
   border-radius: 999px;
-  background: var(--dash-gold);
+  background: var(--invoice-gold);
   color: var(--dash-shell);
   font-size: 13px;
   font-weight: 600;

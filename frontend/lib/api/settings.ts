@@ -2,9 +2,7 @@ import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
 import { cachedRequest, invalidateRequestCache } from "./request-cache";
 import { SessionExpiredError } from "../../services/settings";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 export interface UserProfile {
   userId: string;

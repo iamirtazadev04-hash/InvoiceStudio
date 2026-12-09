@@ -49,18 +49,14 @@ const statusFilters = [
 
 type StatusFilter = (typeof statusFilters)[number]["value"];
 
-const manualStatusTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
-  DRAFT: ["SENT", "PAID", "CANCELLED"],
-  SENT: ["PAID", "OVERDUE", "CANCELLED"],
-  VIEWED: ["PAID", "OVERDUE", "CANCELLED"],
-  PAID: [],
-  OVERDUE: ["PAID", "CANCELLED"],
-  CANCELLED: [],
-};
-
-function statusOptionsFor(status: InvoiceStatus): InvoiceStatus[] {
-  return [status, ...manualStatusTransitions[status].filter((option) => option !== status)];
-}
+const selectableInvoiceStatuses: InvoiceStatus[] = [
+  "DRAFT",
+  "SENT",
+  "VIEWED",
+  "PAID",
+  "OVERDUE",
+  "CANCELLED",
+];
 
 function initials(name: string): string {
   return name
@@ -286,23 +282,27 @@ export default function DashboardHome() {
     return () => document.removeEventListener("mousedown", handlePointerDownOutside);
   }, []);
 
-  async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
-    setOpenRowStatusId(null);
-    const invoice = invoices.find((inv) => inv.id === invoiceId);
-    const currentStatus = invoice?.status;
-    if (!currentStatus || currentStatus === newStatus) return;
-    if (!manualStatusTransitions[currentStatus].includes(newStatus)) return;
-    if (
-      newStatus === "CANCELLED" &&
-      !await confirm({
-        title: "Cancel this invoice?",
-        message: `Invoice ${invoice?.invoiceNumber ?? ""} will be marked cancelled. This cannot be undone.`,
-        confirmLabel: "Cancel invoice",
-        tone: "danger",
-      })
-    ) {
-      return;
-    }
+function canTransition(from: InvoiceStatus, to: InvoiceStatus): boolean {
+  const valid: Record<InvoiceStatus, InvoiceStatus[]> = {
+    DRAFT: ["SENT", "CANCELLED"],
+    SENT: ["VIEWED", "PAID", "OVERDUE", "CANCELLED"],
+    VIEWED: ["PAID", "OVERDUE", "CANCELLED"],
+    OVERDUE: ["PAID", "CANCELLED"],
+    PAID: [],
+    CANCELLED: [],
+  };
+  return valid[from]?.includes(to) ?? false;
+}
+
+async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
+  setOpenRowStatusId(null);
+  const invoice = invoices.find((inv) => inv.id === invoiceId);
+  const currentStatus = invoice?.status;
+  if (!currentStatus || currentStatus === newStatus) return;
+  if (!canTransition(currentStatus, newStatus)) {
+    showToast(`Cannot change status from ${statusLabel(currentStatus).toLowerCase()} to ${statusLabel(newStatus).toLowerCase()}.`, { type: "error", duration: 4800 });
+    return;
+  }
 
     let previousLocalInvoices: InvoiceSummary[] | null = null;
     try {
@@ -329,9 +329,7 @@ export default function DashboardHome() {
       }
     } catch {}
 
-    const successMessage = newStatus === "CANCELLED"
-      ? "Invoice cancelled successfully. It now appears under Cancelled."
-      : `Invoice status changed to ${statusLabel(newStatus).toLowerCase()} successfully.`;
+    const successMessage = `Invoice status changed to ${statusLabel(newStatus).toLowerCase()} successfully.`;
 
     if (previousLocalInvoices?.some((invoice) => invoice.id === invoiceId)) {
       showToast(successMessage, { type: "success", duration: 4800 });
@@ -375,10 +373,15 @@ export default function DashboardHome() {
           );
         } catch {}
       }
-      showToast("Invoice status could not be updated. Please try again.", {
-        type: "error",
-        duration: 4800,
-      });
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Invoice status could not be updated. Please try again.",
+        {
+          type: "error",
+          duration: 4800,
+        },
+      );
       console.error("Failed to update status on server:", err);
     }
   }
@@ -937,9 +940,7 @@ export default function DashboardHome() {
                 {!loading &&
                   !error &&
                   visibleInvoices.map((invoice) => {
-                    const canChangeStatus =
-                      invoice.status !== "DRAFT" &&
-                      manualStatusTransitions[invoice.status].length > 0;
+                    const canChangeStatus = true;
                     const badgeTitle =
                       invoice.status === "CANCELLED"
                         ? "This invoice is cancelled and cannot be changed."
@@ -1045,7 +1046,7 @@ export default function DashboardHome() {
                             className="dash-row-status-dropdown"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {statusOptionsFor(invoice.status).map((st) => (
+                            {selectableInvoiceStatuses.map((st) => (
                               <button
                                 type="button"
                                 key={st}

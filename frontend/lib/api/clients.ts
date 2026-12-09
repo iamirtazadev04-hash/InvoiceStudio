@@ -1,8 +1,6 @@
 import { clearAuthSession, restoreAuthSession } from "../auth/auth-api";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 export class ClientApiError extends Error {
   constructor(

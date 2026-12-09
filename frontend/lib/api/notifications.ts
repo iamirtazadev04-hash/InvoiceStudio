@@ -5,9 +5,7 @@ import type {
   NotificationsResponse,
 } from "../notifications/types";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

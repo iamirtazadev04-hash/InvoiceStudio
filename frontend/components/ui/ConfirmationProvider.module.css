@@ -25,12 +25,12 @@
 .dialog {
   position: relative;
   display: flex;
-  width: min(660px, 100%);
-  min-height: 482px;
+  width: min(300px, 100%);
+  min-height: 150px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 32px 56px 28px;
+  padding: 16px 20px 14px;
   border: 1px solid rgba(214, 197, 167, 0.24);
   border-radius: 48px;
   background: #1d1b19;
@@ -49,8 +49,8 @@
 
 .mark {
   display: grid;
-  width: 136px;
-  height: 136px;
+  width: 60px;
+  height: 60px;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
@@ -60,16 +60,16 @@
 
 .markInner {
   display: grid;
-  width: 96px;
-  height: 96px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border-radius: 50%;
   background: var(--confirm-gold);
 }
 
 .markInner svg {
-  width: 39px;
-  height: 39px;
+  width: 18px;
+  height: 18px;
 }
 
 .copy {
@@ -78,10 +78,10 @@
 }
 
 .copy h2 {
-  margin: 0 0 20px;
+  margin: 0 0 12px;
   color: var(--confirm-ink);
   font-family: var(--font-fraunces, "Fraunces"), Georgia, serif;
-  font-size: clamp(36px, 4vw, 50px);
+  font-size: clamp(20px, 3.5vw, 26px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.035em;
@@ -93,13 +93,13 @@
 }
 
 .copy p {
-  max-width: 560px;
+  max-width: 220px;
   margin: 0 auto;
   color: var(--confirm-muted);
   font-family: var(--font-fraunces, "Fraunces"), Georgia, serif;
-  font-size: clamp(19px, 2.2vw, 28px);
-  font-weight: 600;
-  line-height: 1.38;
+  font-size: clamp(11px, 1vw, 13px);
+  font-weight: 500;
+  line-height: 1.48;
   text-wrap: pretty;
 }
 
@@ -109,26 +109,26 @@
 
 .actions {
   display: flex;
-  width: min(536px, 100%);
-  gap: 16px;
-  margin-top: 35px;
+  width: min(210px, 100%);
+  gap: 10px;
+  margin-top: 18px;
 }
 
 .cancel,
 .confirm {
   display: inline-flex;
   min-width: 0;
-  min-height: 72px;
+  min-height: 42px;
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 10px 18px;
+  padding: 6px 12px;
   border: 1px solid rgba(214, 197, 167, 0.27);
   border-radius: 20px;
   background: transparent;
   color: var(--confirm-ink);
   font-family: var(--font-fraunces, "Fraunces"), Georgia, serif;
-  font-size: clamp(18px, 2vw, 25px);
+  font-size: clamp(14px, 1.5vw, 18px);
   font-weight: 700;
   line-height: 1.15;
   cursor: pointer;
@@ -162,12 +162,12 @@
 
 .close {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 12px;
+  right: 12px;
   z-index: 1;
   display: grid;
-  width: 64px;
-  height: 64px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
   border-radius: 50%;
@@ -178,8 +178,8 @@
 }
 
 .close svg {
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
 }
 
 .close:hover {
@@ -200,9 +200,9 @@
   }
 
   .dialog {
-    width: min(100%, 480px);
-    min-height: 0;
-    padding: 42px 24px 26px;
+    width: min(100%, 300px);
+    min-height: 150px;
+    padding: 16px 20px 14px;
     border-radius: 32px;
   }
 
@@ -219,18 +219,18 @@
   }
 
   .mark {
-    width: 108px;
-    height: 108px;
+    width: 60px;
+    height: 60px;
   }
 
   .markInner {
-    width: 76px;
-    height: 76px;
+    width: 44px;
+    height: 44px;
   }
 
   .markInner svg {
-    width: 32px;
-    height: 32px;
+    width: 18px;
+    height: 18px;
   }
 
   .copy {
@@ -239,24 +239,24 @@
 
   .copy h2 {
     margin-bottom: 12px;
-    font-size: clamp(30px, 8vw, 40px);
+    font-size: clamp(20px, 8vw, 26px);
   }
 
   .copy p {
-    font-size: clamp(17px, 4.8vw, 21px);
+    font-size: clamp(11px, 3.6vw, 13px);
   }
 
   .actions {
     gap: 10px;
-    margin-top: 26px;
+    margin-top: 18px;
   }
 
   .cancel,
   .confirm {
-    min-height: 58px;
+    min-height: 42px;
     padding-inline: 10px;
-    border-radius: 16px;
-    font-size: clamp(15px, 4.1vw, 19px);
+    border-radius: 20px;
+    font-size: clamp(14px, 4.1vw, 18px);
   }
 }
 

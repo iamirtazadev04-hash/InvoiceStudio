@@ -32,8 +32,10 @@ import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
 import {
   getInvoiceFontPreset,
   INVOICE_FONT_PRESETS,
+  invoiceThemeStyle,
   isInvoiceTemplateId,
   presetForTemplate,
+  resolveInvoiceTheme,
 } from "../../lib/invoice/theme";
 import {
   getTemplateField,
@@ -44,6 +46,7 @@ import {
 import type { Invoice } from "../../lib/invoice/types";
 import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../../lib/format/currency";
 import InvoicePreview from "./InvoicePreview";
+import { createEmailShareUrl, createInvoiceShareContent } from "./invoiceSharing";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { useConfirmation } from "../ui/ConfirmationProvider";
 import { CreateInvoiceSkeleton } from "../ui/Skeleton";
@@ -327,11 +330,11 @@ const STANDARD_TAX_RATES = [0, 5, 10, 18];
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const ACCENT_COLORS = [
-  { label: "White", value: "#FFFFFF", bg: "#FFFFFF", border: "#D4D4D8" },
-  { label: "Soft Green", value: "#A7F3D0", bg: "#A7F3D0", border: "#6EE7B7" },
-  { label: "Muted Blue", value: "#BFDBFE", bg: "#BFDBFE", border: "#93C5FD" },
-  { label: "Champagne", value: "#FEF3C7", bg: "#FEF3C7", border: "#FDE68A" },
-  { label: "Lavender", value: "#DDD6FE", bg: "#DDD6FE", border: "#C4B5FD" },
+  { label: "Ink", value: "#26231F", bg: "#26231F", border: "#514B43" },
+  { label: "Forest", value: "#315C45", bg: "#315C45", border: "#4D8064" },
+  { label: "Blue", value: "#215A8A", bg: "#215A8A", border: "#4981AF" },
+  { label: "Amber", value: "#805500", bg: "#805500", border: "#A67C2B" },
+  { label: "Violet", value: "#68429A", bg: "#68429A", border: "#8A6BB4" },
 ];
 
 type ItemValidation = { description?: string; quantity?: string; rate?: string; discountValue?: string };
@@ -397,55 +400,127 @@ function validateItem(item: ItemRow): ItemValidation {
   return errors;
 }
 
+interface CustomSelectOption {
+  value: string;
+  label: string;
+}
+
 interface CustomSelectProps {
   id: string;
   ariaLabel: string;
+  ariaLabelledBy?: string;
   value: string;
-  options: readonly string[];
+  placeholder?: string;
+  isPlaceholder?: boolean;
+  isError?: boolean;
+  variant?: "default" | "pill";
+  options: readonly CustomSelectOption[];
   open: boolean;
   onToggle: () => void;
+  onClose: () => void;
   onSelect: (value: string) => void;
+  onBlur?: () => void;
 }
 
-function CustomSelect({ id, ariaLabel, value, options, open, onToggle, onSelect }: CustomSelectProps) {
+function CustomSelect({
+  id,
+  ariaLabel,
+  ariaLabelledBy,
+  value,
+  placeholder,
+  isPlaceholder = false,
+  isError = false,
+  variant = "default",
+  options,
+  open,
+  onToggle,
+  onClose,
+  onSelect,
+  onBlur,
+}: CustomSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const selectedOption = options.find((option) => option.value === value);
+  const displayLabel = selectedOption?.label ?? (placeholder || value);
 
   useEffect(() => {
     if (!open) return;
     function handlePointerDown(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) onToggle();
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        onClose();
+        onBlur?.();
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
     }
     document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [open, onToggle]);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose, onBlur]);
 
   return (
-    <div className={styles.customSelectWrap} ref={rootRef} id={id}>
+    <div
+      className={`${styles.customSelectWrap} ${variant === "pill" ? styles.customSelectWrapPill : ""}`}
+      ref={rootRef}
+    >
       <button
+        id={id}
         type="button"
-        className={`${styles.customSelectTrigger} ${open ? styles.customSelectTriggerOpen : ""}`}
+        className={`${variant === "pill" ? styles.customSelectPillTrigger : styles.customSelectTrigger} ${isPlaceholder ? styles.selectInputPlaceholder : ""} ${open ? styles.customSelectTriggerOpen : ""} ${isError ? styles.inputError : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={ariaLabelledBy ? undefined : ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         onClick={onToggle}
       >
-        <span>{value}</span>
-        <span className={styles.customSelectChevron} aria-hidden="true">⌄</span>
+        <span className={styles.customSelectValue}>{displayLabel}</span>
+        <svg
+          className={`${styles.customSelectChevron} ${open ? styles.customSelectChevronOpen : ""}`}
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
       </button>
       {open ? (
-        <div className={styles.customSelectMenu} role="listbox" aria-label={ariaLabel}>
-          {options.map((option) => (
-            <button
-              type="button"
-              key={option}
-              role="option"
-              aria-selected={option === value}
-              className={`${styles.customSelectOption} ${option === value ? styles.customSelectOptionActive : ""}`}
-              onClick={() => onSelect(option)}
-            >
-              {option}
-            </button>
-          ))}
+        <div
+          className={`${styles.customSelectMenu} ${variant === "pill" ? styles.customSelectMenuPill : ""}`}
+          role="listbox"
+          aria-label={ariaLabel}
+        >
+          {options.map((option) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                type="button"
+                key={option.value}
+                role="option"
+                aria-selected={isSelected}
+                className={`${styles.customSelectOption} ${isSelected ? styles.customSelectOptionActive : ""}`}
+                onClick={() => {
+                  onSelect(option.value);
+                  onClose();
+                }}
+              >
+                <span>{option.label}</span>
+                {isSelected ? (
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -546,13 +621,17 @@ export default function CreateInvoiceDashboard() {
   useEffect(() => {
     const textarea = noteTextareaRef.current;
     if (!textarea) return;
-    textarea.style.height = "41px";
+    textarea.style.height = "36px";
     const contentHeight = textarea.scrollHeight;
-    textarea.style.height = `${Math.min(Math.max(contentHeight, 41), 50)}px`;
-    textarea.style.overflowY = contentHeight > 50 ? "auto" : "hidden";
+    textarea.style.height = `${Math.min(Math.max(contentHeight, 36), 46)}px`;
+    textarea.style.overflowY = contentHeight > 46 ? "auto" : "hidden";
   }, [noteToClient]);
-  const [openCustomSelect, setOpenCustomSelect] = useState<"paymentTerms" | "paymentMethod" | null>(null);
+  const [openCustomSelect, setOpenCustomSelect] = useState<
+    "client" | "currency" | "discount" | "tax" | "paymentTerms" | "paymentMethod" | "typography" | null
+  >(null);
   const [activeStep, setActiveStep] = useState<"details" | "review">("details");
+  const [sendChannel, setSendChannel] = useState<"email" | "whatsapp" | "sms" | "link">("email");
+  const [isSendingInvoice, setIsSendingInvoice] = useState(false);
 
   function applyPaymentTerm(label: string) {
     setPaymentTerms(label);
@@ -638,16 +717,16 @@ export default function CreateInvoiceDashboard() {
 
   // Use one default invoice design; users can still adjust its colors and type.
   const [accentColor, setAccentColor] = useState<string>(
-    () => requestedTemplateSchema?.defaultAccentColor ?? getTemplateSchema("executive").defaultAccentColor,
+    () => requestedTemplateSchema?.defaultAccentColor ?? getTemplateSchema("classic").defaultAccentColor,
   );
   const [fontPreset, setFontPreset] = useState<string>(
-    () => requestedTemplateSchema?.defaultFontPreset ?? getTemplateSchema("executive").defaultFontPreset,
+    () => requestedTemplateSchema?.defaultFontPreset ?? getTemplateSchema("classic").defaultFontPreset,
   );
   const [templateKey, setTemplateKey] = useState<string>(
-    () => requestedTemplateSchema?.id ?? "executive",
+    () => requestedTemplateSchema?.id ?? "classic",
   );
   const [brandTagline, setBrandTagline] = useState(
-    () => requestedTemplateSchema?.id === "classic" ? "Design with purpose." : "",
+    () => (!requestedTemplateSchema || requestedTemplateSchema.id === "classic") ? "Design with purpose." : "",
   );
   const activeTemplateSchema = useMemo(
     () => getTemplateSchema(templateKey),
@@ -725,7 +804,7 @@ export default function CreateInvoiceDashboard() {
         }
         setBrandTagline(
           workspaceSettings.brandTagline ??
-            (requestedTemplateSchema?.id === "classic" ? "Design with purpose." : ""),
+            (!requestedTemplateSchema || requestedTemplateSchema.id === "classic" ? "Design with purpose." : ""),
         );
         if (workspaceSettings.defaultTaxRate !== null && workspaceSettings.defaultTaxRate !== undefined) {
           const rate = Number(workspaceSettings.defaultTaxRate);
@@ -1003,6 +1082,10 @@ export default function CreateInvoiceDashboard() {
   const invoiceThemeSelection = useMemo(
     () => ({ template: templateKey, fontPreset, accentColor }),
     [templateKey, fontPreset, accentColor],
+  );
+  const classicThemeStyle = useMemo(
+    () => invoiceThemeStyle(resolveInvoiceTheme(invoiceThemeSelection)),
+    [invoiceThemeSelection],
   );
   const selectedCurrencySymbol = currencySymbol(currency);
   const displayMoney = (value: number) => formatDisplayMoney(value, currency);
@@ -1510,8 +1593,7 @@ export default function CreateInvoiceDashboard() {
     if (!dStr) return "";
     const [y, m, d] = dStr.split("-").map(Number);
     if (!y || !m || !d) return dStr;
-    const dateObj = new Date(y, m - 1, d);
-    return dateObj.toLocaleDateString("en-US", {
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", {
       month: "short",
       day: "2-digit",
       year: "numeric",
@@ -1523,6 +1605,225 @@ export default function CreateInvoiceDashboard() {
       ? "Due date must be on or after the issue date."
       : "";
   const isReadOnly = Boolean(invoiceId && invoiceStatus !== "DRAFT");
+
+  async function handleReviewSendAction() {
+    if (isSendingInvoice) return;
+    const recipientEmail = (clientEmail.trim() || selectedClient.email || "").trim();
+    const shareContent = createInvoiceShareContent(previewInvoice, previewCalculation);
+
+    if (sendChannel === "email") {
+      if (invoiceId && invoiceSource === "backend") {
+        if (!recipientEmail) {
+          showToast("Add a valid client email address before sending.", { type: "error" });
+          return;
+        }
+        setIsSendingInvoice(true);
+        try {
+          const result = await forwardInvoice(invoiceId, { to: recipientEmail });
+          setInvoiceStatus(result.invoice.status);
+          showToast(`Invoice sent to ${result.sentTo}.`, { type: "success" });
+        } catch (error) {
+          showToast(
+            error instanceof Error ? error.message : "Could not send invoice email.",
+            { type: "error" },
+          );
+        } finally {
+          setIsSendingInvoice(false);
+        }
+        return;
+      }
+      window.location.href = createEmailShareUrl(previewInvoice, previewCalculation);
+      showToast("Email draft opened in your mail client.", { type: "info" });
+      return;
+    }
+
+    if (sendChannel === "whatsapp") {
+      let text = shareContent.message;
+      if (invoiceId && invoiceSource === "backend") {
+        setIsSendingInvoice(true);
+        try {
+          const { publicUrl } = await getPublicLink(invoiceId);
+          text = `${shareContent.message}\n\nView invoice: ${publicUrl}`;
+        } catch {
+          // Fall back to summary text if public link lookup fails.
+        } finally {
+          setIsSendingInvoice(false);
+        }
+      }
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    if (sendChannel === "sms") {
+      let text = `Invoice ${previewInvoice.invoiceNumber} — Total due: ${displayMoney(previewCalculation.remainingBalance)}`;
+      if (invoiceId && invoiceSource === "backend") {
+        setIsSendingInvoice(true);
+        try {
+          const { publicUrl } = await getPublicLink(invoiceId);
+          text = `${text}\n${publicUrl}`;
+        } catch {
+          // Fall back to summary text.
+        } finally {
+          setIsSendingInvoice(false);
+        }
+      }
+      const phone = (selectedClient.phone || "").replace(/[^\d+]/g, "");
+      if (phone) {
+        window.location.href = `sms:${phone}?body=${encodeURIComponent(text)}`;
+      } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast("SMS text copied to clipboard (add a client phone to open SMS directly).", {
+          type: "info",
+        });
+      }
+      return;
+    }
+
+    if (sendChannel === "link") {
+      if (!invoiceId || invoiceSource !== "backend") {
+        showToast("Save the invoice draft to your workspace first to generate a public link.", {
+          type: "info",
+        });
+        return;
+      }
+      setIsSendingInvoice(true);
+      try {
+        const { publicUrl } = await getPublicLink(invoiceId);
+        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(publicUrl);
+          showToast("Public invoice link copied to clipboard.", { type: "success" });
+        } else {
+          showToast(`Public link ready: ${publicUrl}`, { type: "info" });
+        }
+      } catch (error) {
+        showToast(
+          error instanceof Error ? error.message : "Could not generate public invoice link.",
+          { type: "error" },
+        );
+      } finally {
+        setIsSendingInvoice(false);
+      }
+    }
+  }
+
+  const livePreviewContent =
+    templateKey === "classic" ? (
+      <div className={styles.paperContainer} style={classicThemeStyle}>
+        <div className={styles.paperHeader}>
+          <div className={styles.paperBrand}>
+            <h4>{workspaceInfo.name}</h4>
+            <p>{brandTagline.trim() || "Design with purpose."}</p>
+          </div>
+          <div className={styles.paperInvoiceTitle}>INVOICE</div>
+        </div>
+
+        <div className={styles.paperDivider} />
+
+        <div className={styles.paperMetaRow}>
+          <div>
+            <div className={styles.paperMetaLabel}>BILL TO</div>
+            <div className={styles.paperMetaVal}>
+              {selectedClient.name || "No client selected"}
+            </div>
+            <div className={styles.paperMetaSub}>
+              {clientEmail.trim() || selectedClient.email || "—"}
+            </div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div className={styles.paperMetaLabel}>
+              {invoiceNumber.trim() || "Draft"}
+            </div>
+            <div className={styles.paperMetaSub} suppressHydrationWarning>
+              Issued {formatDate(issueDate)}
+            </div>
+            <div className={styles.paperMetaSub} suppressHydrationWarning>
+              Due {formatDate(dueDate)}
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.paperTable}>
+          <div className={styles.paperTableHeader}>
+            <span>DESCRIPTION</span>
+            <span>AMOUNT</span>
+          </div>
+          {items.map((item) => (
+            <div key={item.id} className={styles.paperTableRow}>
+              <div className={styles.paperItemCell}>
+                <span className={item.description.trim() ? styles.paperItemName : styles.paperItemEmpty}>
+                  {item.description.trim() || "Item name required"}
+                </span>
+                {item.subDescription?.trim() ? (
+                  <span className={styles.paperItemDesc}>{item.subDescription.trim()}</span>
+                ) : null}
+              </div>
+              <strong>{displayMoney(Number(item.quantity || 0) * Number(item.rate || 0))}</strong>
+            </div>
+          ))}
+        </div>
+
+        {(previewCalculation.discountAmount > 0 ||
+          previewCalculation.taxAmount > 0 ||
+          shippingAmount > 0 ||
+          depositPaid > 0) ? (
+          <div className={styles.paperBreakdown}>
+            <div className={styles.paperBreakdownRow}>
+              <span>Subtotal</span>
+              <span>{displayMoney(previewCalculation.subtotal)}</span>
+            </div>
+            {previewCalculation.discountAmount > 0 ? (
+              <div className={styles.paperBreakdownRow}>
+                <span>Discount</span>
+                <span>−{displayMoney(previewCalculation.discountAmount)}</span>
+              </div>
+            ) : null}
+            {previewCalculation.taxAmount > 0 ? (
+              <div className={styles.paperBreakdownRow}>
+                <span>{taxLabel.trim() || `Tax (${taxPercent}%)`}</span>
+                <span>{displayMoney(previewCalculation.taxAmount)}</span>
+              </div>
+            ) : null}
+            {shippingAmount > 0 ? (
+              <div className={styles.paperBreakdownRow}>
+                <span>Shipping</span>
+                <span>{displayMoney(shippingAmount)}</span>
+              </div>
+            ) : null}
+            {depositPaid > 0 ? (
+              <div className={styles.paperBreakdownRow}>
+                <span>Deposit paid</span>
+                <span>−{displayMoney(depositPaid)}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className={styles.paperTotalRow}>
+          <span className={styles.paperTotalLabel}>Total due</span>
+          <span className={styles.paperTotalValue}>
+            {displayMoney(previewCalculation.remainingBalance)}
+          </span>
+        </div>
+
+        {noteToClient.trim() ? (
+          <div className={styles.paperFooterNote}>{noteToClient.trim()}</div>
+        ) : null}
+      </div>
+    ) : (
+      <InvoicePreview
+        compact
+        hideToolbar
+        sectionClassName={styles.compactPreviewEmbed}
+        viewportClassName={styles.compactPreviewViewport}
+        invoice={previewInvoice}
+        calculation={previewCalculation}
+        fallbackTheme={invoiceThemeSelection}
+        taxLabel={taxLabel}
+        workspaceInitials={workspaceInfo.initials}
+        bankDetails={bankDetails}
+        showShareActions={false}
+      />
+    );
 
   useEffect(() => {
     document.title = invoiceId
@@ -1578,9 +1879,10 @@ export default function CreateInvoiceDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search all invoices and clients..."
-              aria-label="Search all invoices and clients"
+              placeholder="Search anything..."
+              aria-label="Search anything"
             />
+            <kbd className={styles.searchShortcut} aria-hidden="true">⌘K</kbd>
           </label>
           <div className="dash-topbar-actions">
             <button
@@ -1656,14 +1958,16 @@ export default function CreateInvoiceDashboard() {
                   <button
                     type="button"
                     className={styles.btnReviewInvoice}
-                    onClick={() => setPreviewModalOpen(true)}
+                    onClick={() =>
+                      setActiveStep((current) => (current === "review" ? "details" : "review"))
+                    }
                     disabled={isHydrating || invoiceLoadFailed}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <line x1="22" y1="2" x2="11" y2="13"/>
                       <polygon points="22 2 15 22 11 13 2 9 22 2"/>
                     </svg>
-                    <span>Review &amp; send</span>
+                    <span>{activeStep === "review" ? "Edit & Review" : "Review & send"}</span>
                   </button>
                 </>
               )}
@@ -1679,15 +1983,28 @@ export default function CreateInvoiceDashboard() {
           {!isReadOnly && (
             <div className={styles.stepperBar}>
               <div className={styles.stepperSteps}>
-                <div className={styles.stepActive}>
-                  <span className={styles.stepNumberActive}>1</span>
+                <button
+                  type="button"
+                  className={activeStep === "details" ? styles.stepActive : styles.stepInactive}
+                  onClick={() => setActiveStep("details")}
+                >
+                  <span className={activeStep === "details" ? styles.stepNumberActive : styles.stepNumberInactive}>1</span>
                   <span>Invoice details</span>
-                </div>
-                <div className={styles.stepInactive}>
-                  <span className={styles.stepNumberInactive}>2</span>
+                </button>
+                <button
+                  type="button"
+                  className={activeStep === "review" ? styles.stepActive : styles.stepInactive}
+                  onClick={() => setActiveStep("review")}
+                >
+                  <span className={activeStep === "review" ? styles.stepNumberActive : styles.stepNumberInactive}>2</span>
                   <span>Review &amp; send</span>
-                </div>
+                </button>
               </div>
+              {activeStep === "review" ? (
+                <span className={styles.draftStatus}>
+                  {`${invoiceStatus === "DRAFT" ? "Draft" : invoiceStatus} · ${invoiceNumber.trim() || "Draft"}${isSaved ? " · Saved just now" : ""}`}
+                </span>
+              ) : null}
             </div>
           )}
 
@@ -1697,6 +2014,165 @@ export default function CreateInvoiceDashboard() {
               This invoice is {invoiceStatus.toLowerCase()} and can be viewed or downloaded, but only drafts can be edited.
             </p>
           )}
+          {activeStep === "review" && !isReadOnly ? (
+            <div className={styles.reviewGrid}>
+              <section className={`${styles.card} ${styles.reviewSummaryCard}`}>
+                <div className={styles.reviewSummaryHeader}>
+                  <h3>{invoiceNumber.trim() || "Draft"}</h3>
+                  <button
+                    type="button"
+                    className={styles.btnSendPrimary}
+                    onClick={handleReviewSendAction}
+                    disabled={isSendingInvoice}
+                  >
+                    <span>
+                      {isSendingInvoice
+                        ? "Sending..."
+                        : sendChannel === "link"
+                          ? "Copy link"
+                          : "Send"}
+                    </span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <line x1="22" y1="2" x2="11" y2="13"/>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div className={styles.reviewSummaryRows}>
+                  <div className={styles.reviewSummaryRow}>
+                    <span className={styles.reviewSummaryLabel}>Bill to</span>
+                    <div className={styles.reviewSummaryRight}>
+                      <span className={styles.reviewSummaryValue}>
+                        {selectedClient.name || "No client selected"}
+                      </span>
+                      {clientEmail.trim() || selectedClient.email ? (
+                        <span className={styles.reviewSummarySub}>
+                          {clientEmail.trim() || selectedClient.email}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className={styles.reviewSummaryRow}>
+                    <span className={styles.reviewSummaryLabel}>Issued</span>
+                    <span className={styles.reviewSummaryValue} suppressHydrationWarning>
+                      {formatDate(issueDate)}
+                    </span>
+                  </div>
+
+                  <div className={styles.reviewSummaryRow}>
+                    <span className={styles.reviewSummaryLabel}>Due</span>
+                    <span className={styles.reviewSummaryValue} suppressHydrationWarning>
+                      {formatDate(dueDate)}
+                    </span>
+                  </div>
+
+                  {items.map((item) => {
+                    const qty = item.quantity > 0 ? item.quantity : 1;
+                    const lineAmount = item.rate > 0 ? qty * item.rate : 0;
+                    return (
+                      <div key={item.id} className={styles.reviewSummaryRow}>
+                        <span className={styles.reviewSummaryItemName}>
+                          {item.description.trim() || "Item name required"}
+                        </span>
+                        <span className={styles.reviewSummaryValue}>
+                          {displayMoney(lineAmount)}
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  {previewCalculation.discountAmount > 0 ? (
+                    <div className={styles.reviewSummaryRow}>
+                      <span className={styles.reviewSummaryLabel}>Discount</span>
+                      <span className={styles.reviewSummaryValue}>
+                        −{displayMoney(previewCalculation.discountAmount)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {previewCalculation.taxAmount > 0 ? (
+                    <div className={styles.reviewSummaryRow}>
+                      <span className={styles.reviewSummaryLabel}>
+                        {taxLabel.trim() || `Tax (${taxPercent}%)`}
+                      </span>
+                      <span className={styles.reviewSummaryValue}>
+                        {displayMoney(previewCalculation.taxAmount)}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className={styles.reviewSummaryTotalBlock}>
+                  <span className={styles.reviewTotalLabel}>Total due</span>
+                  <div className={styles.reviewTotalBottomRow}>
+                    <button
+                      type="button"
+                      className={styles.reviewAttachmentPill}
+                      onClick={() => {
+                        setAutoDownloadPdf(true);
+                        setPreviewModalOpen(true);
+                      }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                      </svg>
+                      <span>{`${invoiceNumber.trim() || "Invoice"}.pdf · ${activeTemplateSchema.label}`}</span>
+                    </button>
+                    <strong className={styles.reviewTotalAmount}>
+                      {displayMoney(previewCalculation.remainingBalance)}
+                    </strong>
+                  </div>
+                </div>
+              </section>
+
+              <section className={`${styles.card} ${styles.reviewPreviewCard}`}>
+                <div className={styles.cardHeader}>
+                  <h3>Live preview</h3>
+                  <button
+                    type="button"
+                    className={styles.btnExpandPreview}
+                    aria-label="Fullscreen preview"
+                    onClick={() => setPreviewModalOpen(true)}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polyline points="15 3 21 3 21 9"/>
+                      <polyline points="9 21 3 21 3 15"/>
+                      <line x1="21" y1="3" x2="14" y2="10"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div className={styles.reviewChannelTabs} role="tablist" aria-label="Delivery method">
+                  {(
+                    [
+                      { id: "email", label: "Email" },
+                      { id: "whatsapp", label: "WhatsApp" },
+                      { id: "sms", label: "SMS" },
+                      { id: "link", label: "Invoice link" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={sendChannel === tab.id}
+                      className={`${styles.reviewChannelTab} ${
+                        sendChannel === tab.id ? styles.reviewChannelTabActive : ""
+                      }`}
+                      onClick={() => setSendChannel(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {livePreviewContent}
+              </section>
+            </div>
+          ) : (
           <fieldset
             disabled={isReadOnly}
             style={{ border: 0, margin: 0, minWidth: 0, padding: 0, width: "100%" }}
@@ -1711,30 +2187,33 @@ export default function CreateInvoiceDashboard() {
                 </div>
 
                 <div className={styles.fieldGroup}>
-                  <label htmlFor="client-select" className={styles.fieldLabel}>Bill to</label>
+                  <label id="client-select-label" htmlFor="client-select" className={styles.fieldLabel}>Bill to</label>
                   <div className={styles.clientSelectRow}>
                     <div className={styles.selectWrap}>
-                      <select
+                      <CustomSelect
                         id="client-select"
-                        className={`${styles.selectInput} ${!selectedClientId ? styles.selectInputPlaceholder : ""} ${shouldShowFormError("clientId") ? styles.inputError : ""}`}
+                        ariaLabel="Bill to"
+                        ariaLabelledBy="client-select-label"
                         value={selectedClientId}
-                        onChange={(e) => {
-                          const val = e.target.value;
+                        placeholder="Select a client (e.g. Olivia Rhye)"
+                        isPlaceholder={!selectedClientId}
+                        isError={shouldShowFormError("clientId")}
+                        options={clientOptions.map((c) => ({ value: c.id, label: c.name }))}
+                        open={openCustomSelect === "client"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "client" ? null : "client"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onBlur={() => trigger("clientId")}
+                        onSelect={(val) => {
                           const chosen = clientOptions.find((c) => c.id === val);
                           setSelectedClientId(val);
                           setClientEmail(chosen?.email ?? "");
-                          setValue("clientId", val, { shouldValidate: isSubmitted || touchedFields.clientId, shouldDirty: true, shouldTouch: true });
+                          setValue("clientId", val, {
+                            shouldValidate: isSubmitted || touchedFields.clientId,
+                            shouldDirty: true,
+                            shouldTouch: true,
+                          });
                         }}
-                        onBlur={() => trigger("clientId")}
-                      >
-                        <option value="" disabled>Select a client (e.g. Olivia Rhye)</option>
-                        {clientOptions.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                      />
                     </div>
                   <button
                       type="button"
@@ -1771,16 +2250,6 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 </div>
 
-                <div className={styles.fieldGroup}>
-                  <label htmlFor="invoice-currency" className={styles.fieldLabel}>Currency</label>
-                  <div className={styles.selectWrap}>
-                    <select id="invoice-currency" className={styles.selectInput} value={currency} onChange={(event) => setCurrency(event.target.value)}>
-                      {SUPPORTED_CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
-                    </select>
-                    <span className={styles.selectChevron}>⌄</span>
-                  </div>
-                </div>
-
                 {/* 3-Column Dates Grid */}
                 <div className={styles.datesGrid}>
                   <div className={styles.fieldGroup}>
@@ -1791,7 +2260,7 @@ export default function CreateInvoiceDashboard() {
                       placeholder="e.g. INV-2026-000003"
                       autoComplete="off"
                       maxLength={20}
-                      className={`${styles.textInput} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${shouldShowFormError("invoiceNumber") ? styles.inputError : ""}`}
                       value={invoiceNumber}
                       onChange={(e) => {
                         const sanitized = e.target.value.replace(/#/g, "-").slice(0, 20);
@@ -1816,17 +2285,14 @@ export default function CreateInvoiceDashboard() {
                       id="issue-date"
                       label="Issue date"
                       value={issueDate}
-                      displayValue={issueDate ? formatDate(issueDate) : "Today"}
                       onChange={(val) => {
                         setIssueDate(val);
                         setIssueDateEdited(true);
                         setValue("issueDate", val, { shouldValidate: isSubmitted || touchedFields.issueDate, shouldDirty: true, shouldTouch: true });
                         if (isSubmitted || touchedFields.issueDate || touchedFields.dueDate) trigger(["issueDate", "dueDate"]);
                       }}
-                      triggerClassName={styles.datePickerTrigger}
+                      triggerClassName={`${styles.datePickerTrigger} ${shouldShowFormError("issueDate") ? styles.inputError : ""}`}
                       labelClassName={styles.fieldLabel}
-                      displayClassName={`${styles.dateDisplayText} ${!invoiceId && !issueDateEdited ? styles.demoValue : ""}`}
-                      placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
                     {shouldShowFormError("issueDate") && (
@@ -1839,7 +2305,6 @@ export default function CreateInvoiceDashboard() {
                       id="due-date"
                       label="Due date"
                       value={dueDate}
-                      displayValue={dueDate ? formatDate(dueDate) : "Select date"}
                       minIso={issueDate || undefined}
                       onChange={(val) => {
                         setDueDate(val);
@@ -1847,10 +2312,8 @@ export default function CreateInvoiceDashboard() {
                         setValue("dueDate", val, { shouldValidate: isSubmitted || touchedFields.dueDate, shouldDirty: true, shouldTouch: true });
                         if (isSubmitted || touchedFields.dueDate) trigger("dueDate");
                       }}
-                      triggerClassName={styles.datePickerTrigger}
+                      triggerClassName={`${styles.datePickerTrigger} ${shouldShowFormError("dueDate") ? styles.inputError : ""}`}
                       labelClassName={styles.fieldLabel}
-                      displayClassName={`${styles.dateDisplayText} ${!invoiceId && !dueDateEdited ? styles.demoValue : ""}`}
-                      placeholderClassName={styles.dateDisplayTextPlaceholder}
                       iconClassName={styles.calendarIconImg}
                     />
                     {shouldShowFormError("dueDate") && (
@@ -1864,6 +2327,20 @@ export default function CreateInvoiceDashboard() {
               <section className={`${styles.card} ${styles.itemsCard}`}>
                 <div className={styles.cardHeader}>
                   <h3>Items &amp; services</h3>
+                  <CustomSelect
+                    id="invoice-currency"
+                    ariaLabel="Currency"
+                    variant="pill"
+                    value={currency}
+                    options={SUPPORTED_CURRENCIES.map((code) => ({
+                      value: code,
+                      label: `${code} (${currencySymbol(code)})`,
+                    }))}
+                    open={openCustomSelect === "currency"}
+                    onToggle={() => setOpenCustomSelect((curr) => (curr === "currency" ? null : "currency"))}
+                    onClose={() => setOpenCustomSelect(null)}
+                    onSelect={(nextCurrency) => setCurrency(nextCurrency)}
+                  />
                 </div>
 
                 <div className={styles.itemsTable}>
@@ -2001,34 +2478,38 @@ export default function CreateInvoiceDashboard() {
                 {/* Discount & Tax Dropdowns */}
                 {hasField("taxRate") && hasField("globalDiscountValue") && <div className={styles.summaryRow}>
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="discount-value-select" className={styles.fieldLabel}>{fieldLabel("globalDiscountValue", "Discount")}</label>
+                    <label id="discount-value-select-label" htmlFor="discount-value-select" className={styles.fieldLabel}>{fieldLabel("globalDiscountValue", "Discount")}</label>
                     <div className={styles.selectWrap}>
-                      <select
+                      <CustomSelect
                         id="discount-value-select"
-                        className={`${styles.selectInput} ${!invoiceId && !discountOptionEdited ? styles.selectInputPlaceholder : ""}`}
-                        aria-label="Discount"
+                        ariaLabel="Discount"
+                        ariaLabelledBy="discount-value-select-label"
                         value={discountType === "FIXED" ? "FIXED" : String(discountPercent)}
-                        onChange={(event) => {
+                        isPlaceholder={!invoiceId && !discountOptionEdited}
+                        options={[
+                          { value: "0", label: "0%" },
+                          { value: "5", label: "5%" },
+                          { value: "10", label: "10%" },
+                          { value: "15", label: "15%" },
+                          { value: "20", label: "20%" },
+                          { value: "FIXED", label: "Fixed amount" },
+                        ]}
+                        open={openCustomSelect === "discount"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "discount" ? null : "discount"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onSelect={(nextVal) => {
                           setDiscountOptionEdited(true);
-                          if (event.target.value === "FIXED") {
+                          if (nextVal === "FIXED") {
                             setDiscountType("FIXED");
                             clearTemplateFieldError("globalDiscountType");
                           } else {
                             setDiscountType("PERCENTAGE");
-                            setDiscountPercent(Number(event.target.value));
+                            setDiscountPercent(Number(nextVal));
                             clearTemplateFieldError("globalDiscountType");
                             clearTemplateFieldError("globalDiscountValue");
                           }
                         }}
-                      >
-                        <option value={0}>0%</option>
-                        <option value={5}>5%</option>
-                        <option value={10}>10%</option>
-                        <option value={15}>15%</option>
-                        <option value={20}>20%</option>
-                        <option value="FIXED">Fixed amount</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                      />
                     </div>
                     {discountType === "FIXED" && (
                       <input
@@ -2051,24 +2532,29 @@ export default function CreateInvoiceDashboard() {
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="tax-select" className={styles.fieldLabel}>{fieldLabel("taxRate", "Tax")}</label>
+                    <label id="tax-select-label" htmlFor="tax-select" className={styles.fieldLabel}>{fieldLabel("taxRate", "Tax")}</label>
                     <div className={styles.selectWrap}>
-                      <select
+                      <CustomSelect
                         id="tax-select"
-                        className={`${styles.selectInput} ${!invoiceId && !taxOptionEdited ? styles.selectInputPlaceholder : ""}`}
-                        value={taxPercent}
-                        onChange={(e) => {
-                          setTaxPercent(Number(e.target.value));
+                        ariaLabel="Tax"
+                        ariaLabelledBy="tax-select-label"
+                        value={String(taxPercent)}
+                        isPlaceholder={!invoiceId && !taxOptionEdited}
+                        options={[
+                          { value: "0", label: "No tax (0%)" },
+                          { value: "5", label: "VAT (5%)" },
+                          { value: "10", label: "Sales Tax (10%)" },
+                          { value: "18", label: "GST (18%)" },
+                        ]}
+                        open={openCustomSelect === "tax"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "tax" ? null : "tax"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onSelect={(nextVal) => {
+                          setTaxPercent(Number(nextVal));
                           setTaxOptionEdited(true);
                           clearTemplateFieldError("taxRate");
                         }}
-                      >
-                        <option value={0}>No tax (0%)</option>
-                        <option value={5}>VAT (5%)</option>
-                        <option value={10}>Sales Tax (10%)</option>
-                        <option value={18}>GST (18%)</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                      />
                     </div>
                     {showTemplateFieldError("taxRate")}
                   </div>
@@ -2084,53 +2570,59 @@ export default function CreateInvoiceDashboard() {
 
                 {hasField("paymentTerms") && <div className={styles.paymentTermsRow}>
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="payment-terms-select" className={styles.fieldLabel}>{fieldLabel("paymentTerms", "Payment terms")}</label>
+                    <label id="payment-terms-select-label" htmlFor="payment-terms-select" className={styles.fieldLabel}>{fieldLabel("paymentTerms", "Payment terms")}</label>
                     <div className={styles.selectWrap}>
-                      <select
+                      <CustomSelect
                         id="payment-terms-select"
-                        className={`${styles.selectInput} ${!invoiceId && !paymentTermsEdited ? styles.selectInputPlaceholder : ""}`}
+                        ariaLabel="Payment terms"
+                        ariaLabelledBy="payment-terms-select-label"
                         value={paymentTerms}
-                        onChange={(e) => {
+                        isPlaceholder={!invoiceId && !paymentTermsEdited}
+                        options={PAYMENT_TERMS.map((term) => ({ value: term.label, label: term.label }))}
+                        open={openCustomSelect === "paymentTerms"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "paymentTerms" ? null : "paymentTerms"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onSelect={(nextTerm) => {
                           setPaymentTermsEdited(true);
-                          applyPaymentTerm(e.target.value);
+                          applyPaymentTerm(nextTerm);
                           clearTemplateFieldError("paymentTerms");
                         }}
-                      >
-                        {PAYMENT_TERMS.map((term) => (
-                          <option key={term.label} value={term.label}>{term.label}</option>
-                        ))}
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                      />
                     </div>
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label htmlFor="payment-method-select" className={styles.fieldLabel}>{fieldLabel("paymentMethod", "Payment method")}</label>
+                    <label id="payment-method-select-label" htmlFor="payment-method-select" className={styles.fieldLabel}>{fieldLabel("paymentMethod", "Payment method")}</label>
                     <div className={styles.selectWrap}>
-                      <select
+                      <CustomSelect
                         id="payment-method-select"
-                        className={`${styles.selectInput} ${!invoiceId && !paymentMethodEdited ? styles.selectInputPlaceholder : ""}`}
+                        ariaLabel="Payment method"
+                        ariaLabelledBy="payment-method-select-label"
                         value={paymentMethod}
-                        onChange={(e) => {
-                          setPaymentMethod(e.target.value);
+                        isPlaceholder={!invoiceId && !paymentMethodEdited}
+                        options={[
+                          { value: "Bank transfer", label: "Bank transfer" },
+                          { value: "Credit card", label: "Credit card" },
+                          { value: "Stripe", label: "Stripe" },
+                          { value: "PayPal", label: "PayPal" },
+                          { value: "Cash", label: "Cash" },
+                        ]}
+                        open={openCustomSelect === "paymentMethod"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "paymentMethod" ? null : "paymentMethod"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onSelect={(nextMethod) => {
+                          setPaymentMethod(nextMethod);
                           setPaymentMethodEdited(true);
                           clearTemplateFieldError("paymentTerms");
                         }}
-                      >
-                        <option value="Bank transfer">Bank transfer</option>
-                        <option value="Credit card">Credit card</option>
-                        <option value="Stripe">Stripe</option>
-                        <option value="PayPal">PayPal</option>
-                        <option value="Cash">Cash</option>
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                      />
                     </div>
                   </div>
                 </div>}
                 {showTemplateFieldError("paymentTerms")}
                 {showTemplateFieldError("paymentMethod")}
 
-                {hasField("brandTagline") && (
+                {templateKey !== "classic" && hasField("brandTagline") && (
                   <div className={styles.fieldGroup} style={{ marginTop: 14 }}>
                     <label htmlFor="brand-tagline-input" className={styles.fieldLabel}>{fieldLabel("brandTagline", "Brand tagline")}</label>
                     <input
@@ -2149,7 +2641,7 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 )}
 
-                {hasField("notes") && <div className={styles.fieldGroup} style={{ marginTop: 14 }}>
+                {hasField("notes") && <div className={styles.fieldGroup}>
                   <label htmlFor="notes-textarea" className={styles.fieldLabel}>{activeTemplateSchema.labels.notesLabel}</label>
                   <textarea
                     id="notes-textarea"
@@ -2178,7 +2670,7 @@ export default function CreateInvoiceDashboard() {
                   <h3>Live preview</h3>
                   <button
                     type="button"
-                    className={styles.profileDotsBtn}
+                    className={styles.btnExpandPreview}
                     aria-label="Fullscreen preview"
                     onClick={() => setPreviewModalOpen(true)}
                   >
@@ -2191,16 +2683,7 @@ export default function CreateInvoiceDashboard() {
                   </button>
                 </div>
 
-                <InvoicePreview
-                  compact
-                  invoice={previewInvoice}
-                  calculation={previewCalculation}
-                  fallbackTheme={invoiceThemeSelection}
-                  taxLabel={taxLabel}
-                  workspaceInitials={workspaceInfo.initials}
-                  bankDetails={bankDetails}
-                  showShareActions={false}
-                />
+                {livePreviewContent}
               </section>
               <div className={styles.previewColumnSpacer}>
               <section className={styles.card}>
@@ -2254,25 +2737,28 @@ export default function CreateInvoiceDashboard() {
                 </div>
 
                 <div className={styles.selectWrap}>
-                  <select
-                    aria-label="Select typography"
-                    className={styles.selectInput}
+                  <CustomSelect
+                    id="typography-select"
+                    ariaLabel="Select typography"
                     value={fontPreset}
-                    onChange={(e) => {
-                      const preset = getInvoiceFontPreset(e.target.value);
+                    options={[
+                      { value: "studio", label: "Aclonica" },
+                      { value: "minimal", label: "Inter" },
+                      { value: "bold", label: "Archivo Black" },
+                      { value: "essential", label: "IBM Plex Sans" },
+                      { value: "editorial", label: "Playfair Display" },
+                      { value: "technical", label: "Space Grotesk" },
+                      { value: "classic", label: "Cormorant Garamond" },
+                      { value: "friendly", label: "Fraunces" },
+                    ]}
+                    open={openCustomSelect === "typography"}
+                    onToggle={() => setOpenCustomSelect((curr) => (curr === "typography" ? null : "typography"))}
+                    onClose={() => setOpenCustomSelect(null)}
+                    onSelect={(nextPreset) => {
+                      const preset = getInvoiceFontPreset(nextPreset);
                       setFontPreset(preset.id);
                     }}
-                  >
-                    <option value="studio">Aclonica</option>
-                    <option value="minimal">Inter</option>
-                    <option value="bold">Archivo Black</option>
-                    <option value="essential">IBM Plex Sans</option>
-                    <option value="editorial">Playfair Display</option>
-                    <option value="technical">Space Grotesk</option>
-                    <option value="classic">Cormorant Garamond</option>
-                    <option value="friendly">Fraunces</option>
-                  </select>
-                  <span className={styles.selectChevron}>⌵</span>
+                  />
                 </div>
 
                 <p className={styles.typeSubtext}>
@@ -2283,6 +2769,7 @@ export default function CreateInvoiceDashboard() {
             </div>
           </div>
           </fieldset>
+          )}
         </div>
       </main>
 

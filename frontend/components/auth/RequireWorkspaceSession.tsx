@@ -39,6 +39,12 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
     };
   }, [router]);
 
-  if (!checked) return null;
+  if (!checked) {
+    return (
+      <div className="dash-loading" role="status" style={{ minHeight: "100dvh" }}>
+        Restoring your session…
+      </div>
+    );
+  }
   return authorized ? children : null;
 }

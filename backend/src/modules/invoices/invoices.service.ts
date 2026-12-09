@@ -76,24 +76,6 @@ function toRateNumber(value?: Prisma.Decimal | number | null): number | undefine
   return new Prisma.Decimal(value).toNumber();
 }
 
-const allowedTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
-  DRAFT: [InvoiceStatus.SENT, InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
-  SENT: [
-    InvoiceStatus.VIEWED,
-    InvoiceStatus.PAID,
-    InvoiceStatus.OVERDUE,
-    InvoiceStatus.CANCELLED,
-  ],
-  VIEWED: [
-    InvoiceStatus.PAID,
-    InvoiceStatus.OVERDUE,
-    InvoiceStatus.CANCELLED,
-  ],
-  PAID: [],
-  OVERDUE: [InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
-  CANCELLED: [],
-};
-
 @Injectable()
 export class InvoicesService {
   constructor(
@@ -275,16 +257,6 @@ export class InvoicesService {
 
   async updateStatus(user: AuthenticatedUser, id: string, status: InvoiceStatus) {
     const current = await this.findOne(user, id);
-    if (status === InvoiceStatus.VIEWED) {
-      throw new BadRequestException(
-        `${status} is set only by public-view tracking`,
-      );
-    }
-    if (!allowedTransitions[current.status].includes(status)) {
-      throw new BadRequestException(
-        `Invoice cannot transition from ${current.status} to ${status}`,
-      );
-    }
 
     const now = new Date();
     const invoice = await this.prisma.$transaction(async (transaction) => {
@@ -294,10 +266,17 @@ export class InvoicesService {
           status,
           updatedById: user.userId,
           ...(status === InvoiceStatus.SENT && !current.sentAt ? { sentAt: now } : {}),
+          ...(status === InvoiceStatus.VIEWED && !current.viewedAt ? { viewedAt: now } : {}),
           ...(status === InvoiceStatus.PAID
-            ? { paidAt: now, balanceDue: new Prisma.Decimal(0) }
-            : {}),
-          ...(status === InvoiceStatus.CANCELLED ? { cancelledAt: now } : {}),
+            ? { paidAt: current.paidAt ?? now, balanceDue: new Prisma.Decimal(0) }
+            : current.status === InvoiceStatus.PAID
+              ? { paidAt: null, balanceDue: current.totalAmount.minus(current.depositPaid) }
+              : {}),
+          ...(status === InvoiceStatus.CANCELLED
+            ? { cancelledAt: current.cancelledAt ?? now }
+            : current.status === InvoiceStatus.CANCELLED
+              ? { cancelledAt: null }
+              : {}),
         },
         include: invoiceInclude,
       });

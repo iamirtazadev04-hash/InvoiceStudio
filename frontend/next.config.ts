@@ -34,7 +34,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
     return [
+      ...(apiBaseUrl?.startsWith("http")
+        ? [{ source: "/api/v1/:path*", destination: `${apiBaseUrl}/:path*` }]
+        : []),
       {
         source: "/__/auth/:path*",
         destination: "https://invoicestudio-b9ca9.firebaseapp.com/__/auth/:path*",

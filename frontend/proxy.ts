@@ -19,7 +19,7 @@ const PUBLIC_ROUTES = new Set([
   "/verify-email",
 ]);
 
-const AUTH_ONLY_ROUTES = new Set(["/login", "/logout"]);
+const AUTH_ONLY_ROUTES = new Set(["/logout"]);
 
 function isPublicRoute(pathname: string, search: string): boolean {
   if (pathname === "/create") {

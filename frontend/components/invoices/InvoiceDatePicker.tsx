@@ -10,13 +10,10 @@ interface InvoiceDatePickerProps {
   id: string;
   label: string;
   value: string;
-  displayValue: string;
   minIso?: string;
   onChange: (iso: string) => void;
   triggerClassName: string;
   labelClassName: string;
-  displayClassName: string;
-  placeholderClassName: string;
   iconClassName: string;
 }
 
@@ -29,6 +26,15 @@ function fromIso(value: string): Date | undefined {
   if (!isValidIsoDate(value)) return undefined;
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, month - 1, day);
+}
+
+function formatDisplayDate(date: Date | undefined): string {
+  if (!date) return "";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
 }
 
 const calendarClassNames = {
@@ -67,13 +73,10 @@ export default function InvoiceDatePicker({
   id,
   label,
   value,
-  displayValue,
   minIso,
   onChange,
   triggerClassName,
   labelClassName,
-  displayClassName,
-  placeholderClassName,
   iconClassName,
 }: InvoiceDatePickerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -117,14 +120,16 @@ export default function InvoiceDatePicker({
 
   const today = new Date();
   const todayIso = toIso(today);
+  const displayLabel = formatDisplayDate(selectedDate);
 
   return (
     <div className={styles.fieldGroup} ref={rootRef}>
-      <label id={`${id}-label`} className={labelClassName}>
+      <label id={`${id}-label`} htmlFor={id} className={labelClassName}>
         {label}
       </label>
       <div className={styles.pickerAnchor}>
         <button
+          id={id}
           type="button"
           className={triggerClassName}
           aria-labelledby={`${id}-label`}
@@ -133,8 +138,8 @@ export default function InvoiceDatePicker({
           aria-controls={`${id}-calendar`}
           onClick={() => setOpen((current) => !current)}
         >
-          <span className={value ? displayClassName : placeholderClassName}>
-            {displayValue}
+          <span className={displayLabel ? styles.dateValue : styles.datePlaceholder}>
+            {displayLabel || "Select date"}
           </span>
           <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={iconClassName} />
         </button>

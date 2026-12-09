@@ -37,8 +37,10 @@ type InvoicePreviewProps = {
   compact?: boolean;
   fitToViewport?: boolean;
   livePreviewOnly?: boolean;
+  hideToolbar?: boolean;
   onExpand?: () => void;
   sectionClassName?: string;
+  viewportClassName?: string;
   taxLabel?: string;
   workspaceInitials?: string;
   onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
@@ -438,8 +440,10 @@ export default function InvoicePreview({
   compact = false,
   fitToViewport = false,
   livePreviewOnly = false,
+  hideToolbar = false,
   onExpand,
   sectionClassName,
+  viewportClassName,
   taxLabel,
   workspaceInitials,
   onSendEmail,
@@ -718,88 +722,92 @@ export default function InvoicePreview({
       aria-labelledby={compact ? undefined : "invoice-preview-title"}
       aria-label={compact ? (livePreviewOnly ? "Live invoice preview" : `Invoice ${displayValue(preview.invoiceNumber)} preview`) : undefined}
     >
-      <div className={styles.previewToolbar}>
-        {livePreviewOnly ? (
-          <>
-            <h2>Live Preview</h2>
-            <div className={styles.previewActions}>
-              {onExpand && !fitToViewport ? (
-                <button
-                  className={styles.previewIconButton}
-                  type="button"
-                  aria-label="Expand live preview"
-                  title="Expand live preview"
-                  onClick={onExpand}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
-                  </svg>
-                </button>
-              ) : null}
-              <button
-                className={styles.previewIconButton}
-                type="button"
-                aria-label="Download PDF"
-                title="Download PDF"
-                onClick={handleDownloadPdf}
-                disabled={isPdfActionBusy}
-                aria-busy={isPdfActionBusy}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4" />
-                </svg>
-              </button>
-              <button
-                className={styles.previewIconButton}
-                type="button"
-                aria-label="Print invoice"
-                title="Print invoice"
-                onClick={handlePrint}
-                disabled={printState === "preparing"}
-                aria-busy={printState === "preparing"}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
-                </svg>
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
-              <h2 id={compact ? undefined : "invoice-preview-title"}>A4 invoice</h2>
-            </div>
-            <div className={styles.previewActions}>
-              <button
-                className={styles.printButton}
-                type="button"
-                onClick={handleDownloadPdf}
-                disabled={isPdfActionBusy}
-                aria-busy={isPdfActionBusy}
-              >
-                {pdfExportState === "preparing" || (isPdfActionBusy && pdfExportState === "idle")
-                  ? "Preparing…"
-                  : pdfExportState === "exporting"
-                    ? "Generating PDF…"
-                    : "Download PDF"}
-              </button>
-              <button
-                className={styles.secondaryButton}
-                type="button"
-                onClick={handlePrint}
-                disabled={printState === "preparing"}
-                aria-busy={printState === "preparing"}
-              >
-                {printState === "preparing" ? "Preparing…" : "Print"}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-      <p className={styles.printInstructions}>
-        Download the rendered invoice directly, or use Print to open your browser’s print dialog.
-      </p>
+      {!hideToolbar ? (
+        <>
+          <div className={styles.previewToolbar}>
+            {livePreviewOnly ? (
+              <>
+                <h2>Live Preview</h2>
+                <div className={styles.previewActions}>
+                  {onExpand && !fitToViewport ? (
+                    <button
+                      className={styles.previewIconButton}
+                      type="button"
+                      aria-label="Expand live preview"
+                      title="Expand live preview"
+                      onClick={onExpand}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+                      </svg>
+                    </button>
+                  ) : null}
+                  <button
+                    className={styles.previewIconButton}
+                    type="button"
+                    aria-label="Download PDF"
+                    title="Download PDF"
+                    onClick={handleDownloadPdf}
+                    disabled={isPdfActionBusy}
+                    aria-busy={isPdfActionBusy}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v4h14v-4" />
+                    </svg>
+                  </button>
+                  <button
+                    className={styles.previewIconButton}
+                    type="button"
+                    aria-label="Print invoice"
+                    title="Print invoice"
+                    onClick={handlePrint}
+                    disabled={printState === "preparing"}
+                    aria-busy={printState === "preparing"}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+                    </svg>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <p className={styles.eyebrow}>DOCUMENT PREVIEW</p>
+                  <h2 id={compact ? undefined : "invoice-preview-title"}>A4 invoice</h2>
+                </div>
+                <div className={styles.previewActions}>
+                  <button
+                    className={styles.printButton}
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={isPdfActionBusy}
+                    aria-busy={isPdfActionBusy}
+                  >
+                    {pdfExportState === "preparing" || (isPdfActionBusy && pdfExportState === "idle")
+                      ? "Preparing…"
+                      : pdfExportState === "exporting"
+                        ? "Generating PDF…"
+                        : "Download PDF"}
+                  </button>
+                  <button
+                    className={styles.secondaryButton}
+                    type="button"
+                    onClick={handlePrint}
+                    disabled={printState === "preparing"}
+                    aria-busy={printState === "preparing"}
+                  >
+                    {printState === "preparing" ? "Preparing…" : "Print"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+          <p className={styles.printInstructions}>
+            Download the rendered invoice directly, or use Print to open your browser’s print dialog.
+          </p>
+        </>
+      ) : null}
       {showShareActions ? (
         <InvoiceShareActions
           invoice={invoice}
@@ -834,7 +842,7 @@ export default function InvoicePreview({
       </p>
 
       <div
-        className={`${styles.previewViewport}${compact && selectedTemplate === "minimal" ? ` ${styles.minimalPreviewViewport}` : ""}${compact && selectedTemplate === "studio" ? ` ${styles.studioPreviewViewport}` : ""}${compact && selectedTemplate === "essential" ? ` ${styles.essentialPreviewViewport}` : ""}${compact && selectedTemplate === "executive" ? ` ${styles.executivePreviewViewport}` : ""}`}
+        className={`${styles.previewViewport}${compact && selectedTemplate === "minimal" ? ` ${styles.minimalPreviewViewport}` : ""}${compact && selectedTemplate === "studio" ? ` ${styles.studioPreviewViewport}` : ""}${compact && selectedTemplate === "essential" ? ` ${styles.essentialPreviewViewport}` : ""}${compact && selectedTemplate === "executive" ? ` ${styles.executivePreviewViewport}` : ""}${viewportClassName ? ` ${viewportClassName}` : ""}`}
         ref={compact ? compactViewportRef : undefined}
       >
         <div>

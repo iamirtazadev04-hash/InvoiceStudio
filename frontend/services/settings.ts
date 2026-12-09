@@ -1,9 +1,7 @@
 import { clearAuthSession, restoreAuthSession } from "../lib/auth/auth-api";
 import { cachedRequest, invalidateRequestCache } from "../lib/api/request-cache";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"
-).replace(/\/+$/, "");
+const API_BASE_URL = "/api/v1";
 
 export interface WorkspaceSettingsData {
   businessName?: string | null;
