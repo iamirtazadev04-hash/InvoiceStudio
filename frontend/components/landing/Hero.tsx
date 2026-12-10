@@ -146,11 +146,6 @@ export default function Hero() {
     [0, 1],
     reduceMotion ? [0, 0] : [0, -28],
   );
-  const parallaxRotateX = useTransform(
-    easedScrollProgress,
-    [0, 1],
-    reduceMotion ? [0, 0] : [0, 1.8],
-  );
 
   return (
     <section
@@ -170,11 +165,9 @@ export default function Hero() {
       <div className="hero-composition">
         <motion.div
           className="hero-parallax-layer"
-          style={{
-            y: parallaxY,
-            rotateX: parallaxRotateX,
-            transformPerspective: 1100,
-          }}
+          // Vertical drift only: tilting this layer pushes the outer cards past
+          // the navbar edges.
+          style={{ y: parallaxY }}
           aria-hidden="true"
         >
           <DeliveryCard type="email" delay={0.25} reduceMotion={reduceMotion} />

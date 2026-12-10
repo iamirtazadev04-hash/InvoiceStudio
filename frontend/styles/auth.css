@@ -678,89 +678,13 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: clamp(32px, 4.3vw, 62px);
-  padding-top: clamp(48px, 6vh, 76px);
+  padding: 8px clamp(32px, 4.3vw, 61px) 0;
   box-sizing: border-box;
-  background-color: #161411;
-  background-image:
-    radial-gradient(
-      ellipse 31% 36% at 2% 5%,
-      rgba(166, 148, 120, 0.96) 0%,
-      rgba(136, 120, 96, 0.72) 48%,
-      rgba(74, 65, 51, 0.24) 80%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 31% 36% at 98% 5%,
-      rgba(166, 148, 120, 0.96) 0%,
-      rgba(136, 120, 96, 0.72) 48%,
-      rgba(74, 65, 51, 0.24) 80%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 31% 36% at 2% 95%,
-      rgba(166, 148, 120, 0.96) 0%,
-      rgba(136, 120, 96, 0.72) 48%,
-      rgba(74, 65, 51, 0.24) 80%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 31% 36% at 98% 95%,
-      rgba(166, 148, 120, 0.96) 0%,
-      rgba(136, 120, 96, 0.72) 48%,
-      rgba(74, 65, 51, 0.24) 80%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 62% 16% at 50% 0%,
-      rgba(166, 148, 122, 0.96) 0%,
-      rgba(128, 113, 90, 0.64) 56%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 62% 16% at 50% 100%,
-      rgba(166, 148, 122, 0.96) 0%,
-      rgba(128, 113, 90, 0.64) 56%,
-      transparent 100%
-    );
-}
-
-/* Smooth round velvet dark center oval over inner columns */
-.auth-showcase::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 46% 39% at 50% 50%,
-    rgba(22, 20, 17, 0.98) 0%,
-    rgba(22, 20, 17, 0.94) 52%,
-    rgba(22, 20, 17, 0.62) 78%,
-    rgba(22, 20, 17, 0) 100%
-  );
-}
-
-/* 7 crisp matte glass columns with clean step at column boundary and zero mid-pane streaks */
-.auth-showcase::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(15, 14, 12, 0.16) 0,
-    rgba(29, 28, 24, 0.08) calc(100% / 7 * 0.48),
-    rgba(196, 178, 150, 0.08) calc(100% / 7 * 0.995),
-    rgba(15, 14, 12, 0.16) calc(100% / 7)
-  );
-  mix-blend-mode: overlay;
+  /* Fluted-glass backdrop, taken from the design. */
+  background: #171513 url("/images/auth-glass.webp") center / 100% 100% no-repeat;
 }
 
 .auth-highlight {
-  position: relative;
-  z-index: 2;
   width: min(100%, 592px);
   color: #fff;
   font-family: var(--body, "Archivo", Arial, sans-serif);
@@ -768,34 +692,31 @@
 
 .auth-highlight-viewport {
   position: relative;
-  min-height: 260px;
+  min-height: 216px;
   overflow: hidden;
 }
 
 .auth-highlight-slide {
   width: 100%;
-  padding: 2px 0;
 }
 
 .auth-highlight h2 {
-  max-width: 592px;
+  position: relative;
+  top: 4px;
   margin: 0;
   color: #fff;
   font-family: var(--display, "Aclonica", Georgia, serif);
-  font-size: clamp(23px, 1.98vw, 28.5px);
+  font-size: clamp(23px, 2.06vw, 30px);
   font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.5;
+  line-height: 44px;
   text-align: left;
-  text-wrap: pretty;
 }
 
 .auth-highlight-description {
-  max-width: 562px;
-  margin: 16px 0 0;
-  color: rgba(255, 255, 255, 0.9);
-  font-family: var(--body, "Archivo", Arial, sans-serif);
-  font-size: 15.5px;
+  max-width: 575px;
+  margin: 7px 0 0;
+  color: #fff;
+  font-size: 16px;
   font-weight: 400;
   line-height: 24px;
 }
@@ -803,8 +724,8 @@
 .auth-highlight-author {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 30px;
+  gap: 16px;
+  margin-top: 26px;
 }
 
 .auth-highlight-avatar {
@@ -815,101 +736,29 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #b29c77;
+  background: #b69c73;
   color: #fff;
   font-family: var(--display, "Aclonica", Georgia, serif);
   font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
 }
 
 .auth-highlight-author-copy strong,
 .auth-highlight-author-copy small {
   display: block;
+  line-height: 1.4;
 }
 
 .auth-highlight-author-copy strong {
   color: #fff;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 1.4;
 }
 
 .auth-highlight-author-copy small {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy strong {
-  color: #fff;
+  color: #f1eef6;
+  margin-top: 2px;
   font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy small {
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 14px;
   font-weight: 400;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy strong {
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy small {
-  color: #b8aea1;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy strong {
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy small {
-  color: #b8aea1;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy strong {
-  color: #fff;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy small {
-  color: #b8aea1;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-.auth-highlight-author-copy strong {
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.auth-highlight-author-copy small {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
 }
 
 .auth-logout-actions {

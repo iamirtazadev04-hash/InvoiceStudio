@@ -4572,7 +4572,6 @@ button:focus-visible {
     top: 20px;
     left: auto;
     transform: none;
-    width: min(1280px, calc(100% - 48px));
     height: 68px;
     margin: 20px auto 0;
   }
@@ -4652,33 +4651,39 @@ button:focus-visible {
     pointer-events: none;
   }
 
-  /* Floating Cards positioning within the unified 500px hero composition */
+  /* Floating cards sit exactly on the navbar's left and right edges. */
+  .hero-delivery-email,
+  .hero-invoice-light {
+    left: calc((100% - var(--page-width)) / 2);
+    right: auto;
+    transform-origin: left center;
+  }
+
+  .hero-invoice-cream,
+  .hero-delivery-whatsapp {
+    right: calc((100% - var(--page-width)) / 2);
+    left: auto;
+    transform-origin: right center;
+  }
+
   .hero-delivery-email {
     top: 32px;
-    left: clamp(20px, 4.5vw, 90px);
-    right: auto;
     bottom: auto;
   }
 
   .hero-invoice-light {
-    bottom: 24px;
     top: auto;
-    left: clamp(24px, 5.5vw, 100px);
-    right: auto;
+    bottom: 24px;
   }
 
   .hero-invoice-cream {
     top: 24px;
-    right: clamp(24px, 5.5vw, 100px);
-    left: auto;
     bottom: auto;
   }
 
   .hero-delivery-whatsapp {
-    bottom: 32px;
-    right: clamp(20px, 4.5vw, 90px);
-    left: auto;
     top: auto;
+    bottom: 32px;
   }
 }
 
@@ -4692,23 +4697,8 @@ button:focus-visible {
   .hero-delivery {
     scale: 0.84;
   }
-
-  .hero-delivery-email {
-    left: 12px;
-  }
-
-  .hero-invoice-light {
-    left: 12px;
-  }
-
-  .hero-invoice-cream {
-    right: clamp(36px, 3.5vw, 48px);
-  }
-
-  .hero-delivery-whatsapp {
-    right: clamp(36px, 3.5vw, 48px);
-  }
 }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -4799,6 +4789,109 @@ html.lenis body {
   pointer-events: none;
 }
 
+/* ------------------------------------------------------------------
+   One page width: the navbar and every landing section share the same
+   left and right edges.
+   ------------------------------------------------------------------ */
+.landing-frame {
+  --page-width: calc(100% - 32px);
+}
 
+@media (min-width: 761px) {
+  .landing-frame {
+    --page-width: calc(100% - 48px);
+  }
+}
 
+@media (min-width: 1281px) {
+  .landing-frame {
+    --page-width: calc(min(1440px, 100%) - 2 * clamp(20px, 4.5vw, 90px));
+  }
 
+  .landing-frame .faq-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.landing-frame .landing-header,
+.landing-frame .builder-section,
+.landing-frame .pillars-section,
+.landing-frame .one-invoice-section,
+.landing-frame .faq-section,
+.landing-frame .cta-section,
+.landing-frame .landing-footer {
+  box-sizing: border-box;
+  width: var(--page-width);
+  max-width: none;
+  margin-inline: auto;
+}
+
+.landing-frame .stats-section {
+  box-sizing: border-box;
+  padding-inline: calc((100% - var(--page-width)) / 2);
+}
+
+@media (max-width: 760px) {
+  .landing-frame .hero-invoice-light {
+    left: 16px;
+  }
+
+  .landing-frame .hero-invoice-cream {
+    right: 16px;
+  }
+}
+
+/* The builder mockup ends on the same right edge, and shrinks rather than
+   being cut off on narrow laptops. */
+.landing-frame .builder-section > * {
+  min-width: 0;
+}
+
+.landing-frame .builder-mockup-stage {
+  padding-inline: 0;
+}
+
+.landing-frame .builder-badge-top {
+  left: 0;
+}
+
+.landing-frame .builder-badge-bottom {
+  right: 0;
+}
+
+@media (min-width: 761px) and (max-width: 1200px) {
+  .landing-frame .builder-workspace {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .landing-frame .builder-preview-pane {
+    min-width: 0;
+    padding-inline: 12px;
+  }
+}
+
+/* Stats strip: first and last captions start and end on the page edges. */
+@media (min-width: 761px) {
+  .landing-frame .stats-item:first-child {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .landing-frame .stats-item:last-child {
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+
+  .landing-frame .stats-item:first-child > * {
+    text-align: left;
+  }
+
+  .landing-frame .stats-item:last-child > * {
+    text-align: right;
+  }
+
+  .landing-frame .stats-item > strong,
+  .landing-frame .stats-item > span {
+    transform: none;
+  }
+}
