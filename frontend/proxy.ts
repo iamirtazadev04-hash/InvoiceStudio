@@ -38,13 +38,6 @@ export function proxy(request: NextRequest) {
   const refreshCookie = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
   const isAuthenticated = Boolean(sessionMarker) || Boolean(refreshCookie);
 
-  if (pathname === "/signup" && isAuthenticated) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
-
   if (isAuthOnlyRoute(pathname) && isAuthenticated) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
