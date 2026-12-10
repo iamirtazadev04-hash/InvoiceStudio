@@ -12,21 +12,47 @@ import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import TemplateInvoicePreview from "./TemplateInvoicePreview";
+import GalleryInvoicePreview from "./GalleryInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
-import { isInvoiceTemplateId, type InvoiceTemplateId } from "../../lib/invoice/theme";
+import {
+  DEFAULT_GALLERY_TEMPLATE_ID,
+  GALLERY_LAYOUTS,
+  GALLERY_THEMES,
+  type GalleryLayout,
+} from "../../lib/invoice/galleryTemplates";
+import { readPreferences } from "../../lib/settings/preferences";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 interface TemplateItem {
-  id: InvoiceTemplateId;
+  id: string;
   name: string;
-  description: string;
-  highlighted?: boolean;
-  accent?: string;
+  layout: GalleryLayout;
+  style: string;
+  primary: string;
+  secondary: string;
+  font: string;
 }
 
-const TEMPLATES: TemplateItem[] = [];
+const TEMPLATES: TemplateItem[] = GALLERY_LAYOUTS.flatMap((layout) =>
+  GALLERY_THEMES.map((theme) => ({
+    id: `gallery-${layout.id}-${theme.slug}`,
+    name: theme.name,
+    layout: layout.id,
+    style: layout.style,
+    primary: theme.primary,
+    secondary: theme.secondary,
+    font: theme.font,
+  })),
+);
+
+type Tab = "all" | GalleryLayout | "recent";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "all", label: "All Templates" },
+  ...GALLERY_LAYOUTS.map((layout) => ({ id: layout.id, label: layout.style })),
+  { id: "recent", label: "Recently Used" },
+];
 
 export default function TemplatesDashboard() {
   const router = useRouter();
@@ -45,7 +71,7 @@ export default function TemplatesDashboard() {
   const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<"all" | "recent">("all");
+  const [activeTab, setActiveTab] = useState<Tab>("all");
   const [templateSearch, setTemplateSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [showBrandingModal, setShowBrandingModal] = useState(false);
@@ -60,6 +86,12 @@ export default function TemplatesDashboard() {
   const [recentTemplates, setRecentTemplates] = useState<TemplateItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState<string>();
+  const [defaultTemplateId, setDefaultTemplateId] = useState(DEFAULT_GALLERY_TEMPLATE_ID);
+
+  useEffect(() => {
+    const chosen = readPreferences(organizationId ?? "").templateKey;
+    setDefaultTemplateId(chosen || DEFAULT_GALLERY_TEMPLATE_ID);
+  }, [organizationId]);
 
   useEffect(() => {
     let active = true;
@@ -118,12 +150,12 @@ export default function TemplatesDashboard() {
           return rightCreated - leftCreated;
         });
         for (const invoice of mostRecentInvoices) {
-          const key = invoice.templateKey || "classic";
-          const template = isInvoiceTemplateId(key) ? byId.get(key) : undefined;
+          const key = invoice.templateKey || DEFAULT_GALLERY_TEMPLATE_ID;
+          const template = byId.get(key);
           if (template && !seen.has(key)) {
             seen.add(key);
             used.push(template);
-            if (used.length === 3) break;
+            if (used.length === 4) break;
           }
         }
         setRecentTemplates(used);
@@ -176,12 +208,19 @@ export default function TemplatesDashboard() {
     setShowBrandingModal(false);
   }
 
-  const displayedTemplates = activeTab === "all" ? TEMPLATES : recentTemplates;
-  const filteredTemplates = displayedTemplates.filter((template) =>
-    `${template.name} ${template.description}`
-      .toLowerCase()
-      .includes(templateSearch.trim().toLowerCase()),
+  const query = templateSearch.trim().toLowerCase();
+  const filteredTemplates = (activeTab === "recent" ? recentTemplates : TEMPLATES).filter(
+    (template) =>
+      (activeTab === "all" || activeTab === "recent" || template.layout === activeTab)
+      && `${template.style} ${template.name}`.toLowerCase().includes(query),
   );
+  // "All" is split by type; the other tabs are a single grid.
+  const groups = activeTab === "all"
+    ? GALLERY_LAYOUTS.map((layout) => ({
+        title: layout.style,
+        templates: filteredTemplates.filter((template) => template.layout === layout.id),
+      })).filter((group) => group.templates.length > 0)
+    : [{ title: "", templates: filteredTemplates }];
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -278,92 +317,57 @@ export default function TemplatesDashboard() {
             </button>
           </div>
 
-          {/* Filter Tabs */}
-          <div className={styles.tabsBar}>
-            <button
-              type="button"
-              className={`${styles.tabBtn} ${
-                activeTab === "all" ? styles.tabBtnActive : ""
-              }`}
-              onClick={() => setActiveTab("all")}
-            >
-              All Templates
-            </button>
-            <button
-              type="button"
-              className={`${styles.tabBtn} ${
-                activeTab === "recent" ? styles.tabBtnActive : ""
-              }`}
-              onClick={() => setActiveTab("recent")}
-            >
-              Recently Used
-            </button>
+          {/* Type tabs */}
+          <div className={styles.tabsBar} role="group" aria-label="Template type">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ""}`}
+                aria-pressed={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {/* Templates Grid (2 rows x 3 columns) */}
           {activeTab === "recent" && recentLoading ? (
-            <div className={styles.templateGallery} role="status" aria-label="Loading recently used templates">
-              <div className={styles.templateRow}>
-                {Array.from({ length: 3 }, (_, idx) => (
-                  <div key={`tpl-skeleton-${idx}`} className={styles.templateCard} aria-hidden="true">
-                    <div className={styles.previewCanvas}>
-                      <Skeleton width="100%" height="100%" radius={12} />
-                    </div>
-                    <div className={styles.cardInfo}>
-                      <Skeleton width="55%" height={18} />
-                      <Skeleton width="88%" height={12} />
-                      <Skeleton width="38%" height={12} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div role="status" aria-label="Loading recently used templates">
+              <Skeleton width="100%" height={220} radius={12} />
             </div>
           ) : activeTab === "recent" && recentTemplates.length === 0 ? (
             <p role="status">{recentError ? `Could not load recent templates: ${recentError}` : "No recently used templates yet."}</p>
           ) : filteredTemplates.length === 0 ? (
-            <p className={styles.emptyTemplates} role="status">
-              {templateSearch ? "No templates match your search." : "No templates to show."}
-            </p>
+            <p className={styles.emptyTemplates} role="status">No templates match your search.</p>
           ) : (
-            <div className={styles.templateGallery}>
-              {Array.from(
-                { length: Math.ceil(filteredTemplates.length / 3) },
-                (_, rowIndex) => (
-                  <div className={styles.templateRow} key={`template-row-${rowIndex}`}>
-                    {filteredTemplates
-                      .slice(rowIndex * 3, rowIndex * 3 + 3)
-                      .map((template) => (
-                        <Link
-                          key={template.id}
-                          href={`/create?template=${template.id}`}
-                          className={`${styles.templateCard} ${
-                            template.highlighted ? styles.templateCardHighlighted : ""
-                          }`}
-                        >
-                          {/* Render the same prebuilt invoice design used by the editor and PDF. */}
-                          <div className={styles.previewCanvas}>
-                            <TemplateInvoicePreview
-                              templateId={template.id}
-                              workspaceName={workspaceName}
-                              brandTagline={brandTagline}
-                              workspaceInitials={workspaceInfo.initials}
-                              accentColor={template.accent}
-                            />
-                          </div>
-                          {/* Card Info Below Preview */}
-                          <div className={styles.cardInfo}>
-                            <h3 className={styles.cardTitle}>{template.name}</h3>
-                            <p className={styles.cardDesc}>{template.description}</p>
-                            <span className={styles.useLink}>
-                              <span>Use template</span>
-                              <span aria-hidden="true">→</span>
-                            </span>
-                          </div>
-                        </Link>
-                      ))}
+            <div className={styles.typeGroups}>
+              {groups.map((group) => (
+                <section key={group.title || activeTab}>
+                  {group.title ? <h2 className={styles.typeHeading}>{group.title}</h2> : null}
+                  <div className={styles.thumbGrid}>
+                    {group.templates.map((template) => (
+                      <Link
+                        key={template.id}
+                        href={`/create?template=${template.id}`}
+                        aria-label={`Use the ${template.style} ${template.name} template`}
+                        className={`${styles.thumbCard} ${template.id === defaultTemplateId ? styles.thumbCardCurrent : ""}`}
+                      >
+                        <span className={styles.thumb}>
+                          <GalleryInvoicePreview
+                            layout={template.layout}
+                            primaryColor={template.primary}
+                            secondaryColor={template.secondary}
+                            fontFamily={template.font}
+                            decorative
+                          />
+                        </span>
+                        <span>{activeTab === "recent" ? `${template.style} · ${template.name}` : template.name}</span>
+                      </Link>
+                    ))}
                   </div>
-                ),
-              )}
+                </section>
+              ))}
             </div>
           )}
         </div>
@@ -401,7 +405,7 @@ export default function TemplatesDashboard() {
               Customize Branding
             </h3>
             <p style={{ margin: "0 0 20px", fontSize: "13px", color: "var(--dash-dim)" }}>
-              Workspace name changes are saved and shown in these template previews.
+              Workspace name and tagline changes are saved and shown on your invoices.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>

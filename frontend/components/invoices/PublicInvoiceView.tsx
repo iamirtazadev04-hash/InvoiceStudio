@@ -142,6 +142,11 @@ function buildPreview(data: PublicInvoiceDetail): {
 export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
   const [data, setData] = useState<PublicInvoiceDetail | null>(null);
   const [error, setError] = useState("");
+  const [openPdf, setOpenPdf] = useState(false);
+
+  useEffect(() => {
+    setOpenPdf(new URLSearchParams(window.location.search).get("pdf") === "1");
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -207,6 +212,7 @@ export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
         invoice={preview.invoice}
         calculation={preview.calculation}
         previewModel={preview.model}
+        autoOpenPdf={openPdf}
         bankDetails={data.bankDetails}
         showShareActions={false}
         taxLabel="Tax"

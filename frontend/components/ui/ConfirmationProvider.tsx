@@ -91,16 +91,21 @@ export default function ConfirmationProvider({ children }: PropsWithChildren) {
               if (event.key === "Escape") settle(false);
             }}
           >
-            <button
-              type="button"
-              className={styles.close}
-              aria-label="Close confirmation"
-              onClick={() => settle(false)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <path d="m6 6 12 12M18 6 6 18" />
-              </svg>
-            </button>
+            <div className={styles.header}>
+              <span className={styles.heading} aria-hidden="true">
+                {pending.titleLead ? `${pending.titleLead}${pending.titleAccent ?? ""}` : pending.title ?? "Are you sure?"}
+              </span>
+              <button
+                type="button"
+                className={styles.close}
+                aria-label="Close confirmation"
+                onClick={() => settle(false)}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
             <div className={styles.content}>
               <span className={styles.mark} aria-hidden="true">
                 <span className={styles.markInner}>
@@ -132,7 +137,7 @@ export default function ConfirmationProvider({ children }: PropsWithChildren) {
               </span>
               <div className={styles.copy}>
                 <h2 id="confirmation-title">
-                  {pending.titleLead ? <>{pending.titleLead}<span>{pending.titleAccent}</span></> : pending.title ?? "Are you sure?"}
+                  {pending.titleLead ? `${pending.titleLead}${pending.titleAccent ?? ""}` : pending.title ?? "Are you sure?"}
                 </h2>
                 <p id="confirmation-message">
                   {pending.messageLead ? <>{pending.messageLead}<strong>{pending.messageAccent}</strong>{pending.messageTail}</> : pending.message}

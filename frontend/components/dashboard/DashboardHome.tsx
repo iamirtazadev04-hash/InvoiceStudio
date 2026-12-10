@@ -21,6 +21,7 @@ import type { InvoiceStatus } from "../../lib/dashboard/types";
 import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
+import SendInvoiceModal from "../invoices/SendInvoiceModal";
 import NotificationBell from "../notifications/NotificationBell";
 import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
@@ -52,7 +53,6 @@ type StatusFilter = (typeof statusFilters)[number]["value"];
 const selectableInvoiceStatuses: InvoiceStatus[] = [
   "DRAFT",
   "SENT",
-  "VIEWED",
   "PAID",
   "OVERDUE",
   "CANCELLED",
@@ -179,6 +179,7 @@ export default function DashboardHome() {
   } = useWorkspaceSidebarState();
   const showToast = useToast();
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
+  const [sendInvoice, setSendInvoice] = useState<InvoiceSummary | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const sidebarReadyRef = useRef(false);
@@ -285,7 +286,7 @@ export default function DashboardHome() {
 function canTransition(from: InvoiceStatus, to: InvoiceStatus): boolean {
   const valid: Record<InvoiceStatus, InvoiceStatus[]> = {
     DRAFT: ["SENT", "CANCELLED"],
-    SENT: ["VIEWED", "PAID", "OVERDUE", "CANCELLED"],
+    SENT: ["PAID", "OVERDUE", "CANCELLED"],
     VIEWED: ["PAID", "OVERDUE", "CANCELLED"],
     OVERDUE: ["PAID", "CANCELLED"],
     PAID: [],
@@ -406,30 +407,6 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
     } catch {}
     setOpenMenuInvoiceId(null);
     showToast("Invoice deleted successfully.", { type: "success", duration: 4800 });
-  }
-
-  function handleShareWhatsApp(invoice: InvoiceSummary) {
-    setOpenMenuInvoiceId(null);
-    const invoiceLink = `${window.location.origin}/create?id=${encodeURIComponent(invoice.id)}`;
-    const message = [
-      `Hello ${invoice.clientName},`,
-      "",
-      `Here is invoice *${invoice.invoiceNumber}* for ${amount(invoice.totalAmount, invoice.currency)}.`,
-      `Due date: ${date(invoice.dueAt)}`,
-      `View invoice: ${invoiceLink}`,
-      "",
-      "Please review it and let me know if you have any questions.",
-    ].join("\n");
-    const text = encodeURIComponent(message);
-    const phoneDigits = invoice.clientPhone?.replace(/[^\d]/g, "") ?? "";
-    const url = phoneDigits
-      ? `https://wa.me/${phoneDigits}?text=${text}`
-      : `https://wa.me/?text=${text}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-    showToast(
-      "WhatsApp opened. No PDF is attached; review and send the message manually.",
-      { type: "info", duration: 4800 },
-    );
   }
 
   function handleViewInvoice(invoice: InvoiceSummary) {
@@ -1155,12 +1132,15 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               type="button"
                               className="dash-dropdown-item"
                               role="menuitem"
-                              onClick={() => handleShareWhatsApp(invoice)}
+                              onClick={() => {
+                                setOpenMenuInvoiceId(null);
+                                setSendInvoice(invoice);
+                              }}
                             >
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                               </svg>
-                              <span>Send via WhatsApp</span>
+                              <span>Send Invoice</span>
                             </button>
 
                             {invoice.status === "DRAFT" && (
@@ -1247,6 +1227,19 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
           <div className="dash-anchor" id="help" />
         </main>
       </div>
+
+      {sendInvoice ? (
+        <SendInvoiceModal
+          invoice={sendInvoice}
+          senderName={workspaceName || "Your business"}
+          amount={amount(sendInvoice.balanceDue, sendInvoice.currency)}
+          dueDate={date(sendInvoice.dueAt)}
+          onClose={() => setSendInvoice(null)}
+          onSent={(id) =>
+            setInvoices((current) => current.map((item) => (item.id === id ? { ...item, status: "SENT" } : item)))
+          }
+        />
+      ) : null}
     </div>
   );
 }

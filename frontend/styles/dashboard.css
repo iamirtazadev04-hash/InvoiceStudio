@@ -623,7 +623,6 @@
   display: flex;
   box-sizing: border-box;
   width: auto;
-  max-width: 240px;
   height: 41px;
   flex: none;
   align-items: center;
@@ -633,7 +632,6 @@
   border-radius: 66px;
   background: var(--dash-card);
   color: var(--dash-muted);
-  overflow: hidden;
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
@@ -649,9 +647,6 @@
 }
 
 .dash-account > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

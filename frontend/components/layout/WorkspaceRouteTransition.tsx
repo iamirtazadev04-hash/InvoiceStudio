@@ -54,13 +54,12 @@ export default function WorkspaceRouteTransition({
       gsap.killTweensOf(targets);
       gsap.fromTo(
         targets,
-        { autoAlpha: 0, y: 8 },
+        { opacity: 0.6 },
         {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.28,
-          ease: "power3.out",
-          clearProps: "opacity,visibility,transform",
+          opacity: 1,
+          duration: 0.18,
+          ease: "power1.out",
+          clearProps: "opacity",
         },
       );
     },

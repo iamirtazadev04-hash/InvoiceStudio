@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./SettingsDashboard.module.css";
+import ui from "./SettingsContent.module.css";
+import { COUNTRIES } from "../../lib/countries";
+import { GALLERY_LAYOUTS, GALLERY_THEMES, DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
+import {
+  DEFAULT_PREFERENCES,
+  readPreferences,
+  writePreferences,
+  type LocalPreferences,
+} from "../../lib/settings/preferences";
 import {
   fetchUserProfile,
   updateOrganizationName,
@@ -25,7 +34,7 @@ import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
 import { useToast } from "../ui/ToastProvider";
 
-type SettingsForm = {
+type SettingsForm = LocalPreferences & {
   businessName: string;
   businessEmail: string;
   phone: string;
@@ -38,6 +47,7 @@ type SettingsForm = {
 };
 
 const EMPTY_FORM: SettingsForm = {
+  ...DEFAULT_PREFERENCES,
   businessName: "",
   businessEmail: "",
   phone: "",
@@ -48,6 +58,61 @@ const EMPTY_FORM: SettingsForm = {
   invoicePrefix: "",
   defaultNotes: "",
 };
+
+const DATE_FORMATS = ["MMM DD, YYYY", "DD MMM YYYY", "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD"];
+const PAYMENT_TERMS = ["Due on receipt", "Net 14 days", "Net 30 days", "Net 60 days"];
+const TIME_ZONES = [
+  ["America/Los_Angeles", "Pacific Time (UTC−08:00)"],
+  ["America/Denver", "Mountain Time (UTC−07:00)"],
+  ["America/Chicago", "Central Time (UTC−06:00)"],
+  ["America/New_York", "Eastern Time (UTC−05:00)"],
+  ["America/Sao_Paulo", "Brasilia Time (UTC−03:00)"],
+  ["Europe/London", "London (UTC+00:00)"],
+  ["Europe/Berlin", "Central European Time (UTC+01:00)"],
+  ["Africa/Johannesburg", "South Africa Time (UTC+02:00)"],
+  ["Asia/Riyadh", "Arabia Time (UTC+03:00)"],
+  ["Asia/Dubai", "Gulf Time (UTC+04:00)"],
+  ["Asia/Karachi", "Pakistan Time (UTC+05:00)"],
+  ["Asia/Kolkata", "India Time (UTC+05:30)"],
+  ["Asia/Singapore", "Singapore Time (UTC+08:00)"],
+  ["Asia/Tokyo", "Japan Time (UTC+09:00)"],
+  ["Australia/Sydney", "Sydney (UTC+10:00)"],
+] as const;
+const TEMPLATE_OPTIONS = GALLERY_LAYOUTS.flatMap((layout) =>
+  GALLERY_THEMES.map((theme) => ({ id: `gallery-${layout.id}-${theme.slug}`, label: `${layout.style} · ${theme.name}` })),
+);
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+/** The country whose calling code starts the number, preferring the one already chosen. */
+function countryForPhone(phone: string, current: string): string {
+  const compact = phone.replace(/[^\d+]/g, "");
+  if (!compact.startsWith("+")) return current;
+  const matches = COUNTRIES.filter((country) => compact.startsWith(country.dialCode)).sort(
+    (a, b) => b.dialCode.length - a.dialCode.length || Number(b.iso2 === "US") - Number(a.iso2 === "US"),
+  );
+  if (!matches.length) return current;
+  const sameCode = matches.filter((country) => country.dialCode === matches[0].dialCode);
+  return sameCode.some((country) => country.iso2 === current) ? current : matches[0].iso2;
+}
+
+/** Crops the picture to a small square so it fits in browser storage. */
+async function readSquarePhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const size = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = 192;
+  canvas.height = 192;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not read the picture.");
+  context.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 192, 192);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+const CHEVRON = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
 
 const CURRENCY_OPTIONS = [
   { code: "USD", label: "USD ($) — US Dollar" },
@@ -81,6 +146,7 @@ const FIELD_LIMITS = {
 function formFromSettings(settings: WorkspaceSettingsData, businessName: string): SettingsForm {
   const rate = settings.defaultTaxRate ?? 0;
   return {
+    ...DEFAULT_PREFERENCES,
     businessName: businessName,
     businessEmail: settings.email ?? "",
     phone: settings.phone ?? "",
@@ -219,17 +285,24 @@ export default function SettingsDashboard() {
       }
 
       let orgName = "";
+      let orgId = "";
       if (profileRes.status === "fulfilled" && profileRes.value) {
         const profile: UserProfile = profileRes.value;
         orgName = profile.organizationName ?? "";
         if (profile.name) setUserName(profile.name);
         if (profile.photoURL) setUserPhotoURL(profile.photoURL);
         setUserRole(profile.organizationRole ?? "");
-        setOrganizationId(profile.organizationId ?? "");
+        orgId = profile.organizationId ?? "";
+        setOrganizationId(orgId);
         setWorkspaceName(orgName);
       }
 
-      const nextForm = formFromSettings(settings, orgName);
+      const preferences = readPreferences(orgId);
+      const nextForm = {
+        ...formFromSettings(settings, orgName),
+        ...preferences,
+        country: countryForPhone(settings.phone ?? "", preferences.country),
+      };
       setForm(nextForm);
       setSavedForm(nextForm);
       setPageLoading(false);
@@ -256,9 +329,17 @@ export default function SettingsDashboard() {
     if (name === "address") nextValue = value.slice(0, FIELD_LIMITS.address);
     if (name === "defaultNotes") nextValue = value.slice(0, FIELD_LIMITS.defaultNotes);
     if (name === "businessEmail") nextValue = value.slice(0, FIELD_LIMITS.businessEmail);
+    if (name === "country") {
+      const dialCode = COUNTRIES.find((country) => country.iso2 === value)?.dialCode ?? "";
+      const previous = COUNTRIES.find((country) => country.iso2 === form.country)?.dialCode ?? "";
+      const national = form.phone.startsWith(previous) ? form.phone.slice(previous.length).trim() : form.phone.replace(/^\+\d+\s*/, "");
+      setForm((prev) => ({ ...prev, country: value, phone: national ? `${dialCode} ${national}`.slice(0, FIELD_LIMITS.phone) : "" }));
+      return;
+    }
 
     setForm((prev) => {
       const next = { ...prev, [name]: nextValue };
+      if (name === "phone") next.country = countryForPhone(nextValue, prev.country);
       setFieldErrors((prevErrors) => {
         const errors = { ...prevErrors };
         const fieldValidation = validateForm(next);
@@ -277,7 +358,7 @@ export default function SettingsDashboard() {
   function fieldError(name: keyof SettingsForm) {
     if (!fieldErrors[name]) return null;
     return (
-      <span style={{ color: "#f87171", fontSize: "11.5px" }} role="alert">
+      <span className={ui.fieldError} role="alert">
         {fieldErrors[name]}
       </span>
     );
@@ -315,7 +396,16 @@ export default function SettingsDashboard() {
         defaultNotes: form.defaultNotes.trim() || null,
       });
 
-      const nextForm = formFromSettings(response, finalBusinessName);
+      const preferences: LocalPreferences = {
+        country: form.country,
+        timeZone: form.timeZone,
+        dateFormat: form.dateFormat,
+        paymentTerms: form.paymentTerms,
+        templateKey: form.templateKey,
+        photo: form.photo,
+      };
+      writePreferences(organizationId, preferences);
+      const nextForm = { ...formFromSettings(response, finalBusinessName), ...preferences };
       setForm(nextForm);
       setSavedForm(nextForm);
       showToast("Settings saved successfully.", { type: "success" });
@@ -331,6 +421,55 @@ export default function SettingsDashboard() {
     } finally {
       setIsSaving(false);
     }
+  }
+
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  async function handlePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      showToast("Choose a PNG, JPG or WebP picture.", { type: "error" });
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      showToast("The picture must be 2 MB or smaller.", { type: "error" });
+      return;
+    }
+    try {
+      const photo = await readSquarePhoto(file);
+      setForm((prev) => ({ ...prev, photo }));
+    } catch {
+      showToast("Could not read that picture.", { type: "error" });
+    }
+  }
+
+  function textField(name: keyof SettingsForm, label: string, id: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) {
+    return (
+      <div className={ui.field}>
+        <label htmlFor={id}>{label}</label>
+        <input id={id} className={ui.input} value={form[name]} disabled={readOnly || isSaving} aria-invalid={Boolean(fieldErrors[name])} onChange={(event) => setField(name, event.target.value)} {...extra} />
+        {fieldError(name)}
+      </div>
+    );
+  }
+
+  function selectField(name: keyof SettingsForm, label: string, id: string, options: readonly (readonly [string, string])[]) {
+    return (
+      <div className={ui.field}>
+        <label htmlFor={id}>{label}</label>
+        <div className={ui.selectWrap}>
+          <select id={id} className={ui.input} value={form[name]} disabled={readOnly || isSaving} onChange={(event) => setField(name, event.target.value)}>
+            {options.map(([value, text]) => (
+              <option key={value} value={value}>{text}</option>
+            ))}
+          </select>
+          {CHEVRON}
+        </div>
+        {fieldError(name)}
+      </div>
+    );
   }
 
   async function handleSave(event: React.FormEvent) {
@@ -419,27 +558,26 @@ export default function SettingsDashboard() {
           </div>
         </header>
 
-        <div className={styles.content}>
-          <form onSubmit={handleSave}>
-            <div className={styles.pageHeader}>
-              <div className={styles.titleArea}>
+        <div className={ui.content}>
+          <form onSubmit={handleSave} noValidate>
+            <div className={ui.pageHeader}>
+              <div>
                 <h1>Settings</h1>
-                <p>Manage your business details and invoice defaults.</p>
-                <div className={styles.accentBar} aria-hidden="true" />
+                <p>The details that make {workspaceName || "your workspace"} yours.</p>
               </div>
-              <div className={styles.headerActions}>
-                <button type="button" className={styles.btnDiscard} onClick={handleDiscard} disabled={isSaving || !isDirty}>
+              <div className={ui.actions}>
+                <button type="button" className={ui.discard} onClick={handleDiscard} disabled={isSaving || !isDirty}>
                   Discard
                 </button>
-                <button type="submit" className={styles.btnSave} disabled={isSaving || pageLoading || readOnly}>
+                <button type="submit" className={ui.save} disabled={isSaving || pageLoading || readOnly}>
                   {isSaving ? (
-                    <span>Saving...</span>
+                    "Saving..."
                   ) : (
                     <>
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <path d="M13.3334 4L6.00008 11.3333L2.66675 8" stroke="#171615" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M13.3334 4L6.00008 11.3333L2.66675 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      <span>Save Changes</span>
+                      Save Changes
                     </>
                   )}
                 </button>
@@ -452,147 +590,94 @@ export default function SettingsDashboard() {
                   <span className={styles.skeletonLine} style={{ width: "38%" }} />
                   <span className={styles.skeletonLine} style={{ width: "72%" }} />
                   <span className={styles.skeletonLine} style={{ width: "60%" }} />
-                  <span className={styles.skeletonLine} style={{ width: "80%" }} />
-                </div>
-                <div className={styles.skeletonCard}>
-                  <span className={styles.skeletonLine} style={{ width: "30%" }} />
-                  <span className={styles.skeletonLine} style={{ width: "66%" }} />
-                  <span className={styles.skeletonLine} style={{ width: "54%" }} />
                 </div>
               </div>
             ) : null}
 
             {!pageLoading && readOnly ? (
-              <div
-                role="alert"
-                style={{
-                  marginTop: "16px",
-                  padding: "10px 16px",
-                  borderRadius: "8px",
-                  background: "rgba(245, 158, 11, 0.12)",
-                  border: "1px solid rgba(245, 158, 11, 0.35)",
-                  color: "#fbbf24",
-                  fontSize: "13px",
-                }}
-              >
+              <div role="alert" className={ui.notice}>
                 This workspace is read-only for your role. You can view settings but cannot save changes.
               </div>
             ) : null}
 
             {errorMessage ? (
-              <div
-                role="alert"
-                style={{
-                  marginTop: "16px",
-                  padding: "10px 16px",
-                  borderRadius: "8px",
-                  background: "rgba(239, 68, 68, 0.15)",
-                  border: "1px solid rgba(239, 68, 68, 0.35)",
-                  color: "#f87171",
-                  fontSize: "13px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
-                <span>{errorMessage}</span>
-                <button type="button" onClick={() => void save()} style={{ background: "transparent", border: "none", color: "#fca5a5", cursor: "pointer", textDecoration: "underline" }}>
-                  Retry
-                </button>
+              <div role="alert" className={ui.error}>
+                {errorMessage}
+                <button type="button" onClick={() => void save()}>Retry</button>
               </div>
             ) : null}
 
             {!pageLoading && (
-              <div className={styles.cardsStack} style={{ marginTop: "24px" }}>
-              <section className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h2>Business details</h2>
-                  <p>The business name is shared with Templates branding.</p>
-                </div>
+              <div className={ui.stack}>
+                <section className={ui.card}>
+                  <h2>Your profile</h2>
+                  <p className={ui.subtitle}>Manage your personal details and account identity.</p>
 
-                <div className={styles.profileRowInCard}>
-                  <div className={styles.profileIdentity}>
-                    <UserAvatar name={userName || "—"} photoURL={userPhotoURL} className={styles.profilePhoto} />
-                    <span className={styles.profileName}>{userName || "—"}</span>
-                  </div>
-                </div>
-
-                <div className={styles.formGrid2Col}>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="business-name">Business name</label>
-                    <input id="business-name" type="text" className={styles.textInput} value={form.businessName} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.businessName} onChange={(event) => setField("businessName", event.target.value)} aria-describedby="business-name-hint" />
-                    <span id="business-name-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.businessName.length}/{FIELD_LIMITS.businessName}</span>
-                    {fieldError("businessName")}
-                  </div>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="business-email">Business email</label>
-                    <input id="business-email" type="email" className={styles.textInput} value={form.businessEmail} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.businessEmail} onChange={(event) => setField("businessEmail", event.target.value)} />
-                    {fieldError("businessEmail")}
-                  </div>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="business-phone">Phone number</label>
-                    <input id="business-phone" type="tel" inputMode="tel" autoComplete="tel" className={styles.textInput} value={form.phone} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.phone} onChange={(event) => setField("phone", event.target.value)} aria-describedby="business-phone-hint" />
-                    <span id="business-phone-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.phone.length}/{FIELD_LIMITS.phone}</span>
-                    {fieldError("phone")}
-                  </div>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="business-tax-id">Tax ID</label>
-                    <input id="business-tax-id" type="text" className={styles.textInput} value={form.taxId} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.taxId} onChange={(event) => setField("taxId", event.target.value)} aria-describedby="business-tax-id-hint" />
-                    <span id="business-tax-id-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.taxId.length}/{FIELD_LIMITS.taxId}</span>
-                    {fieldError("taxId")}
-                  </div>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="business-address">Address</label>
-                    <input id="business-address" type="text" className={styles.textInput} value={form.address} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.address} onChange={(event) => setField("address", event.target.value)} aria-describedby="business-address-hint" />
-                    <span id="business-address-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.address.length}/{FIELD_LIMITS.address}</span>
-                    {fieldError("address")}
-                  </div>
-                </div>
-              </section>
-
-              <section className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h2>Invoice defaults</h2>
-                  <p>A head start for every new invoice. You can change these anytime.</p>
-                </div>
-
-                <div className={styles.formGrid2Col}>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="default-currency">Currency</label>
-                    <div className={styles.selectWrap}>
-                      <select id="default-currency" className={styles.selectInput} value={form.currency} disabled={readOnly || isSaving} onChange={(event) => setField("currency", event.target.value)}>
-                        {CURRENCY_OPTIONS.map((option) => (
-                          <option key={option.code} value={option.code}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                      <span className={styles.selectChevron}>⌵</span>
+                  <div className={ui.profile}>
+                    <div className={ui.identity}>
+                      <UserAvatar name={userName || "—"} photoURL={form.photo || userPhotoURL} className={ui.photo} />
+                      <span>{userName || "—"}</span>
                     </div>
-                    {fieldError("currency")}
+                    <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp" className={ui.fileInput} onChange={handlePhoto} />
+                    <button type="button" className={ui.photoButton} disabled={readOnly || isSaving} onClick={() => photoInputRef.current?.click()}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+                      </svg>
+                      <span>Profile photo</span>
+                    </button>
                   </div>
 
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="default-tax-rate">Default tax rate (%)</label>
-                    <input id="default-tax-rate" type="number" min="0" max="100" step="0.01" inputMode="decimal" className={styles.textInput} value={form.taxRatePercent} disabled={readOnly || isSaving} onKeyDown={blockNonNumericTaxKeys} onChange={(event) => setField("taxRatePercent", event.target.value)} />
-                    {fieldError("taxRatePercent")}
+                  <div className={ui.grid}>
+                    {textField("businessName", "Business name", "business-name", { maxLength: FIELD_LIMITS.businessName, autoComplete: "organization" })}
+                    {textField("businessEmail", "Business email", "business-email", { type: "email", maxLength: FIELD_LIMITS.businessEmail })}
+                    {selectField("country", "Country", "business-country", [["", "Select a country"], ...COUNTRIES.map((country) => [country.iso2, country.name] as const)])}
+                    {textField("phone", "Phone Number", "business-phone", { type: "tel", inputMode: "tel", maxLength: FIELD_LIMITS.phone, placeholder: "+1 (854) 392-1068" })}
                   </div>
+                </section>
 
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="invoice-prefix">Invoice prefix</label>
-                    <input id="invoice-prefix" type="text" className={styles.textInput} value={form.invoicePrefix} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.invoicePrefix} onChange={(event) => setField("invoicePrefix", event.target.value)} aria-describedby="invoice-prefix-hint" />
-                    <span id="invoice-prefix-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.invoicePrefix.length}/{FIELD_LIMITS.invoicePrefix}</span>
-                    {fieldError("invoicePrefix")}
+                <section className={ui.card}>
+                  <h2>Workspace preferences</h2>
+                  <p className={ui.subtitle}>Saved on this device. Invoice dates don’t use these yet.</p>
+                  <div className={`${ui.grid} ${ui.single} ${ui.cardGrid}`}>
+                    {selectField("timeZone", "Time zone", "time-zone", TIME_ZONES)}
+                    {selectField("dateFormat", "Date format", "date-format", DATE_FORMATS.map((format) => [format, format] as const))}
                   </div>
+                </section>
 
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel} htmlFor="default-notes">Default notes</label>
-                    <textarea id="default-notes" className={styles.textInput} style={{ height: "auto", minHeight: "88px", padding: "10px 14px" }} value={form.defaultNotes} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.defaultNotes} onChange={(event) => setField("defaultNotes", event.target.value)} aria-describedby="default-notes-hint" />
-                    <span id="default-notes-hint" style={{ fontSize: "11px", color: "#81786e" }}>{form.defaultNotes.length}/{FIELD_LIMITS.defaultNotes}</span>
-                    {fieldError("defaultNotes")}
+                <section className={ui.card}>
+                  <h2>Invoice defaults</h2>
+                  <p className={ui.subtitle}>A head start for every new invoice. You can change these anytime.</p>
+                  <div className={`${ui.grid} ${ui.cardGrid}`}>
+                    {selectField("currency", "Currency", "default-currency", CURRENCY_OPTIONS.map((option) => [option.code, option.label] as const))}
+                    {selectField("paymentTerms", "Payment terms", "payment-terms", PAYMENT_TERMS.map((term) => [term, term] as const))}
+                    {textField("invoicePrefix", "Invoice prefix", "invoice-prefix", { maxLength: FIELD_LIMITS.invoicePrefix, placeholder: "INV" })}
+                    {selectField("templateKey", "Default template", "default-template", [
+                      ["", TEMPLATE_OPTIONS.find((option) => option.id === DEFAULT_GALLERY_TEMPLATE_ID)?.label ?? "Classic"],
+                      ...TEMPLATE_OPTIONS.filter((option) => option.id !== DEFAULT_GALLERY_TEMPLATE_ID).map((option) => [option.id, option.label] as const),
+                    ])}
                   </div>
-                </div>
-              </section>
+                  <div className={ui.reminders}>
+                    <div>
+                      <strong>Automatic payment reminders</strong>
+                      <span>Send a gentle reminder 3 days before and 3 days after the due date. Not available yet.</span>
+                    </div>
+                    <button type="button" role="switch" aria-checked={false} aria-label="Automatic payment reminders" className={ui.switch} disabled />
+                  </div>
+                </section>
+
+                <details className={`${ui.card} ${ui.more}`} open={Boolean(fieldErrors.taxId || fieldErrors.taxRatePercent || fieldErrors.address || fieldErrors.defaultNotes) || undefined}>
+                  <summary>More invoice details</summary>
+                  <div className={`${ui.grid} ${ui.cardGrid}`}>
+                    {textField("address", "Address", "business-address", { maxLength: FIELD_LIMITS.address })}
+                    {textField("taxId", "Tax ID", "business-tax-id", { maxLength: FIELD_LIMITS.taxId })}
+                    {textField("taxRatePercent", "Default tax rate (%)", "default-tax-rate", { type: "number", min: 0, max: 100, step: 0.01, inputMode: "decimal", onKeyDown: blockNonNumericTaxKeys })}
+                    <div className={ui.field}>
+                      <label htmlFor="default-notes">Default notes</label>
+                      <textarea id="default-notes" className={ui.input} value={form.defaultNotes} disabled={readOnly || isSaving} maxLength={FIELD_LIMITS.defaultNotes} aria-invalid={Boolean(fieldErrors.defaultNotes)} onChange={(event) => setField("defaultNotes", event.target.value)} />
+                      {fieldError("defaultNotes")}
+                    </div>
+                  </div>
+                </details>
               </div>
             )}
           </form>

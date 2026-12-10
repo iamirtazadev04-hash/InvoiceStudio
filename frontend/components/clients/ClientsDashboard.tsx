@@ -413,6 +413,8 @@ export default function ClientsDashboard() {
     const currencyCode = form.currency.trim().toUpperCase();
 
     if (!name) errors.name = "Client name is required.";
+    else if (name.length < 2) errors.name = "Name must be at least 2 characters.";
+    else if (!/\p{L}/u.test(name)) errors.name = "Name must include at least one letter.";
     else if (name.length > 255) errors.name = "Client name is too long.";
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.email = "Enter a valid email address.";
@@ -425,6 +427,18 @@ export default function ClientsDashboard() {
       errors.currency = "Use a three-letter currency code, for example USD.";
     }
     return errors;
+  }
+
+  /** Reports a field when the user leaves it; empty fields wait for Save. */
+  function checkField(field: "name" | "email" | "phone" | "currency") {
+    if (!form[field].trim()) return;
+    const problem = validateForm()[field];
+    setFormErrors((current) => ({ ...current, [field]: problem ?? "" }));
+  }
+
+  function setClientField(field: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFormErrors((current) => ({ ...current, [field]: "" }));
   }
 
   async function submitClient() {
@@ -936,39 +950,39 @@ export default function ClientsDashboard() {
             <form onSubmit={handleFormSubmit} className={styles.formGrid}>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-name">Client Name</label>
-                <input id="client-name" className={styles.formInput} value={form.name} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                <input id="client-name" className={styles.formInput} value={form.name} disabled={readOnly || isSaving} maxLength={255} aria-invalid={Boolean(formErrors.name)} onBlur={() => checkField("name")} onChange={(event) => setClientField("name", event.target.value)} />
                 {formErrors.name ? <span className={styles.fieldError}>{formErrors.name}</span> : null}
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-company">Company</label>
-                <input id="client-company" className={styles.formInput} value={form.company} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, company: event.target.value })} />
+                <input id="client-company" className={styles.formInput} value={form.company} disabled={readOnly || isSaving} maxLength={255} onChange={(event) => setClientField("company", event.target.value)} />
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-email">Email</label>
-                <input id="client-email" type="email" className={styles.formInput} value={form.email} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+                <input id="client-email" type="email" className={styles.formInput} value={form.email} disabled={readOnly || isSaving} maxLength={320} aria-invalid={Boolean(formErrors.email)} onBlur={() => checkField("email")} onChange={(event) => setClientField("email", event.target.value)} />
                 {formErrors.email ? <span className={styles.fieldError}>{formErrors.email}</span> : null}
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-phone">Phone</label>
-                <input id="client-phone" className={styles.formInput} placeholder="+14155552671" value={form.phone} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+                <input id="client-phone" className={styles.formInput} placeholder="+14155552671" value={form.phone} disabled={readOnly || isSaving} type="tel" inputMode="tel" maxLength={16} aria-invalid={Boolean(formErrors.phone)} onBlur={() => checkField("phone")} onChange={(event) => setClientField("phone", event.target.value.replace(/(?!^\+)\D/g, ""))} />
                 {formErrors.phone ? <span className={styles.fieldError}>{formErrors.phone}</span> : null}
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-address">Address</label>
-                <input id="client-address" className={styles.formInput} value={form.address} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+                <input id="client-address" className={styles.formInput} value={form.address} disabled={readOnly || isSaving} maxLength={4000} onChange={(event) => setClientField("address", event.target.value)} />
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-currency">Currency</label>
-                <input id="client-currency" className={styles.formInput} placeholder="USD" value={form.currency} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, currency: event.target.value })} />
+                <input id="client-currency" className={styles.formInput} placeholder="USD" value={form.currency} disabled={readOnly || isSaving} maxLength={3} aria-invalid={Boolean(formErrors.currency)} onBlur={() => checkField("currency")} onChange={(event) => setClientField("currency", event.target.value.replace(/[^a-z]/gi, "").toUpperCase())} />
                 {formErrors.currency ? <span className={styles.fieldError}>{formErrors.currency}</span> : null}
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-tax">Tax ID</label>
-                <input id="client-tax" className={styles.formInput} value={form.taxId} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, taxId: event.target.value })} />
+                <input id="client-tax" className={styles.formInput} value={form.taxId} disabled={readOnly || isSaving} maxLength={100} onChange={(event) => setClientField("taxId", event.target.value)} />
               </div>
               <div className={styles.formField}>
                 <label className={styles.formLabel} htmlFor="client-notes">Notes</label>
-                <textarea id="client-notes" className={styles.formTextarea} value={form.notes} disabled={readOnly || isSaving} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+                <textarea id="client-notes" className={styles.formTextarea} value={form.notes} disabled={readOnly || isSaving} maxLength={4000} onChange={(event) => setClientField("notes", event.target.value)} />
               </div>
               {formError ? (
                 <div className={styles.formError} role="alert">

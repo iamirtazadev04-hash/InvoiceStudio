@@ -318,3 +318,48 @@
 .min .invoiceFooter {
   border-top: 0;
 }
+
+/* Real A4 pages used by the invoice editor preview and PDF export. */
+.page {
+  position: relative;
+  box-sizing: border-box;
+  height: 1123px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.screenPage {
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.28);
+}
+
+.screenPage + .screenPage {
+  margin-top: 24px;
+}
+
+.continuedGap {
+  height: 28px;
+}
+
+/* Hidden copies used only to measure row heights for pagination. */
+.measureBox {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.measure {
+  position: relative;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+
+.items th.number {
+  text-align: right;
+}

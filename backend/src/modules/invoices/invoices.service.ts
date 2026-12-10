@@ -502,6 +502,8 @@ export class InvoicesService {
         return this.buildPublicUrl(current.id, invoice.publicLinkVersion);
       },
     );
+    // `pdf=1` makes the public page open the invoice as a PDF.
+    const pdfUrl = `${publicUrl}?pdf=1`;
     const subject =
       dto.subject?.trim() ||
       `Invoice ${current.invoiceNumber} (${current.currency} ${current.balanceDue.toString()})`;
@@ -513,12 +515,12 @@ export class InvoicesService {
       customMessage ||
         `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`,
       '',
-      `View invoice: ${publicUrl}`,
+      `View invoice PDF: ${pdfUrl}`,
     ].join('\n');
     const html = [
       `<p>Hello ${this.escapeHtml(current.clientName)},</p>`,
       `<p>${this.escapeHtml(customMessage || `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`)}</p>`,
-      `<p><a href="${this.escapeHtml(publicUrl)}">View Invoice ${this.escapeHtml(current.invoiceNumber)}</a></p>`,
+      `<p><a href="${this.escapeHtml(pdfUrl)}">View Invoice ${this.escapeHtml(current.invoiceNumber)} (PDF)</a></p>`,
     ].join('');
 
     await this.mail.sendEmail({

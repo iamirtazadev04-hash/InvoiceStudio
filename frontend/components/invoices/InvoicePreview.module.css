@@ -141,6 +141,10 @@
   overflow-wrap: anywhere;
 }
 
+.emptyPreview {
+  min-height: 440px;
+}
+
 .compactPreviewSection {
   width: 100%;
   min-width: 0;
@@ -2319,6 +2323,23 @@
   box-decoration-break: clone;
 }
 
+.paper.pdfExport.paperMinimal .minimalLayout {
+  min-height: 0 !important;
+}
+
+.paper.pdfExport.paperMinimal .minimalOrnament {
+  margin: 14px 0 24px !important;
+}
+
+.paper.pdfExport.paperMinimal .minimalDetails {
+  margin: 28px 0 18px !important;
+}
+
+.paper.pdfExport.paperMinimal .minimalTotal {
+  margin-top: 14px !important;
+  padding: 9px 12px !important;
+}
+
 .paper.pdfExport.paperStudio {
   min-height: 778px !important;
   padding: 48px 32px 52px !important;
@@ -2749,4 +2770,18 @@
   outline: 1px solid #b99b62;
   outline-offset: -12px;
   background: #f4ead8;
+}
+
+/* Gallery templates paint their own page; the paper is only the frame. */
+.paper.galleryPaper {
+  position: relative;
+  display: block;
+  width: 794px;
+  min-width: 794px;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }

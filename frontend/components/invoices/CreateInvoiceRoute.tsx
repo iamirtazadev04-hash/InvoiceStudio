@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { restoreAuthSession } from "../../lib/auth/auth-api";
+import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { CreateInvoiceSkeleton } from "../ui/Skeleton";
 import CreateInvoiceDashboard from "./CreateInvoiceDashboard";
+
+// Set once a session check has passed in this tab. It is false on a full page
+// load, so the server and browser still render the same first screen.
+let verified = false;
 
 export default function CreateInvoiceRoute() {
   const searchParams = useSearchParams() ?? new URLSearchParams();
@@ -12,7 +16,9 @@ export default function CreateInvoiceRoute() {
   const hasId = searchParams.has("id");
   const isResumingGuestDraft = searchParams.get("resume") === "1";
 
-  const [mode, setMode] = useState<"checking" | "authed">("checking");
+  const [mode, setMode] = useState<"checking" | "authed">(() =>
+    verified && getCachedAuthUser() ? "authed" : "checking",
+  );
 
   useEffect(() => {
     if (hasId) {
@@ -28,6 +34,7 @@ export default function CreateInvoiceRoute() {
     restoreAuthSession()
       .then((session) => {
         if (!active) return;
+        verified = Boolean(session?.accessToken);
         setMode(session?.accessToken ? "authed" : "checking");
         if (!session?.accessToken && active) {
           router.replace("/login");

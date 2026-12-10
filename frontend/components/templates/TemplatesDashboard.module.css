@@ -411,6 +411,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: rgba(214, 197, 167, 0.25) transparent;
 }
@@ -1228,4 +1230,54 @@
   .templateRow > .templateCard {
     flex: none;
   }
+}
+
+/* Gallery templates, grouped by type. */
+.typeHeading {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.typeGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.thumbGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.thumbCard {
+  /* Off-screen previews are skipped, so scrolling 32 of them stays smooth. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 355px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: inherit;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.thumbCard:hover,
+.thumbCard:focus-visible,
+.thumbCardCurrent {
+  border-color: #d7c5a7;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 794 / 1123;
+  overflow: hidden;
+  border-radius: 6px;
+  pointer-events: none;
 }

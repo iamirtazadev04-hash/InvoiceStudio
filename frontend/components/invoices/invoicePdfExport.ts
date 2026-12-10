@@ -121,6 +121,36 @@ async function loadHtml2Pdf(
   return loader();
 }
 
+/** Pages already laid out as A4 sheets (gallery templates). */
+function pagedSheets(element: HTMLElement): HTMLElement[] {
+  return Array.from(element.querySelectorAll<HTMLElement>("[data-pdf-page=\"true\"]"));
+}
+
+/** Capture each A4 sheet separately so every PDF page matches one preview page exactly. */
+async function createPagedPdf(pages: HTMLElement[], backgroundColor: string) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas"),
+    import("jspdf"),
+  ]);
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  for (const [index, page] of pages.entries()) {
+    const canvas = await html2canvas(page, {
+      backgroundColor,
+      scale: 3,
+      useCORS: true,
+      width: 794,
+      height: 1123,
+      windowWidth: 794,
+      windowHeight: 1123,
+      scrollX: 0,
+      scrollY: 0,
+    });
+    if (index > 0) pdf.addPage("a4", "portrait");
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", 0, 0, 210, 297);
+  }
+  return pdf;
+}
+
 /** Render a PDF blob from the same live preview element used by direct download. */
 export async function createInvoicePdfBlob(
   element: HTMLElement,
@@ -128,6 +158,10 @@ export async function createInvoicePdfBlob(
   argument?: InvoicePdfExportArgument,
 ): Promise<Blob> {
   const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
+  const pages = pagedSheets(element);
+  if (pages.length > 0) {
+    return (await createPagedPdf(pages, "#ffffff")).output("blob");
+  }
   const html2pdf = await loadHtml2Pdf(loader);
   return html2pdf()
     .set(createPdfOptions(filename, backgroundColor, pageSize))
@@ -145,6 +179,11 @@ export async function downloadInvoiceElement(
   argument?: InvoicePdfExportArgument,
 ): Promise<void> {
   const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
+  const pages = pagedSheets(element);
+  if (pages.length > 0) {
+    (await createPagedPdf(pages, "#ffffff")).save(filename);
+    return;
+  }
   const html2pdf = await loadHtml2Pdf(loader);
   await html2pdf()
     .set(createPdfOptions(filename, backgroundColor, pageSize))

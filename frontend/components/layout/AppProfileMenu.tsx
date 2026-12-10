@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { logoutAuthUser } from "../../lib/auth/auth-api";
 import UserAvatar from "../auth/UserAvatar";
 import styles from "./AppProfileMenu.module.css";
+import { useRemembered } from "../../lib/utils/useRemembered";
 import { useConfirmation } from "../ui/ConfirmationProvider";
 import { useToast } from "../ui/ToastProvider";
 
@@ -24,6 +25,8 @@ export default function AppProfileMenu({
   triggerVariant = "account",
 }: AppProfileMenuProps) {
   const router = useRouter();
+  const shownName = useRemembered("account", name === "—" ? "" : name) || name;
+  const shownPhoto = useRemembered("account-photo", photoURL ?? "") || photoURL;
   const confirm = useConfirmation();
   const showToast = useToast();
   const [open, setOpen] = useState(false);
@@ -75,8 +78,8 @@ export default function AppProfileMenu({
           </svg>
         ) : (
           <>
-            <UserAvatar name={name} photoURL={photoURL} className={avatarClassName ?? ""} />
-            <span>{name || "?"}</span>
+            <UserAvatar name={shownName} photoURL={shownPhoto} className={avatarClassName ?? ""} />
+            <span>{shownName || "?"}</span>
             <svg className={styles.chevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>

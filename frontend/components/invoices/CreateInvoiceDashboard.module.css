@@ -915,19 +915,63 @@
   gap: 14px;
 }
 
+.reviewPreviewColumn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .reviewChannelTabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid #2e2924;
-  padding-bottom: 10px;
+}
+
+.reviewActionBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 999px;
+  background: var(--invoice-card);
+}
+
+.reviewActionPrimary,
+.reviewActionSecondary {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dash-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reviewActionPrimary {
+  border-color: transparent;
+  background: #e0cba8;
+  color: #171615;
+}
+
+.reviewActionPrimary:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .reviewChannelTab {
   position: relative;
-  padding: 4px 6px;
+  padding: 9px 16px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--dash-dim);
   font-family: inherit;
@@ -941,21 +985,13 @@
   color: var(--dash-ink);
 }
 
-.reviewChannelTabActive {
-  color: var(--dash-ink);
+.reviewChannelTabActive,
+.reviewChannelTabActive:hover {
+  background: #e0cba8;
+  color: #171615;
   font-weight: 600;
 }
 
-.reviewChannelTabActive::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: -11px;
-  height: 2px;
-  border-radius: 2px;
-  background: #e5d5b8;
-}
 
 .formColumn {
   display: flex;
@@ -1365,8 +1401,13 @@
   border-color: rgba(214, 197, 167, 0.4);
 }
 
-.demoValue {
-  color: #81786e;
+/* Pre-filled example values stay muted until the field is focused or changed. */
+.textInput.demoValue:not(:focus) {
+  color: #787168;
+}
+
+.datePickerTrigger.demoValue:not([aria-expanded="true"]) span {
+  color: #787168;
 }
 
 .calendarIconImg {
@@ -1507,6 +1548,10 @@
   outline-offset: 2px;
 }
 
+.rateInputWrap:focus-within .rateSymbol {
+  color: var(--dash-ink);
+}
+
 .rateSymbol {
   display: inline-flex;
   height: 32px;
@@ -1521,6 +1566,11 @@
   line-height: 1.4;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* Symbol turns white once a rate is entered, like the Amount column. */
+.rateSymbol.rateSymbolActive {
+  color: var(--dash-ink);
 }
 
 .rateInput {
@@ -1754,7 +1804,8 @@
 }
 
 .card .compactPreviewEmbed .compactPreviewViewport {
-  height: clamp(320px, 43dvh, 430px);
+  /* Fill the screen height left over so the Typography card stays visible below. */
+  height: clamp(180px, calc(100dvh - 410px), 460px);
 }
 
 /* Miniature A4 Paper (Warm Cream Default) */
@@ -1774,6 +1825,27 @@
 
 .btnExpandPreview:hover {
   color: #f2ede4;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.previewHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btnChangeTemplate {
+  padding: 6px 12px;
+  border: 1px solid var(--invoice-line);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--invoice-gold);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btnChangeTemplate:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
@@ -2196,128 +2268,20 @@
   box-shadow: 0 0 0 2px rgba(214, 197, 167, 0.15);
 }
 
-.phoneCountryPicker {
-  position: relative;
-  z-index: 2;
-  width: 112px;
-  flex: none;
-}
 
-.phoneCountryCode {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  gap: 7px;
-  padding: 0 9px 0 12px;
-  border: 0;
-  border-right: 1px solid var(--invoice-line);
-  border-radius: 0;
-  background: #211f1c;
-  color: var(--invoice-gold);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
 
-.phoneCodeChevron {
-  margin-left: auto;
-  color: var(--dash-dim);
-}
 
-.phoneCodeDropdown {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  z-index: 160;
-  display: flex;
-  width: 120px;
-  box-sizing: border-box;
-  height: 160px;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid #51483b;
-  border-radius: 8px;
-  background: #171615;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
-}
 
-.phoneCodeSearch {
-  display: flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 3px;
-  padding: 0 5px;
-  border-bottom: 1px solid var(--invoice-line);
-  color: var(--invoice-gold);
-}
 
-.phoneCodeSearch input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--dash-ink);
-  font: inherit;
-  font-size: 9px;
-}
 
-.phoneCodeSearch input::placeholder {
-  color: var(--dash-dim);
-}
 
-.phoneCodeSearch input::-webkit-search-cancel-button {
-  display: none;
-}
 
-.phoneCodeOptions {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: 3px;
-  scrollbar-width: thin;
-  scrollbar-color: #625746 transparent;
-}
 
-.phoneCodeOption {
-  display: flex;
-  min-height: 30px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--invoice-muted);
-  font: inherit;
-  font-size: 10px;
-  text-align: left;
-  cursor: pointer;
-}
 
-.phoneCodeOption > span:first-child,
-.phoneCountryCode > span:first-child {
-  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  font-size: 14px;
-  line-height: 1;
-}
 
-.phoneCodeOption:hover,
-.phoneCodeOptionActive {
-  background: #38332c;
-  color: var(--invoice-gold);
-}
 
-.phoneCodeNoResults {
-  padding: 6px 2px;
-  color: var(--dash-dim);
-  font-size: 9px;
-  text-align: center;
-}
+
+
 
 .phoneNumberInput {
   width: 100%;

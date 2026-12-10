@@ -6,28 +6,16 @@ import {
   isInvoiceTemplateId,
   type InvoiceTemplateId,
 } from "../../lib/invoice/theme";
-import GalleryInvoicePreview, {
+import GalleryInvoicePreview from "./GalleryInvoicePreview";
+import {
+  GALLERY_LAYOUTS,
+  GALLERY_THEMES,
   type GalleryLayout,
-} from "./GalleryInvoicePreview";
+} from "../../lib/invoice/galleryTemplates";
 import styles from "./PublicTemplateGallery.module.css";
 
-const LAYOUTS = [
-  { id: "classic", style: "Classic" },
-  { id: "banner", style: "Modern" },
-  { id: "side", style: "Simple" },
-  { id: "min", style: "Minimalist" },
-] as const satisfies readonly { id: GalleryLayout; style: string }[];
-
-const THEMES = [
-  { slug: "forest-green", name: "Forest Green", color: "Green", primary: "#1f5a3d", secondary: "#e6f0ea", hex: "#1f5a3d", font: 'Georgia, "Times New Roman", serif' },
-  { slug: "sky-blue", name: "Sky Blue", color: "Blue", primary: "#2f7fc1", secondary: "#e8f2fa", hex: "#2f7fc1", font: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-  { slug: "charcoal", name: "Charcoal", color: "Black", primary: "#262626", secondary: "#ececec", hex: "#262626", font: '"Helvetica Neue", Arial, sans-serif' },
-  { slug: "royal-purple", name: "Royal Purple", color: "Purple", primary: "#5b3fa0", secondary: "#eee9f8", hex: "#5b3fa0", font: 'Georgia, "Times New Roman", serif' },
-  { slug: "brick-red", name: "Brick Red", color: "Red", primary: "#b3322f", secondary: "#faeae9", hex: "#b3322f", font: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-  { slug: "sand", name: "Sand", color: "Beige", primary: "#8a6a3b", secondary: "#f4eee2", hex: "#c9b48a", font: 'Georgia, "Times New Roman", serif' },
-  { slug: "deep-teal", name: "Deep Teal", color: "Teal", primary: "#0f7f7a", secondary: "#e2f3f2", hex: "#0f7f7a", font: '"Helvetica Neue", Arial, sans-serif' },
-  { slug: "apricot", name: "Apricot", color: "Orange", primary: "#d1601f", secondary: "#fcece0", hex: "#d1601f", font: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-] as const;
+const LAYOUTS = GALLERY_LAYOUTS;
+const THEMES = GALLERY_THEMES;
 
 type GalleryStyle = (typeof LAYOUTS)[number]["style"];
 type GalleryColor = (typeof THEMES)[number]["color"];

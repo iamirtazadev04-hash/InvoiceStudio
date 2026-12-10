@@ -1,10 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import type { GalleryLayout } from "../../lib/invoice/galleryTemplates";
 import styles from "./GalleryInvoicePreview.module.css";
 
-export type GalleryLayout = "classic" | "banner" | "side" | "min";
+export type { GalleryLayout };
+
+export interface GalleryInvoiceData {
+  senderName: string;
+  senderLine: string;
+  senderAddress: string;
+  logoInitial: string;
+  invoiceNumber: string;
+  issued: string;
+  due: string;
+  clientName: string;
+  clientAddress: string;
+  items: Array<{ id: string; description: string; detail?: string; quantity: string; rate: string; amount: string }>;
+  totals: Array<{ label: string; value: string }>;
+  totalDue: string;
+  terms: string;
+  notes: string;
+}
 
 interface GalleryInvoicePreviewProps {
   layout: GalleryLayout;
@@ -14,18 +32,340 @@ interface GalleryInvoicePreviewProps {
   decorative?: boolean;
 }
 
-const ITEMS = [
-  { description: "Brand identity design", detail: "Logo, palette, usage guide", quantity: 1, rate: 1200 },
-  { description: "Website layout", detail: "5 responsive pages", quantity: 5, rate: 240 },
-  { description: "Copywriting", detail: "Per page", quantity: 5, rate: 60 },
-  { description: "Revision rounds", detail: "Hourly", quantity: 4, rate: 45 },
-];
-
 function money(amount: number): string {
   return `$${amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+const SAMPLE_ITEMS = [
+  { description: "Brand identity design", detail: "Logo, palette, usage guide", quantity: 1, rate: 1200 },
+  { description: "Website layout", detail: "5 responsive pages", quantity: 5, rate: 240 },
+  { description: "Copywriting", detail: "Per page", quantity: 5, rate: 60 },
+  { description: "Revision rounds", detail: "Hourly", quantity: 4, rate: 45 },
+];
+const SAMPLE_SUBTOTAL = SAMPLE_ITEMS.reduce((sum, item) => sum + item.quantity * item.rate, 0);
+const SAMPLE_TAX = SAMPLE_SUBTOTAL * 0.05;
+
+const SAMPLE_DATA: GalleryInvoiceData = {
+  senderName: "Northline Studio",
+  senderLine: "billing@northline.example",
+  senderAddress: "14 Canal Street\nLahore, Pakistan",
+  logoInitial: "N",
+  invoiceNumber: "INV-0042",
+  issued: "05 Dec 2026",
+  due: "19 Dec 2026",
+  clientName: "Harbor & Pine Ltd.",
+  clientAddress: "88 Market Road\nKarachi, Pakistan",
+  items: SAMPLE_ITEMS.map((item) => ({
+    id: item.description,
+    description: item.description,
+    detail: item.detail,
+    quantity: String(item.quantity),
+    rate: money(item.rate),
+    amount: money(item.quantity * item.rate),
+  })),
+  totals: [
+    { label: "Subtotal", value: money(SAMPLE_SUBTOTAL) },
+    { label: "Tax (5%)", value: money(SAMPLE_TAX) },
+  ],
+  totalDue: money(SAMPLE_SUBTOTAL + SAMPLE_TAX),
+  terms: "Pay within 14 days by bank transfer. Late payments may include a 2% monthly fee.",
+  notes: "We appreciate your business. Questions? Reply to billing@northline.example.",
+};
+
+function MultiLine({ text }: { text: string }) {
+  const lines = text.split("\n").filter((line) => line.trim());
+  return (
+    <>
+      {lines.map((line, index) => (
+        <span key={index}><br />{line}</span>
+      ))}
+    </>
+  );
+}
+
+const A4_PAGE_HEIGHT = 1123;
+
+interface GalleryTheme {
+  layout: GalleryLayout;
+  primaryColor: string;
+  secondaryColor: string;
+  fontFamily: string;
+  /** Font for body text; omitted to keep the stylesheet default. */
+  bodyFontFamily?: string;
+}
+
+function themeStyle(theme: GalleryTheme, style?: CSSProperties): CSSProperties {
+  return {
+    "--primary": theme.primaryColor,
+    "--secondary": theme.secondaryColor,
+    "--font-family": theme.fontFamily,
+    ...(theme.bodyFontFamily ? { fontFamily: theme.bodyFontFamily } : {}),
+    ...style,
+  } as CSSProperties;
+}
+
+/** One A4 page. The themed header repeats on every page; parties only on the first, totals and footer only on the last. */
+function GalleryPage({
+  data,
+  items,
+  showParties,
+  showSummary,
+  className,
+  style,
+  pageRef,
+}: {
+  data: GalleryInvoiceData;
+  items: GalleryInvoiceData["items"];
+  showParties: boolean;
+  showSummary: boolean;
+  className: string;
+  style: CSSProperties;
+  pageRef?: (element: HTMLElement | null) => void;
+}) {
+  return (
+    <article ref={pageRef} className={className} style={style} data-pdf-page={pageRef ? undefined : "true"}>
+      <header className={styles.invoiceHeader}>
+        <div className={styles.brand}>
+          <div className={styles.logo}>{data.logoInitial}</div>
+          <div>
+            <b>{data.senderName}</b>
+            {data.senderLine ? <span>{data.senderLine}</span> : null}
+          </div>
+        </div>
+        <div className={styles.title}>
+          <h2>Invoice</h2>
+          <dl>
+            <dt>Number</dt><dd>{data.invoiceNumber}</dd>
+            <dt>Issued</dt><dd>{data.issued}</dd>
+            <dt>Due</dt><dd>{data.due}</dd>
+          </dl>
+        </div>
+      </header>
+
+      {showParties ? (
+        <section className={styles.parties}>
+          <div>
+            <h3>Billed to</h3>
+            <p><b>{data.clientName}</b><MultiLine text={data.clientAddress} /></p>
+          </div>
+          <div>
+            <h3>From</h3>
+            <p><b>{data.senderName}</b><MultiLine text={data.senderAddress} /></p>
+          </div>
+        </section>
+      ) : (
+        <div className={styles.continuedGap} />
+      )}
+
+      {items.length > 0 || !showSummary ? (
+        <table className={styles.items}>
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th className={styles.number}>Qty</th>
+              <th className={styles.number}>Rate</th>
+              <th className={styles.number}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id} data-gallery-row="true">
+                <td>{item.description}{item.detail ? <small>{item.detail}</small> : null}</td>
+                <td className={styles.number}>{item.quantity}</td>
+                <td className={styles.number}>{item.rate}</td>
+                <td className={styles.number}>{item.amount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+
+      {showSummary ? (
+        <>
+          <section className={styles.totals}>
+            {data.totals.map((row) => (
+              <div key={row.label}><span>{row.label}</span><span>{row.value}</span></div>
+            ))}
+            <div className={styles.due}><span>Total due</span><span>{data.totalDue}</span></div>
+          </section>
+
+          <footer className={styles.invoiceFooter}>
+            <div>
+              <h3>Payment terms</h3>
+              <p>{data.terms || "—"}</p>
+            </div>
+            <div>
+              <h3>Thank you</h3>
+              <p>{data.notes || "We appreciate your business."}</p>
+            </div>
+          </footer>
+        </>
+      ) : null}
+    </article>
+  );
+}
+
+/** The full single-page gallery invoice (used by gallery thumbnails). */
+export function GalleryInvoiceSheet({
+  data = SAMPLE_DATA,
+  style,
+  ...theme
+}: GalleryTheme & { data?: GalleryInvoiceData; style?: CSSProperties }) {
+  return (
+    <GalleryPage
+      data={data}
+      items={data.items}
+      showParties
+      showSummary
+      className={`${styles.invoice} ${styles[theme.layout]}`}
+      style={themeStyle(theme, style)}
+    />
+  );
+}
+
+/** Split item indexes into A4 pages using measured heights. */
+function paginate(
+  rowHeights: number[],
+  firstTop: number,
+  continuedTop: number,
+  summaryHeight: number,
+  bottomSpace: number,
+): number[][] {
+  const limit = A4_PAGE_HEIGHT - bottomSpace;
+  const pages: number[][] = [];
+  let current: number[] = [];
+  let used = firstTop;
+
+  rowHeights.forEach((height, index) => {
+    if (current.length > 0 && used + height > limit) {
+      pages.push(current);
+      current = [];
+      used = continuedTop;
+    }
+    current.push(index);
+    used += height;
+  });
+
+  // The last page must also fit the totals and footer; carry rows forward if it does not.
+  const carried: number[] = [];
+  let pageTop = pages.length === 0 ? firstTop : continuedTop;
+  const fits = () =>
+    pageTop + current.reduce((sum, index) => sum + rowHeights[index], 0) + summaryHeight <= A4_PAGE_HEIGHT;
+  while (current.length > 1 && !fits()) {
+    carried.unshift(current.pop()!);
+  }
+  if (!fits()) {
+    pages.push(current);
+    current = carried.length > 0 ? carried : [];
+    pageTop = continuedTop;
+  } else if (carried.length > 0) {
+    pages.push(current);
+    current = carried;
+  }
+  pages.push(current);
+  return pages;
+}
+
+/** Gallery invoice laid out as real A4 pages, sharing the theme on every page. */
+export function GalleryInvoicePages({
+  data,
+  pdfMode = false,
+  ...theme
+}: GalleryTheme & { data: GalleryInvoiceData; pdfMode?: boolean }) {
+  const firstMeasureRef = useRef<HTMLElement | null>(null);
+  const continuedMeasureRef = useRef<HTMLElement | null>(null);
+  const [pages, setPages] = useState<number[][]>(() => [data.items.map((_, index) => index)]);
+  const [fontTick, setFontTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const remeasure = () => {
+      if (active) setFontTick((tick) => tick + 1);
+    };
+    document.fonts?.ready.then(remeasure);
+    // A newly picked font changes row heights once it finishes loading.
+    document.fonts?.addEventListener("loadingdone", remeasure);
+    return () => {
+      active = false;
+      document.fonts?.removeEventListener("loadingdone", remeasure);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const first = firstMeasureRef.current;
+    const continued = continuedMeasureRef.current;
+    if (!first || !continued) return;
+
+    const firstRect = first.getBoundingClientRect();
+    const scale = firstRect.width / 794 || 1;
+    const relative = (value: number, origin: number) => (value - origin) / scale;
+
+    const firstBody = first.querySelector("tbody");
+    const continuedBody = continued.querySelector("tbody");
+    if (!firstBody || !continuedBody) return;
+    const firstBodyRect = firstBody.getBoundingClientRect();
+    const rows = Array.from(first.querySelectorAll<HTMLElement>("[data-gallery-row]"));
+    const rowHeights = rows.map((row) => row.getBoundingClientRect().height / scale);
+    const firstTop = relative(firstBodyRect.top, firstRect.top);
+    const continuedTop = relative(
+      continuedBody.getBoundingClientRect().top,
+      continued.getBoundingClientRect().top,
+    );
+    const summaryHeight = relative(firstRect.bottom, firstBodyRect.bottom);
+    const paddingBottom = parseFloat(getComputedStyle(first).paddingBottom) || 0;
+    const bottomSpace = Math.max(paddingBottom, 44);
+
+    const next = paginate(rowHeights, firstTop, continuedTop, summaryHeight, bottomSpace);
+    setPages((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+  });
+
+  const pageClass = `${styles.invoice} ${styles[theme.layout]} ${styles.page}${pdfMode ? "" : ` ${styles.screenPage}`}`;
+  const measureClass = `${styles.invoice} ${styles[theme.layout]} ${styles.measure}`;
+  const style = themeStyle(theme);
+  void fontTick;
+
+  return (
+    <>
+      <div className={styles.measureBox} aria-hidden="true">
+        <GalleryPage
+          data={data}
+          items={data.items}
+          showParties
+          showSummary
+          className={measureClass}
+          style={style}
+          pageRef={(element) => {
+            firstMeasureRef.current = element;
+          }}
+        />
+        <GalleryPage
+          data={data}
+          items={[]}
+          showParties={false}
+          showSummary={false}
+          className={measureClass}
+          style={style}
+          pageRef={(element) => {
+            continuedMeasureRef.current = element;
+          }}
+        />
+      </div>
+      {pages.map((indexes, pageIndex) => (
+        <GalleryPage
+          key={pageIndex}
+          data={data}
+          items={indexes.map((index) => data.items[index]).filter(Boolean)}
+          showParties={pageIndex === 0}
+          showSummary={pageIndex === pages.length - 1}
+          className={pageClass}
+          style={style}
+        />
+      ))}
+    </>
+  );
 }
 
 export default function GalleryInvoicePreview({
@@ -37,8 +377,6 @@ export default function GalleryInvoicePreview({
 }: GalleryInvoicePreviewProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
-  const subtotal = ITEMS.reduce((sum, item) => sum + item.quantity * item.rate, 0);
-  const tax = subtotal * 0.05;
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -57,82 +395,13 @@ export default function GalleryInvoicePreview({
       className={styles.viewport}
       aria-hidden={decorative || undefined}
     >
-      <article
-        className={`${styles.invoice} ${styles[layout]}`}
-        style={{
-          "--primary": primaryColor,
-          "--secondary": secondaryColor,
-          "--font-family": fontFamily,
-          transform: `scale(${scale})`,
-        } as CSSProperties}
-      >
-        <header className={styles.invoiceHeader}>
-          <div className={styles.brand}>
-            <div className={styles.logo}>N</div>
-            <div>
-              <b>Northline Studio</b>
-              <span>billing@northline.example</span>
-            </div>
-          </div>
-          <div className={styles.title}>
-            <h2>Invoice</h2>
-            <dl>
-              <dt>Number</dt><dd>INV-0042</dd>
-              <dt>Issued</dt><dd>05 Dec 2026</dd>
-              <dt>Due</dt><dd>19 Dec 2026</dd>
-            </dl>
-          </div>
-        </header>
-
-        <section className={styles.parties}>
-          <div>
-            <h3>Billed to</h3>
-            <p><b>Harbor &amp; Pine Ltd.</b><br />88 Market Road<br />Karachi, Pakistan</p>
-          </div>
-          <div>
-            <h3>From</h3>
-            <p><b>Northline Studio</b><br />14 Canal Street<br />Lahore, Pakistan</p>
-          </div>
-        </section>
-
-        <table className={styles.items}>
-          <thead>
-            <tr>
-              <th>Description</th>
-              <th className={styles.number}>Qty</th>
-              <th className={styles.number}>Rate</th>
-              <th className={styles.number}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ITEMS.map((item) => (
-              <tr key={item.description}>
-                <td>{item.description}<small>{item.detail}</small></td>
-                <td className={styles.number}>{item.quantity}</td>
-                <td className={styles.number}>{money(item.rate)}</td>
-                <td className={styles.number}>{money(item.quantity * item.rate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <section className={styles.totals}>
-          <div><span>Subtotal</span><span>{money(subtotal)}</span></div>
-          <div><span>Tax (5%)</span><span>{money(tax)}</span></div>
-          <div className={styles.due}><span>Total due</span><span>{money(subtotal + tax)}</span></div>
-        </section>
-
-        <footer className={styles.invoiceFooter}>
-          <div>
-            <h3>Payment terms</h3>
-            <p>Pay within 14 days by bank transfer. Late payments may include a 2% monthly fee.</p>
-          </div>
-          <div>
-            <h3>Thank you</h3>
-            <p>We appreciate your business. Questions? Reply to billing@northline.example.</p>
-          </div>
-        </footer>
-      </article>
+      <GalleryInvoiceSheet
+        layout={layout}
+        primaryColor={primaryColor}
+        secondaryColor={secondaryColor}
+        fontFamily={fontFamily}
+        style={{ transform: `scale(${scale})` }}
+      />
     </div>
   );
 }

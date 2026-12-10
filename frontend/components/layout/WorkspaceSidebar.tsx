@@ -6,12 +6,13 @@ import { usePathname } from "next/navigation";
 import UserAvatar from "../auth/UserAvatar";
 import SignOutButton from "./SignOutButton";
 import SidebarBrandControl from "../ui/SidebarBrandControl";
+import { useRemembered } from "../../lib/utils/useRemembered";
 
 const mainLinks = [
   { label: "Dashboard", href: "/dashboard", icon: "/figma/dashboard/nav-dashboard.svg" },
   { label: "Create Invoice", href: "/create", icon: "/figma/dashboard/nav-create.svg" },
   { label: "Clients", href: "/clients", icon: "/figma/dashboard/nav-clients.svg" },
-  { label: "Templates", href: "/templates", icon: "/figma/dashboard/nav-templates.svg" },
+  { label: "Templates", href: "/my-templates", icon: "/figma/dashboard/nav-templates.svg" },
 ];
 
 const preferenceLinks = [
@@ -47,6 +48,13 @@ export default function WorkspaceSidebar({
   onNavigate,
 }: WorkspaceSidebarProps) {
   const pathname = usePathname();
+  // "Workspace" and "—" are the pages' placeholders while the profile loads.
+  const loadingWorkspace = workspaceName === "Workspace";
+  const shownWorkspace = useRemembered("workspace", loadingWorkspace ? "" : workspaceName) || workspaceName;
+  const shownInitials = useRemembered("initials", loadingWorkspace ? "" : workspaceInitials) || workspaceInitials;
+  const shownUser = useRemembered("owner", userName === "—" ? "" : userName) || userName;
+  const shownRole = useRemembered("role", userRole ?? "") || userRole;
+  const shownPhoto = useRemembered("photo", userPhotoURL ?? "") || userPhotoURL;
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
 
   function toggleCollapsed() {
@@ -107,10 +115,10 @@ export default function WorkspaceSidebar({
 
         <div className="dash-sidebar-main">
           <div className="dash-workspace">
-            <span className="dash-workspace-avatar">{workspaceInitials}</span>
+            <span className="dash-workspace-avatar">{shownInitials}</span>
             <div className="dash-workspace-copy">
               <small>WORKSPACE</small>
-              <strong title={workspaceName}>{workspaceName}</strong>
+              <strong title={shownWorkspace}>{shownWorkspace}</strong>
             </div>
           </div>
 
@@ -188,12 +196,12 @@ export default function WorkspaceSidebar({
           <div className="dash-sidebar-profile">
             <UserAvatar
               className="dash-profile-avatar"
-              name={userName}
-              photoURL={userPhotoURL ?? undefined}
+              name={shownUser}
+              photoURL={shownPhoto ?? undefined}
             />
             <span className="dash-profile-copy">
-              <strong title={userName}>{userName}</strong>
-              <small>{userRole || "Owner"}</small>
+              <strong title={shownUser}>{shownUser}</strong>
+              <small>{shownRole || "Owner"}</small>
             </span>
             <SignOutButton className="dash-profile-logout" />
           </div>
