@@ -233,8 +233,10 @@ function validateItem(item: ItemRow): ItemValidation {
   const errors: ItemValidation = {};
   const nameProblem = itemNameProblem(item.description);
   if (nameProblem) errors.description = nameProblem;
-  if (!Number.isFinite(item.quantity) || item.quantity < 1) errors.quantity = "Qty must be at least 1";
-  if (!(item.rate > 0)) errors.rate = "Rate must be greater than 0";
+  if (!Number.isFinite(item.quantity) || item.quantity < 1) {
+    errors.quantity = item.quantity === 0 ? "Add a quantity" : "Quantity must be at least 1";
+  }
+  if (!(item.rate > 0)) errors.rate = item.rate === 0 ? "Add a rate" : "Rate must be greater than 0";
   const discountValue = item.discountValue ?? 0;
   if (discountValue < 0) errors.discountValue = "Discount cannot be negative";
   return errors;
@@ -2260,7 +2262,9 @@ export default function CreateInvoiceDashboard() {
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
                     // Shown once the user has left the row or tried to save.
                     const rowErrors = itemsSubmitted || touchedItems[item.id] ? itemValidation[itemIndex] ?? {} : {};
-                    const rowMessage = [rowErrors.description, rowErrors.quantity, rowErrors.rate].filter(Boolean).join(" · ");
+                    const rowMessages = [rowErrors.description, rowErrors.quantity, rowErrors.rate].filter(
+                      (message): message is string => Boolean(message),
+                    );
 
                     return (
                       <div key={item.id} className={styles.itemBlock}>
@@ -2291,7 +2295,7 @@ export default function CreateInvoiceDashboard() {
                             min="1"
                             step="any"
                             style={{ textAlign: "center" }}
-                            placeholder={defaultQtyPlaceholder}
+                            placeholder={rowErrors.quantity ? "" : defaultQtyPlaceholder}
                             className={`${styles.textInput} ${styles.qtyInput} ${rowErrors.quantity ? styles.inputError : ""}`}
                             value={item.quantity === 0 ? "" : item.quantity}
                             onChange={(e) => {
@@ -2313,7 +2317,7 @@ export default function CreateInvoiceDashboard() {
                               max={MAX_AMOUNT}
                               min="0"
                               step="any"
-                              placeholder={defaultRatePlaceholder}
+                              placeholder={rowErrors.rate ? "" : defaultRatePlaceholder}
                               className={styles.rateInput}
                               value={item.rate === 0 ? "" : item.rate}
                               onChange={(e) => {
@@ -2343,8 +2347,19 @@ export default function CreateInvoiceDashboard() {
                             </svg>
                           </button>
                         </div>
-                        {rowMessage ? (
-                          <span className={styles.fieldErrorMessage} role="alert">{rowMessage}</span>
+                        {rowMessages.length ? (
+                          <ul className={styles.rowErrors} role="alert">
+                            {rowMessages.map((message) => (
+                              <li key={message} className={styles.rowError}>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                                  <circle cx="12" cy="12" r="10" />
+                                  <line x1="12" y1="7.5" x2="12" y2="13" />
+                                  <line x1="12" y1="16.5" x2="12" y2="16.6" />
+                                </svg>
+                                {message}
+                              </li>
+                            ))}
+                          </ul>
                         ) : null}
                         {itemIndex < items.length - 1 ? (
                           showSubdesc[item.id] ? (

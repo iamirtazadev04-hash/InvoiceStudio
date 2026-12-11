@@ -67,7 +67,7 @@ const COMMON_FIELDS: readonly InvoiceTemplateFieldDefinition[] = [
   { name: "issueDate", label: "Issue date", type: "date", required: true },
   { name: "dueDate", label: "Due date", type: "date", required: true },
   { name: "currency", label: "Currency", type: "select", required: true, validation: { pattern: "^[A-Z]{3}$" } },
-  { name: "fontKey", label: "Invoice font", type: "select", required: false, validation: { options: ["studio", "minimal", "bold", "essential", "editorial", "technical", "classic", "friendly"] } },
+  { name: "fontKey", label: "Invoice font", type: "select", required: false, validation: { pattern: "^(studio|minimal|bold|essential|editorial|technical|classic|friendly|sys-[a-z-]+)$" } },
   { name: "accentColor", label: "Accent color", type: "text", required: false, validation: { pattern: "^#[\\da-fA-F]{6}$" } },
   { name: "items", label: "Invoice items", type: "array", required: true, validation: { minItems: 1 } },
   { name: "clientEmail", label: "Client email", type: "email", required: false, validation: { maxLength: 320 } },

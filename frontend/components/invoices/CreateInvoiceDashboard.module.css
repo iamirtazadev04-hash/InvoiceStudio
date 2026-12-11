@@ -2215,6 +2215,44 @@
   box-shadow: 0 0 0 2px rgba(216, 137, 127, 0.16) !important;
 }
 
+/* Item row problems: one small chip per field, under the row. */
+.rowErrors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  animation: rowErrorsIn 160ms ease-out;
+}
+
+.rowError {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid rgba(216, 137, 127, 0.28);
+  border-radius: 999px;
+  background: rgba(216, 137, 127, 0.09);
+  color: #f0a496;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.rowError svg {
+  flex: none;
+}
+
+@keyframes rowErrorsIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowErrors { animation: none; }
+}
+
 .fieldErrorMessage {
   font-size: 11.5px;
   color: #f0a496;

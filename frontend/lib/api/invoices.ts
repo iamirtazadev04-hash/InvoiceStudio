@@ -129,13 +129,10 @@ function toInvoiceApiPayload(dto: CreateInvoiceInput | UpdateInvoiceInput): Reco
       delete payload.brandTagline;
     }
   }
-  // The payment method is stored inside paymentTerms. Sending it joined, not as its own field, keeps
-  // saving working against API versions that reject paymentMethod.
-  if ("paymentMethod" in payload) {
-    const joined = [payload.paymentTerms, payload.paymentMethod].filter(Boolean).join(" · ");
-    if (joined) payload.paymentTerms = joined;
-    delete payload.paymentMethod;
-  }
+  // The server accepts paymentTerms only as one of its fixed options and
+  // paymentMethod as its own field; empty values are left out.
+  if (!payload.paymentTerms) delete payload.paymentTerms;
+  if (!payload.paymentMethod) delete payload.paymentMethod;
   return payload;
 }
 
@@ -174,8 +171,10 @@ async function readInvoiceResponse(response: Response, action: string): Promise<
             ),
           )
         : {};
+    // Name the actual problem instead of the server's general summary.
+    const firstFieldError = Object.values(fieldErrors)[0];
     throw new InvoiceApiError(
-      getInvoiceRequestErrorMessage(errorMessage, action, response.status),
+      firstFieldError ?? getInvoiceRequestErrorMessage(errorMessage, action, response.status),
       response.status,
       fieldErrors,
     );
