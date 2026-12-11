@@ -43,9 +43,15 @@ export default function LoginForm() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("passwordReset") !== "1") return;
-    showToast("Your password has been reset successfully.", { type: "success" });
-    url.searchParams.delete("passwordReset");
+    if (url.searchParams.get("expired") === "1") {
+      showToast("Your session has ended. Please sign in again.", { type: "info" });
+      url.searchParams.delete("expired");
+    } else if (url.searchParams.get("passwordReset") === "1") {
+      showToast("Your password has been reset successfully.", { type: "success" });
+      url.searchParams.delete("passwordReset");
+    } else {
+      return;
+    }
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [showToast]);
 

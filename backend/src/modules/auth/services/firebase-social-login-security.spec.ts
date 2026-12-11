@@ -107,7 +107,7 @@ describe('Firebase social login token verification', () => {
 
     const result = await service.socialLogin({ idToken: 'valid-firebase-id-token' } as any, request);
 
-    expect(mockVerifyIdToken).toHaveBeenCalledWith('valid-firebase-id-token', true);
+    expect(mockVerifyIdToken).toHaveBeenCalledWith('valid-firebase-id-token');
     expect(result.accessToken).toBe('signed-access-token');
     expect(mockPrisma.session.create).toHaveBeenCalled();
   });

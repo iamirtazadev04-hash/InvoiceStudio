@@ -93,17 +93,18 @@ function persistSession(token: string, user: LoginResponse["user"]): void {
   setSessionMarker();
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ accessToken: token, user }),
-      );
+      // The access token stays in memory only; the refresh cookie restores it.
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user }));
     } catch {
       // Ignore quota errors
     }
   }
 }
 
-export function clearAuthSession(): void {
+export const AUTH_SIGNED_OUT_EVENT = "invoicestudio:signed-out";
+
+export function clearAuthSession({ notify = true }: { notify?: boolean } = {}): void {
+  const wasSignedIn = notify && Boolean(accessToken || authenticatedUser);
   accessToken = null;
   authenticatedUser = null;
   clearSessionMarker();
@@ -113,7 +114,19 @@ export function clearAuthSession(): void {
     } catch {
       // Ignore errors
     }
+    if (wasSignedIn) window.dispatchEvent(new Event(AUTH_SIGNED_OUT_EVENT));
   }
+}
+
+// Signing out in one tab signs out the others too.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY || event.newValue) return;
+    if (!accessToken && !authenticatedUser) return;
+    accessToken = null;
+    authenticatedUser = null;
+    window.dispatchEvent(new Event(AUTH_SIGNED_OUT_EVENT));
+  });
 }
 
 export function getCachedAuthUser(): LoginResponse["user"] | null {
@@ -280,9 +293,6 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
           const parsed = JSON.parse(raw);
           if (parsed?.user && typeof parsed.user.id === "string") {
             authenticatedUser = parsed.user;
-            if (!accessToken && typeof parsed.accessToken === "string") {
-              accessToken = parsed.accessToken;
-            }
           } else {
             window.localStorage.removeItem(STORAGE_KEY);
           }
@@ -314,7 +324,9 @@ export async function restoreAuthSession(): Promise<LoginResponse | null> {
 
 export async function getValidAccessToken(): Promise<string | null> {
   if (accessToken && !isJwtExpired(accessToken)) return accessToken;
-  if (accessToken) clearAuthSession();
+  // Expired: drop only the token, so the user is kept and the refresh cookie
+  // can issue a new one. Clearing everything here signed people out.
+  accessToken = null;
   const session = await restoreAuthSession();
   return session?.accessToken ?? null;
 }
@@ -330,7 +342,8 @@ export async function logoutAuthUser(): Promise<void> {
   } catch {
     // Clear the local session and let the user leave even when the API is offline.
   } finally {
-    clearAuthSession();
+    // A deliberate sign-out: the caller navigates, so no "session ended" redirect.
+    clearAuthSession({ notify: false });
   }
 }
 

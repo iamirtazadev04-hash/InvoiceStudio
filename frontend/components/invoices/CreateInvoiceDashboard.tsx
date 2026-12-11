@@ -412,7 +412,7 @@ export default function CreateInvoiceDashboard() {
     formState: { errors, isDirty, isSubmitted, isValid, touchedFields, dirtyFields },
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
-    mode: "onBlur",
+    mode: "onTouched",
     defaultValues: {
       clientId: "",
       invoiceNumber: "",

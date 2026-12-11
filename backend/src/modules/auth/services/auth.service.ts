@@ -486,7 +486,10 @@ export class AuthService {
         }
       | undefined;
     try {
-      decoded = await getAuth(app).verifyIdToken(dto.idToken, true);
+      // Signature, audience and expiry are checked with Google's public keys.
+      // The revocation check (second argument) needs a service account, which
+      // the server does not have, and the token is only used once to sign in.
+      decoded = await getAuth(app).verifyIdToken(dto.idToken);
     } catch (tokenError: any) {
       this.logger.warn(formatLogEvent({
         event: 'firebase_token_verification_failed',
