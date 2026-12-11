@@ -13,8 +13,8 @@
   position: relative;
   display: grid;
   grid-template-columns: 312px 1fr;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   overflow: hidden;
   overscroll-behavior: none;
   margin-inline: auto;
@@ -29,8 +29,8 @@
   top: 0;
   display: flex;
   width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   flex-direction: column;
   justify-content: space-between;
   padding: 46px 24px;
@@ -787,16 +787,16 @@
 
 /* Keep the workspace sidebar aligned with the dashboard. */
 .dashboard {
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   overscroll-behavior: none;
 }
 
 .sidebar {
   position: sticky;
   top: 0;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   padding: 24px;
   overflow-x: hidden;
   overscroll-behavior: none;
@@ -910,7 +910,7 @@
     z-index: 60;
     display: flex;
     width: 312px;
-    height: 100dvh;
+    height: var(--app-vh, 100dvh);
     padding: 24px;
     transform: translateX(-100%);
     transition: transform 0.22s ease;

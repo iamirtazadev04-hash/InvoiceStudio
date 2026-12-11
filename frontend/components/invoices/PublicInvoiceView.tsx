@@ -1,5 +1,6 @@
 "use client";
 
+import { parseAppearance } from "../../lib/invoice/appearance";
 import { useEffect, useState } from "react";
 import {
   getPublicInvoice,
@@ -97,6 +98,7 @@ function buildPreview(data: PublicInvoiceDetail): {
     paidAmount: data.depositPaid,
     notes: data.notes ?? undefined,
     paymentTerms: data.paymentTerms ?? undefined,
+    appearance: parseAppearance(data.appearance),
     theme: {
       template: data.templateKey,
       fontPreset: data.fontKey,

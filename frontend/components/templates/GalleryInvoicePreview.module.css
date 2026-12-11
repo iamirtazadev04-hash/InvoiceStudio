@@ -363,3 +363,129 @@
 .items th.number {
   text-align: right;
 }
+
+/* Uploaded logo. Sized by limits rather than object-fit, which the PDF export ignores. */
+.logoImage {
+  display: block;
+  max-width: 150px;
+  max-height: 52px;
+}
+
+.banner .logoImage {
+  padding: 4px;
+  border-radius: 6px;
+  background: #fff;
+  box-sizing: content-box;
+}
+
+/* Per-invoice colour choices: text colour, plus a coloured band on the header, sidebar or footer. */
+.customInk,
+.customInk .parties h3,
+.customInk .items small,
+.customInk .invoiceFooter,
+.customInk .invoiceFooter h3,
+.customInk:not(.banner) .brand span,
+.customInk:not(.banner) .title h2,
+.customInk:not(.banner) .title dt,
+.customInk.min .items th,
+.customInk.classic .due,
+.customInk.min .due,
+.customInk.min .due span:last-child {
+  color: var(--ink);
+}
+
+/* Filled table headings keep their original ink so they stay readable. */
+.customInk.banner .items th {
+  color: #222;
+}
+
+.customInk.side .items th {
+  color: var(--primary);
+}
+
+/* How far a band must reach to touch the page edges, per layout. */
+.bandHeader,
+.bandFooter {
+  --edge-top: 56px;
+  --edge-right: 60px;
+  --edge-bottom: 56px;
+  --edge-left: 60px;
+}
+
+.min.bandHeader,
+.min.bandFooter {
+  --edge-top: 72px;
+  --edge-right: 76px;
+  --edge-bottom: 72px;
+  --edge-left: 76px;
+}
+
+/* The side layout stops short of its own stripes. */
+.side.bandHeader,
+.side.bandFooter {
+  --edge-left: 54px;
+}
+
+.bandHeader .invoiceHeader {
+  margin: calc(-1 * var(--edge-top)) calc(-1 * var(--edge-right)) 0 calc(-1 * var(--edge-left));
+  padding: 40px var(--edge-right) 32px var(--edge-left);
+  border-bottom: 0;
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.banner.bandHeader .invoiceHeader {
+  margin: 0;
+  padding: 44px 60px 38px;
+}
+
+.bandHeader .invoiceHeader .brand span,
+.bandHeader .invoiceHeader .title h2,
+.bandHeader .invoiceHeader .title dt,
+.bandHeader .invoiceHeader .title dd {
+  color: var(--band-ink);
+}
+
+.bandHeader .logo {
+  border: 0;
+  background: #fff;
+  color: #17171a;
+}
+
+.bandHeader .logoImage {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.bandFooter .invoiceFooter {
+  margin: auto calc(-1 * var(--edge-right)) calc(-1 * var(--edge-bottom)) calc(-1 * var(--edge-left));
+  padding: 24px var(--edge-right) 32px var(--edge-left);
+  border-top: 0;
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.banner.bandFooter .invoiceFooter {
+  margin: auto 0 0;
+  padding: 24px 60px 32px;
+}
+
+.bandFooter .invoiceFooter h3 {
+  color: var(--band-ink);
+}
+
+.bandSidebar::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 26px;
+  background: var(--band);
+  content: "";
+}
+
+.side.bandSidebar::before {
+  width: 32px;
+}

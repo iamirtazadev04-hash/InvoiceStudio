@@ -22,6 +22,23 @@ import { Transform, Type } from 'class-transformer';
 import { InvoiceItemDto } from './invoice-item.dto';
 import { SUPPORTED_INVOICE_TEMPLATE_IDS } from '../template-schema';
 
+export class InvoiceAppearanceDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[\da-fA-F]{6}$/)
+  textColor?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^#[\da-fA-F]{6}$/)
+  bannerColor?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsIn(['header', 'sidebar', 'footer'], { each: true })
+  bannerAreas?: string[];
+}
+
 export class CreateInvoiceDto {
   @IsOptional()
   @IsString({ message: 'Client ID must be a string' })
@@ -132,6 +149,13 @@ export class CreateInvoiceDto {
   @IsString()
   @MaxLength(255)
   brandTagline?: string;
+
+  // null removes saved colour choices.
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => InvoiceAppearanceDto)
+  appearance?: InvoiceAppearanceDto | null;
 
   @IsOptional()
   @IsEnum(DiscountType)

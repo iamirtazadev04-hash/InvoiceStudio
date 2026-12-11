@@ -14,7 +14,7 @@
   display: grid;
   grid-template-columns: 312px 1fr;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-vh, 100dvh);
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--dash-bg);
@@ -48,8 +48,8 @@
   display: flex;
   width: 100%;
   box-sizing: border-box;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   flex-direction: column;
   padding: 24px;
   overflow-y: auto;
@@ -510,7 +510,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 0 40px;
+  /* No left padding: the search box starts on the content panel edge. */
+  padding: 0 40px 0 0;
   background: var(--dash-shell);
 }
 
@@ -1337,47 +1338,76 @@
 
 .dash-row-status-dropdown {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  top: calc(100% + 6px);
+  left: 50%;
   z-index: 80;
   display: flex;
   flex-direction: column;
-  min-width: 140px;
-  padding: 5px;
-  background: #1a1815;
-  border: 1px solid #6f614d;
-  border-radius: 10px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  animation: dashFadeIn 0.14s ease-out;
+  gap: 2px;
+  width: 176px;
+  padding: 6px;
+  background: #211f1c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  translate: -50% 0;
+  scroll-margin-block: 12px;
+}
+
+.dash-row-status-title {
+  padding: 4px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #8b8379;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
 }
 
 .dash-row-status-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 6px 9px;
+  height: 34px;
+  padding: 0 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  color: #c8beb1;
+  color: #e6dfd4;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.dash-row-status-item:hover {
+.dash-row-status-item:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.07);
   color: #ffffff;
 }
 
 .dash-row-status-item.is-selected {
-  background: rgba(182, 155, 115, 0.15);
+  background: rgba(214, 197, 167, 0.12);
   color: var(--dash-gold);
-  font-weight: 500;
+  font-weight: 600;
+  cursor: default;
+}
+
+.dash-row-status-item:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.dash-row-status-item .dash-status-dot {
+  box-shadow: none;
+}
+
+.dash-row-status-label {
+  flex: 1;
 }
 
 .dash-row-menu-wrap {
@@ -2218,5 +2248,30 @@
   .dashboard-page.dashboard-page,
   .dashboard-page.dashboard-page.is-sidebar-collapsed {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Close buttons: the cross spins on its own axis on hover or keyboard focus. */
+button[aria-label^="Close"] > :is(svg, span) {
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+button[aria-label^="Close"]:is(:hover, :focus-visible) > :is(svg, span) {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[aria-label^="Close"] > :is(svg, span) {
+    transition: none;
+  }
+}
+
+/* Workspace pages render at 90% on desktop, the density they were designed at. Viewport heights are
+   divided by the zoom so full-height panels still fill the screen. */
+@media (min-width: 1181px) {
+  html:has(.app-dashboard-shell) {
+    --app-vh: calc(100dvh / 0.9);
+    zoom: 0.9;
   }
 }

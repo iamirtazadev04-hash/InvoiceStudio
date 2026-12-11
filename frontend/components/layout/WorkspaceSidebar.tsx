@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FocusEvent, type MouseEvent } from "react";
+import { useEffect, useState, type FocusEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import UserAvatar from "../auth/UserAvatar";
 import SignOutButton from "./SignOutButton";
 import SidebarBrandControl from "../ui/SidebarBrandControl";
 import { useRemembered } from "../../lib/utils/useRemembered";
+import { fetchAdminAccess, type AdminAccess } from "../../lib/api/admin";
 
 const mainLinks = [
   { label: "Dashboard", href: "/dashboard", icon: "/figma/dashboard/nav-dashboard.svg" },
@@ -14,6 +15,8 @@ const mainLinks = [
   { label: "Clients", href: "/clients", icon: "/figma/dashboard/nav-clients.svg" },
   { label: "Templates", href: "/my-templates", icon: "/figma/dashboard/nav-templates.svg" },
 ];
+
+const adminLink = { label: "Admin", href: "/admin", icon: "/figma/dashboard/nav-admin.svg" };
 
 const preferenceLinks = [
   { label: "Settings", href: "/settings", icon: "/figma/dashboard/nav-settings.svg" },
@@ -32,6 +35,23 @@ interface WorkspaceSidebarProps {
   onCloseMobile: () => void;
   onOpenGuide: () => void;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+}
+
+/** Readable name for a workspace role code. The workspace owner manages it, so is shown as its admin. */
+function roleLabel(role: string | undefined): string {
+  switch ((role ?? "").trim().toUpperCase()) {
+    case "":
+    case "OWNER":
+      return "Workspace admin";
+    case "ADMIN":
+      return "Admin";
+    case "MEMBER":
+      return "Member";
+    case "GUEST":
+      return "Guest";
+    default:
+      return role ?? "";
+  }
 }
 
 export default function WorkspaceSidebar({
@@ -56,6 +76,22 @@ export default function WorkspaceSidebar({
   const shownRole = useRemembered("role", userRole ?? "") || userRole;
   const shownPhoto = useRemembered("photo", userPhotoURL ?? "") || userPhotoURL;
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
+  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
+  const canOpenAdmin = Boolean(adminAccess?.superAdmin || adminAccess?.workspaceAdmin);
+  const settingsLinks = canOpenAdmin ? [adminLink, ...preferenceLinks] : preferenceLinks;
+
+  useEffect(() => {
+    let active = true;
+    // An older API without admin pages simply leaves the link hidden.
+    fetchAdminAccess()
+      .then((access) => {
+        if (active) setAdminAccess(access);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function toggleCollapsed() {
     setTooltip(null);
@@ -68,7 +104,9 @@ export default function WorkspaceSidebar({
   ) {
     if (!isCollapsed || window.innerWidth <= 1180) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    setTooltip({ label, top: rect.top + rect.height / 2 });
+    // Rects are in screen pixels; the fixed tooltip is placed in the page's zoomed pixels.
+    const zoom = (event.currentTarget as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+    setTooltip({ label, top: (rect.top + rect.height / 2) / zoom });
   }
 
   function handleNavigate(event: MouseEvent<HTMLAnchorElement>, href: string) {
@@ -154,7 +192,7 @@ export default function WorkspaceSidebar({
             </div>
             <div className="dash-nav-group">
               <div className="dash-nav">
-                {preferenceLinks.map((item) => (
+                {settingsLinks.map((item) => (
                   <Link
                     className={`dash-nav-link${isActive(item.href) ? " is-active" : ""}`}
                     href={item.href}
@@ -201,7 +239,7 @@ export default function WorkspaceSidebar({
             />
             <span className="dash-profile-copy">
               <strong title={shownUser}>{shownUser}</strong>
-              <small>{shownRole || "Owner"}</small>
+              <small>{adminAccess?.superAdmin ? "Super admin" : roleLabel(shownRole)}</small>
             </span>
             <SignOutButton className="dash-profile-logout" />
           </div>

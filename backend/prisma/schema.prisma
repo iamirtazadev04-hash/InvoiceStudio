@@ -181,6 +181,7 @@ model Invoice {
   fontKey             String               @default("studio") @db.VarChar(32)
   accentColor         String               @default("#F7F2E9") @db.VarChar(7)
   brandTagline         String?              @db.VarChar(255)
+  appearance           Json?
   publicLinkVersion   Int                  @default(0)
   issuedAt            DateTime             @db.Timestamptz(3)
   dueAt               DateTime             @db.Timestamptz(3)

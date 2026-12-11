@@ -1020,25 +1020,34 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
 
                         {canChangeStatus && openRowStatusId === invoice.id && (
                           <div
+                            ref={(menu) => menu?.scrollIntoView({ block: "nearest" })}
                             className="dash-row-status-dropdown"
+                            role="listbox"
+                            aria-label="Change status"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {selectableInvoiceStatuses.map((st) => (
-                              <button
-                                type="button"
-                                key={st}
-                                className={`dash-row-status-item ${invoice.status === st ? "is-selected" : ""}`}
-                                onClick={() => handleStatusChange(invoice.id, st)}
-                              >
-                                <span
-                                  className={`dash-status-dot dash-status-dot--${statusTone(st)}`}
-                                />
-                                <span>{statusLabel(st)}</span>
-                                {invoice.status === st && (
-                                  <span className="dash-status-check">✓</span>
-                                )}
-                              </button>
-                            ))}
+                            <span className="dash-row-status-title">
+                              {invoice.status === "PAID" || invoice.status === "CANCELLED" ? "Status locked" : "Change status"}
+                            </span>
+                            {selectableInvoiceStatuses.map((st) => {
+                              // A viewed invoice is still "Pending" to the user.
+                              const isCurrent = statusTone(invoice.status) === statusTone(st);
+                              return (
+                                <button
+                                  type="button"
+                                  key={st}
+                                  role="option"
+                                  aria-selected={isCurrent}
+                                  disabled={!isCurrent && !canTransition(invoice.status, st)}
+                                  className={`dash-row-status-item ${isCurrent ? "is-selected" : ""}`}
+                                  onClick={() => handleStatusChange(invoice.id, st)}
+                                >
+                                  <span className={`dash-status-dot dash-status-dot--${statusTone(st)}`} />
+                                  <span className="dash-row-status-label">{statusLabel(st)}</span>
+                                  {isCurrent && <span className="dash-status-check">✓</span>}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>

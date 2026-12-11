@@ -73,6 +73,9 @@ export function springStep(pos: number, vel: number, target: number, dt: number,
 }
 
 const A4_RATIO = 297 / 210
+/** Cards are laid out this many times larger and scaled back down, so the browser paints them with enough
+ *  pixels to stay sharp when the curve enlarges and tilts the side cards. */
+const RASTER = 2
 
 /** Complete-view A4 sheet size in px for a stage of w × h matching the curved arc headroom. */
 export function cardSize(w: number, h: number, _bend = 0.42): [number, number] {
@@ -101,11 +104,11 @@ const CSS =
   ".clc-stage{position:relative;width:100%;height:var(--clc-stage-h);overflow:visible;touch-action:pan-y;cursor:grab}" +
   ".clc-stage[data-dragging='true']{cursor:grabbing}" +
   ".clc-rail{position:absolute;inset:0;pointer-events:none}" +
-  ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;will-change:transform;transform-style:preserve-3d;backface-visibility:hidden}" +
-  ".clc-card-face{position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;background:#0f1736;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px -20px rgba(0,0,0,.75);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
+  ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;transform-style:preserve-3d;backface-visibility:hidden}" +
+  ".clc-card-face{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#0f1736;box-shadow:0 0 0 2px rgba(255,255,255,.1),0 40px 100px -40px rgba(0,0,0,.75);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
   ".clc-card-face img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}" +
-  ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-14px) scale(1.05);box-shadow:0 0 0 2px #d6c5a7,0 28px 56px -18px rgba(0,0,0,.8)}" +
-  ".clc-card-over{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px;opacity:0;transition:opacity .35s var(--clc-ease);background:linear-gradient(180deg,transparent 42%,rgba(12,11,10,.88) 100%);pointer-events:none}" +
+  ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-28px) scale(1.05);box-shadow:0 0 0 4px #d6c5a7,0 56px 112px -36px rgba(0,0,0,.8)}" +
+  ".clc-card-over{zoom:2;position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px;opacity:0;transition:opacity .35s var(--clc-ease);background:linear-gradient(180deg,transparent 42%,rgba(12,11,10,.88) 100%);pointer-events:none}" +
   ".clc-card.is-hot .clc-card-over,.clc-card:focus-within .clc-card-over{opacity:1}" +
   ".clc-card-name{color:#f2ede4;white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13.5px;font-weight:500;line-height:1.2;overflow:hidden}" +
   ".clc-visit{background:#d6c5a7;color:#171615 !important;border-radius:6px;flex:none;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;font-size:12px;font-weight:600;line-height:1.2;text-decoration:none !important;transform:translateY(8px);transition:transform .35s var(--clc-ease),background-color .25s;pointer-events:auto}" +
@@ -255,10 +258,14 @@ export default function CurvedLensCarousel({
       for (let i = 0; i < n; i++) {
         const el = cardRefs.current[i]
         if (!el) continue
-        el.style.width = `${cw}px`
-        el.style.height = `${ch}px`
-        el.style.margin = `${-Math.round(ch * 0.5)}px 0 0 ${-Math.round(cw * 0.5)}px`
+        el.style.width = `${cw * RASTER}px`
+        el.style.height = `${ch * RASTER}px`
+        el.style.margin = `${-Math.round(ch * RASTER * 0.5)}px 0 0 ${-Math.round(cw * RASTER * 0.5)}px`
       }
+    }
+
+    const hide = (el: HTMLDivElement) => {
+      if (el.style.visibility !== "hidden") el.style.visibility = "hidden"
     }
 
     const draw = () => {
@@ -277,7 +284,7 @@ export default function CurvedLensCarousel({
         const absTheta = Math.abs(theta)
 
         if (absU > maxU || absTheta > maxTheta) {
-          if (el.style.display !== "none") el.style.display = "none"
+          hide(el)
           continue
         }
 
@@ -286,11 +293,13 @@ export default function CurvedLensCarousel({
         const scale = persp / Math.max(1, persp - z)
         const innerEdgeX = (Math.abs(x) - 0.5 * cw * Math.cos(theta)) * scale
         if (innerEdgeX > W * 0.5 + 80) {
-          if (el.style.display !== "none") el.style.display = "none"
+          hide(el)
           continue
         }
 
-        if (el.style.display === "none") el.style.display = ""
+        // Off-screen cards stay rendered but invisible, so one entering from an edge is already painted
+        // instead of flashing in half-drawn on its first frame.
+        if (el.style.visibility === "hidden") el.style.visibility = ""
 
         const rotY = -(theta * 180) / Math.PI
 
@@ -299,8 +308,13 @@ export default function CurvedLensCarousel({
         const e = 1 - Math.pow(1 - t, 3)
         const introY = (1 - e) * 28
 
-        el.style.transform = `translate3d(${x.toFixed(2)}px, ${introY.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotY.toFixed(3)}deg)`
-        el.style.opacity = e >= 0.999 ? "1" : e.toFixed(3)
+        el.style.transform = `translate3d(${x.toFixed(2)}px, ${introY.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotY.toFixed(3)}deg) scale(${1 / RASTER})`
+        // Cards fade in over their first stretch inside the stage edge (and out on the way past the other
+        // edge), so the browser never shows a half-painted card sliding in at the edge.
+        // Only cards entering on the right fade; cards leaving on the left stay solid until they slide out.
+        const edge = x <= 0 ? 1 : Math.max(0, Math.min(1, (W * 0.5 - innerEdgeX) / (cw * 0.4)))
+        const alpha = e * edge
+        el.style.opacity = alpha >= 0.999 ? "1" : alpha.toFixed(3)
         el.style.zIndex = String(10000 + Math.round(z))
       }
     }

@@ -151,6 +151,14 @@ export class AppConfig {
       : undefined;
   }
 
+  /** Emails of platform owners who may open the super admin pages. */
+  get superAdminEmails(): string[] {
+    return (this.config.get<string>('SUPER_ADMIN_EMAILS') ?? '')
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+  }
+
   get dbSslRequired(): boolean {
     return Boolean(this.config.get<boolean>('DB_SSL_REQUIRED', this.isProduction));
   }

@@ -27,13 +27,16 @@ export class TenantTransactionContext {
       organizationId?: string;
       userId?: string;
       publicInvoiceId?: string;
+      /** Read-only access across workspaces; only for super admins. */
+      platformAdmin?: boolean;
     },
   ): Promise<void> {
     await transaction.$queryRaw`
       SELECT
         set_config('app.organization_id', ${context.organizationId ?? ''}, true),
         set_config('app.user_id', ${context.userId ?? ''}, true),
-        set_config('app.public_invoice_id', ${context.publicInvoiceId ?? ''}, true)
+        set_config('app.public_invoice_id', ${context.publicInvoiceId ?? ''}, true),
+        set_config('app.platform_admin', ${context.platformAdmin ? 'on' : ''}, true)
     `;
   }
 }

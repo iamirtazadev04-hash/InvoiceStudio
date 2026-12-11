@@ -48,7 +48,7 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
 
   if (!checked) {
     return (
-      <div className="dash-loading" role="status" style={{ minHeight: "100dvh" }}>
+      <div className="dash-loading" role="status" style={{ minHeight: "var(--app-vh, 100dvh)" }}>
         Restoring your session…
       </div>
     );

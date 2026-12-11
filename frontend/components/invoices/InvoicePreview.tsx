@@ -94,6 +94,7 @@ function toGalleryData(
     senderLine: preview.sender.tagline?.trim() || preview.sender.email || "",
     senderAddress: preview.sender.address ?? "",
     logoInitial: (workspaceInitials || senderName).trim().charAt(0).toUpperCase() || "I",
+    logoUrl: preview.sender.logoUrl,
     invoiceNumber: preview.invoiceNumber || "Draft",
     issued: galleryDate(preview.issuedAt),
     due: galleryDate(preview.dueAt),
@@ -474,6 +475,7 @@ export default function InvoicePreview({
                 secondaryColor={galleryTemplate.secondary}
                 fontFamily={galleryTemplate.font}
                 bodyFontFamily={galleryTemplate.bodyFont}
+                appearance={invoice.appearance}
                 data={toGalleryData(preview, taxLabel, workspaceInitials)}
               />
             </article>

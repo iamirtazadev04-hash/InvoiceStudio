@@ -394,6 +394,7 @@ export class InvoicesService {
             fontKey: true,
             accentColor: true,
             brandTagline: true,
+            appearance: true,
             issuedAt: true,
             dueAt: true,
             subtotal: true,
@@ -736,6 +737,7 @@ export class InvoicesService {
       fontKey: dto.fontKey ?? organizationDefaults?.defaultFontKey ?? 'studio',
       accentColor: dto.accentColor ?? organizationDefaults?.defaultAccentColor ?? '#F7F2E9',
       brandTagline: templateFields.has('brandTagline') ? dto.brandTagline?.trim() || null : null,
+      appearance: dto.appearance ? ({ ...dto.appearance } as Prisma.InputJsonObject) : Prisma.DbNull,
     };
 
     const items: Prisma.InvoiceItemCreateWithoutInvoiceInput[] = totals.items.map((item) => ({
@@ -780,7 +782,8 @@ export class InvoicesService {
       senderEmail: dto.senderEmail ?? current.senderEmail ?? undefined,
       senderPhone: dto.senderPhone ?? current.senderPhone ?? undefined,
       senderAddress: dto.senderAddress ?? current.senderAddress ?? undefined,
-      senderLogoUrl: dto.senderLogoUrl ?? current.senderLogoUrl ?? undefined,
+      // An explicit null removes the logo; leaving the field out keeps it.
+      senderLogoUrl: dto.senderLogoUrl === null ? undefined : dto.senderLogoUrl ?? current.senderLogoUrl ?? undefined,
       currency: dto.currency ?? current.currency,
       issuedAt: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
       dueAt: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),
@@ -803,7 +806,8 @@ export class InvoicesService {
         ? dto.paymentTerms ?? savedPaymentParts[0] ?? undefined
         : undefined,
       paymentMethod: supports('paymentMethod')
-        ? dto.paymentMethod ?? savedPaymentParts[1] ?? undefined
+        // Terms sent already joined with the method must not get the saved method appended again.
+        ? dto.paymentMethod ?? (dto.paymentTerms?.includes(' · ') ? undefined : savedPaymentParts[1])
         : undefined,
       bankDetails: supports('bankDetails')
         ?
@@ -817,6 +821,11 @@ export class InvoicesService {
       brandTagline: supports('brandTagline')
         ? dto.brandTagline ?? current.brandTagline ?? undefined
         : undefined,
+      // An explicit null removes the colour choices; leaving the field out keeps them.
+      appearance:
+        dto.appearance === null
+          ? undefined
+          : dto.appearance ?? (current.appearance as CreateInvoiceDto['appearance']) ?? undefined,
       items:
         dto.items ??
         current.items.map((item) => ({

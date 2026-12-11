@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { GalleryLayout } from "../../lib/invoice/galleryTemplates";
+import { readableOn, type InvoiceAppearance } from "../../lib/invoice/appearance";
 import styles from "./GalleryInvoicePreview.module.css";
 
 export type { GalleryLayout };
@@ -12,6 +13,7 @@ export interface GalleryInvoiceData {
   senderLine: string;
   senderAddress: string;
   logoInitial: string;
+  logoUrl?: string;
   invoiceNumber: string;
   issued: string;
   due: string;
@@ -107,6 +109,26 @@ function themeStyle(theme: GalleryTheme, style?: CSSProperties): CSSProperties {
   } as CSSProperties;
 }
 
+function appearanceClasses(appearance: InvoiceAppearance | undefined): string {
+  if (!appearance) return "";
+  const areas = appearance.bannerAreas ?? [];
+  return [
+    appearance.textColor ? styles.customInk : "",
+    areas.includes("header") ? styles.bandHeader : "",
+    areas.includes("sidebar") ? styles.bandSidebar : "",
+    areas.includes("footer") ? styles.bandFooter : "",
+  ].filter(Boolean).map((name) => ` ${name}`).join("");
+}
+
+function appearanceStyle(appearance: InvoiceAppearance | undefined): CSSProperties {
+  return {
+    ...(appearance?.textColor ? { "--ink": appearance.textColor } : {}),
+    ...(appearance?.bannerColor
+      ? { "--band": appearance.bannerColor, "--band-ink": readableOn(appearance.bannerColor) }
+      : {}),
+  } as CSSProperties;
+}
+
 /** One A4 page. The themed header repeats on every page; parties only on the first, totals and footer only on the last. */
 function GalleryPage({
   data,
@@ -129,7 +151,9 @@ function GalleryPage({
     <article ref={pageRef} className={className} style={style} data-pdf-page={pageRef ? undefined : "true"}>
       <header className={styles.invoiceHeader}>
         <div className={styles.brand}>
-          <div className={styles.logo}>{data.logoInitial}</div>
+          {data.logoUrl
+            ? <img className={styles.logoImage} src={data.logoUrl} alt="" />
+            : <div className={styles.logo}>{data.logoInitial}</div>}
           <div>
             <b>{data.senderName}</b>
             {data.senderLine ? <span>{data.senderLine}</span> : null}
@@ -273,8 +297,9 @@ function paginate(
 export function GalleryInvoicePages({
   data,
   pdfMode = false,
+  appearance,
   ...theme
-}: GalleryTheme & { data: GalleryInvoiceData; pdfMode?: boolean }) {
+}: GalleryTheme & { data: GalleryInvoiceData; pdfMode?: boolean; appearance?: InvoiceAppearance }) {
   const firstMeasureRef = useRef<HTMLElement | null>(null);
   const continuedMeasureRef = useRef<HTMLElement | null>(null);
   const [pages, setPages] = useState<number[][]>(() => [data.items.map((_, index) => index)]);
@@ -322,9 +347,10 @@ export function GalleryInvoicePages({
     setPages((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
   });
 
-  const pageClass = `${styles.invoice} ${styles[theme.layout]} ${styles.page}${pdfMode ? "" : ` ${styles.screenPage}`}`;
-  const measureClass = `${styles.invoice} ${styles[theme.layout]} ${styles.measure}`;
-  const style = themeStyle(theme);
+  const extraClasses = appearanceClasses(appearance);
+  const pageClass = `${styles.invoice} ${styles[theme.layout]} ${styles.page}${pdfMode ? "" : ` ${styles.screenPage}`}${extraClasses}`;
+  const measureClass = `${styles.invoice} ${styles[theme.layout]} ${styles.measure}${extraClasses}`;
+  const style = themeStyle(theme, appearanceStyle(appearance));
   void fontTick;
 
   return (

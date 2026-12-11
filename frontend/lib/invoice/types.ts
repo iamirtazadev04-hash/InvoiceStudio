@@ -1,3 +1,5 @@
+import type { InvoiceAppearance } from "./appearance";
+
 import type { InvoiceThemeSelection } from "./theme";
 
 /** Values accepted from editable invoice fields before validation. */
@@ -25,6 +27,7 @@ export interface InvoiceBrandingFields {
   fontKey?: InvoiceFontKey | null;
   accentColor?: string | null;
   brandTagline?: string | null;
+  appearance?: InvoiceAppearance | null;
 }
 
 export interface ClientDetails {
@@ -78,4 +81,5 @@ export interface Invoice {
   paymentMethod?: string;
   /** Frozen invoice branding; absent values resolve to the legacy studio theme. */
   theme?: InvoiceThemeSelection;
+  appearance?: InvoiceAppearance;
 }

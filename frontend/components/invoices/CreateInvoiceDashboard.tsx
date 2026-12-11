@@ -38,7 +38,8 @@ import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { calculateInvoice } from "../../lib/invoice/calculations";
 import { compareIsoDates, isValidIsoDate } from "../../lib/invoice/dateInput";
-import { getInvoiceFontPreset, isInvoiceTemplateId } from "../../lib/invoice/theme";
+import { getInvoiceFontPreset, isInvoiceTemplateId, SYSTEM_FONT_PRESETS } from "../../lib/invoice/theme";
+import { readLogoFile } from "../../lib/invoice/logo";
 import type { Invoice } from "../../lib/invoice/types";
 import { formatCurrencyAmount, currencySymbol, SUPPORTED_CURRENCIES } from "../../lib/format/currency";
 import InvoicePreview from "./InvoicePreview";
@@ -51,6 +52,8 @@ import TemplatePickerModal from "../templates/TemplatePickerModal";
 import { DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
 import { createEmailShareUrl, createInvoiceShareContent } from "./invoiceSharing";
 import InvoiceDatePicker from "./InvoiceDatePicker";
+import InvoiceColorCard from "./InvoiceColorCard";
+import { parseAppearance, type InvoiceAppearance } from "../../lib/invoice/appearance";
 import { useConfirmation } from "../ui/ConfirmationProvider";
 import { CreateInvoiceSkeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
@@ -240,6 +243,8 @@ function validateItem(item: ItemRow): ItemValidation {
 interface CustomSelectOption {
   value: string;
   label: string;
+  /** Shows the option in the font it selects. */
+  fontFamily?: string;
 }
 
 interface CustomSelectProps {
@@ -331,6 +336,8 @@ function CustomSelect({
       </button>
       {open ? (
         <div
+          // A list opened near the bottom of the screen is brought into view.
+          ref={(menu) => menu?.scrollIntoView({ block: "nearest" })}
           className={`${styles.customSelectMenu} ${variant === "pill" ? styles.customSelectMenuPill : ""}`}
           role="listbox"
           aria-label={ariaLabel}
@@ -349,7 +356,7 @@ function CustomSelect({
                   onClose();
                 }}
               >
-                <span>{option.label}</span>
+                <span style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
                 {isSelected ? (
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                     <polyline points="20 6 9 17 4 12" />
@@ -551,6 +558,12 @@ export default function CreateInvoiceDashboard() {
   }, [requestedTemplateKey, searchParams]);
   const [fontPreset, setFontPreset] = useState<string>("studio");
   const [brandTagline, setBrandTagline] = useState<string>("Design with purpose.");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [appearance, setAppearance] = useState<InvoiceAppearance>({});
+  // Whether the saved invoice has colour choices, so that removing them is sent as an explicit null.
+  const hasSavedAppearance = useRef(false);
+  const hasSavedLogo = useRef(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -711,6 +724,10 @@ export default function CreateInvoiceDashboard() {
           setPaymentMethodEdited(true);
           setNoteToClient(detail.notes ?? "");
           setBrandTagline(detail.brandTagline ?? "");
+          setLogoUrl(detail.senderLogoUrl ?? "");
+          hasSavedLogo.current = Boolean(detail.senderLogoUrl);
+          hasSavedAppearance.current = Boolean(parseAppearance(detail.appearance));
+          setAppearance(parseAppearance(detail.appearance) ?? {});
           setFontPreset(detail.fontKey || "studio");
           setTemplateKey(detail.templateKey || DEFAULT_GALLERY_TEMPLATE_ID);
           setAccentColor(detail.accentColor || getInvoiceFontPreset("studio").accent);
@@ -949,6 +966,8 @@ export default function CreateInvoiceDashboard() {
       fontPreset,
       accentColor,
       brandTagline,
+      logoUrl,
+      appearance,
     }),
     [
       isDirty,
@@ -971,6 +990,8 @@ export default function CreateInvoiceDashboard() {
       fontPreset,
       accentColor,
       brandTagline,
+      logoUrl,
+      appearance,
     ],
   );
 
@@ -1039,7 +1060,7 @@ export default function CreateInvoiceDashboard() {
       currency: currency,
       issuedAt: issueDate,
       dueAt: dueDate,
-      sender: { name: workspaceName, tagline: brandTagline || undefined },
+      sender: { name: workspaceName, tagline: brandTagline || undefined, logoUrl: logoUrl || undefined },
       client: {
         name: selectedClient.name,
         company: selectedClient.company,
@@ -1065,9 +1086,13 @@ export default function CreateInvoiceDashboard() {
       paymentTerms,
       paymentMethod,
       theme: invoiceThemeSelection,
+      appearance: parseAppearance(appearance),
     }),
     [
       workspaceName,
+      appearance,
+      logoUrl,
+      brandTagline,
       invoiceThemeSelection,
       invoiceNumber,
       currency,
@@ -1259,6 +1284,8 @@ export default function CreateInvoiceDashboard() {
           fontKey: fontPreset,
           accentColor,
           brandTagline: brandTagline || null,
+          senderLogoUrl: logoUrl || null,
+          appearance: parseAppearance(appearance) ?? null,
           globalDiscountType: discountPercent > 0 ? discountType : "NONE",
           globalDiscountValue: discountPercent,
           taxRate: taxPercent / 100,
@@ -1323,6 +1350,12 @@ export default function CreateInvoiceDashboard() {
         fontKey: fontPreset,
         accentColor,
         brandTagline: brandTagline || undefined,
+        // Logo and colours are only sent when used, so saving still works against a server without these
+        // fields. null clears a value that was saved earlier.
+        ...(logoUrl ? { senderLogoUrl: logoUrl } : hasSavedLogo.current ? { senderLogoUrl: null } : {}),
+        ...(parseAppearance(appearance)
+          ? { appearance: parseAppearance(appearance) }
+          : hasSavedAppearance.current ? { appearance: null } : {}),
         items: finalItems.map((item) => ({
           description: item.description.trim(),
           quantity: item.quantity,
@@ -1649,10 +1682,9 @@ export default function CreateInvoiceDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search anything..."
-              aria-label="Search anything"
+              placeholder="Search all invoices and clients..."
+              aria-label="Search all invoices and clients"
             />
-            <kbd className={styles.searchShortcut} aria-hidden="true">⌘K</kbd>
           </label>
           <div className="dash-topbar-actions">
             <button
@@ -2014,6 +2046,39 @@ export default function CreateInvoiceDashboard() {
                 </div>
 
                 <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Business logo</span>
+                  <div className={styles.logoRow}>
+                    <span className={styles.logoThumb}>
+                      {logoUrl ? <img src={logoUrl} alt="Your logo" /> : "Logo"}
+                    </span>
+                    <button type="button" className={styles.logoButton} onClick={() => logoInputRef.current?.click()}>
+                      {logoUrl ? "Change logo" : "Upload logo"}
+                    </button>
+                    {logoUrl ? (
+                      <button type="button" className={styles.logoButton} onClick={() => setLogoUrl("")}>
+                        Remove
+                      </button>
+                    ) : null}
+                    <span className={styles.logoHint}>PNG, JPG or WebP</span>
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      hidden
+                      aria-label="Upload business logo"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
+                        readLogoFile(file)
+                          .then(setLogoUrl)
+                          .catch((error) => showToast(error instanceof Error ? error.message : "Could not read that picture.", { type: "error" }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.fieldGroup}>
                   <label id="client-select-label" htmlFor="client-select" className={styles.fieldLabel}>Bill to</label>
                   <div className={styles.clientSelectRow}>
                     <div className={styles.selectWrap}>
@@ -2137,6 +2202,7 @@ export default function CreateInvoiceDashboard() {
                       label="Due date"
                       value={dueDate}
                       minIso={issueDate || undefined}
+                      quickDays={[7, 14, 30]}
                       onChange={(val) => {
                         setDueDate(val);
                         setDueDateEdited(true);
@@ -2545,7 +2611,7 @@ export default function CreateInvoiceDashboard() {
                   <span className={styles.currencyIndicator}>Font styles</span>
                 </div>
 
-                <div className={styles.selectWrap}>
+                <div className={`${styles.selectWrap} ${styles.fontSelect}`}>
                   <CustomSelect
                     id="typography-select"
                     ariaLabel="Select typography"
@@ -2559,6 +2625,11 @@ export default function CreateInvoiceDashboard() {
                       { value: "technical", label: "Space Grotesk" },
                       { value: "classic", label: "Cormorant Garamond" },
                       { value: "friendly", label: "Fraunces" },
+                      ...SYSTEM_FONT_PRESETS.map((preset) => ({
+                        value: preset.id,
+                        label: preset.label,
+                        fontFamily: preset.fonts.body,
+                      })),
                     ]}
                     open={openCustomSelect === "typography"}
                     onToggle={() => setOpenCustomSelect((curr) => (curr === "typography" ? null : "typography"))}
@@ -2574,6 +2645,13 @@ export default function CreateInvoiceDashboard() {
                   Choose how your invoice reads. Changes appear instantly in the preview.
                 </p>
               </section>
+              <InvoiceColorCard
+                value={appearance}
+                onChange={setAppearance}
+                cardClassName={styles.card}
+                headerClassName={styles.cardHeader}
+                badgeClassName={styles.currencyIndicator}
+              />
               </div>
             </div>
           </div>
@@ -2639,7 +2717,7 @@ export default function CreateInvoiceDashboard() {
                 }}
                 aria-label="Close"
               >
-                ✕
+                <span aria-hidden="true">✕</span>
               </button>
             </div>
 
@@ -2900,29 +2978,7 @@ export default function CreateInvoiceDashboard() {
               taxLabel={taxLabel}
               workspaceInitials={workspaceInfo.initials}
               bankDetails={bankDetails}
-              onSendEmail={
-                invoiceId && invoiceSource === "backend"
-                  ? async () => {
-                      const result = await forwardInvoice(invoiceId, {
-                        to: clientEmail.trim() || undefined,
-                      });
-                      setInvoiceStatus(result.invoice.status);
-                      return {
-                        sentTo: result.sentTo,
-                        publicUrl: result.publicUrl,
-                        status: result.invoice.status,
-                      };
-                    }
-                  : undefined
-              }
-              onGetPublicLink={
-                invoiceId && invoiceSource === "backend"
-                  ? async () => {
-                      const res = await getPublicLink(invoiceId);
-                      return { publicUrl: res.publicUrl };
-                    }
-                  : undefined
-              }
+              showShareActions={false}
             />
           </div>
         </div>

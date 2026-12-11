@@ -20,8 +20,8 @@
   position: relative;
   display: grid;
   grid-template-columns: 312px 1fr;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   overflow: hidden;
   overscroll-behavior: none;
   margin-inline: auto;
@@ -36,8 +36,8 @@
   top: 0;
   display: flex;
   width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   flex-direction: column;
   justify-content: space-between;
   padding: 36px 24px 28px;
@@ -460,12 +460,6 @@
   border-bottom: 1px solid var(--invoice-line);
 }
 
-.dashboard :global(.dash-topbar) {
-  height: 58px;
-  min-height: 58px;
-  padding: 0 36px;
-}
-
 .topbarActions {
   display: flex;
   align-items: center;
@@ -525,28 +519,27 @@
   background: transparent;
   border: none;
   border-radius: 0;
-  padding: 14px 36px 48px;
+  padding: 40px 40px 48px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 28px;
   flex: 1 0 auto;
-  min-height: calc(100dvh - 58px);
+  min-height: calc(var(--app-vh, 100dvh) - 89px);
 }
 
 /* Header with Title and Cancel/Save Draft */
 .pageHeader {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
 }
 
 .titleArea h1 {
-  margin: 0 0 2px;
+  margin: 0 0 6px;
   color: var(--dash-ink);
   font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
-  font-size: 26px;
-  line-height: 1.15;
+  font-size: 32px;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
@@ -554,7 +547,7 @@
 .titleArea p {
   margin: 0;
   color: var(--dash-dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .headerActions {
@@ -1780,8 +1773,7 @@
   flex-direction: column;
   gap: 10px;
   position: sticky;
-  top: 72px;
-  margin-top: 10px;
+  top: 103px;
 }
 
 .previewColumn > section:first-child {
@@ -1805,7 +1797,7 @@
 
 .card .compactPreviewEmbed .compactPreviewViewport {
   /* Fill the screen height left over so the Typography card stays visible below. */
-  height: clamp(180px, calc(100dvh - 410px), 460px);
+  height: clamp(180px, calc(var(--app-vh, 100dvh) - 485px), 460px);
 }
 
 /* Miniature A4 Paper (Warm Cream Default) */
@@ -2551,16 +2543,16 @@
 
 /* Keep the workspace sidebar aligned with the dashboard. */
 .dashboard {
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   overscroll-behavior: none;
 }
 
 .sidebar {
   position: sticky;
   top: 0;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  max-height: var(--app-vh, 100dvh);
   padding: 24px;
   overflow-x: hidden;
   overscroll-behavior: none;
@@ -2674,7 +2666,7 @@
     z-index: 60;
     display: flex;
     width: 312px;
-    height: 100dvh;
+    height: var(--app-vh, 100dvh);
     padding: 24px;
     transform: translateX(-100%);
     transition: transform 0.22s ease;
@@ -2795,7 +2787,7 @@
 
 .invoiceState {
   display: flex;
-  min-height: 100dvh;
+  min-height: var(--app-vh, 100dvh);
   align-items: center;
   justify-content: center;
   padding: 24px;
@@ -2881,4 +2873,55 @@
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* The font list is long: show four at a time and scroll for the rest. */
+.fontSelect .customSelectMenu {
+  max-height: 132px;
+  scroll-margin-bottom: 12px;
+}
+
+.logoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.logoThumb {
+  display: flex;
+  width: 96px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px dashed rgba(214, 197, 167, 0.3);
+  border-radius: 8px;
+  color: var(--dash-dim);
+  font-size: 12px;
+}
+
+.logoThumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.logoButton {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #38332c;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-ink);
+  font-size: 13px !important;
+  cursor: pointer;
+}
+
+.logoButton:hover {
+  border-color: #d6c5a7;
+}
+
+.logoHint {
+  color: var(--dash-dim);
+  font-size: 12px;
 }

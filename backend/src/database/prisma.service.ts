@@ -81,6 +81,26 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     });
   }
 
+  /**
+   * Runs read queries across all workspaces. Callers must have checked that the user is a super admin;
+   * the database only allows reads under this flag.
+   */
+  withPlatformAdmin<T>(
+    userId: string,
+    callback: (transaction: Prisma.TransactionClient) => PrismaOperation<T>,
+  ): Promise<T> {
+    const activeTransaction = this.tenantContext.currentTransaction();
+    if (activeTransaction) {
+      return this.tenantContext
+        .set(activeTransaction, { userId, platformAdmin: true })
+        .then(() => callback(activeTransaction));
+    }
+    return super.$transaction(async (transaction) => {
+      await this.tenantContext.set(transaction, { userId, platformAdmin: true });
+      return this.tenantContext.run(transaction, () => callback(transaction));
+    });
+  }
+
   withPublicInvoice<T>(
     invoiceId: string,
     callback: (transaction: Prisma.TransactionClient) => PrismaOperation<T>,

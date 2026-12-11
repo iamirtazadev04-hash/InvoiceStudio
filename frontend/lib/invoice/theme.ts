@@ -8,7 +8,8 @@ export type InvoiceFontPresetId =
   | "editorial"
   | "technical"
   | "classic"
-  | "friendly";
+  | "friendly"
+  | `sys-${string}`;
 
 export type InvoiceTemplateId =
   | "classic"
@@ -320,8 +321,37 @@ export const INVOICE_FONT_PRESETS: readonly InvoiceFontPreset[] = [
   },
 ];
 
+/**
+ * Fonts that come with the operating system. Nothing is downloaded, so each
+ * stack ends in a close match for devices that lack the first choice.
+ */
+export const SYSTEM_FONT_PRESETS: readonly InvoiceFontPreset[] = (
+  [
+    ["arial", "Arial", "Arial, Helvetica, sans-serif"],
+    ["helvetica", "Helvetica", "Helvetica, Arial, sans-serif"],
+    ["segoe-ui", "Segoe UI", '"Segoe UI", system-ui, sans-serif'],
+    ["calibri", "Calibri", "Calibri, Carlito, Arial, sans-serif"],
+    ["verdana", "Verdana", "Verdana, Geneva, sans-serif"],
+    ["tahoma", "Tahoma", "Tahoma, Geneva, sans-serif"],
+    ["trebuchet", "Trebuchet MS", '"Trebuchet MS", Tahoma, sans-serif'],
+    ["century-gothic", "Century Gothic", '"Century Gothic", Futura, sans-serif'],
+    ["times", "Times New Roman", '"Times New Roman", Times, serif'],
+    ["georgia", "Georgia", "Georgia, serif"],
+    ["cambria", "Cambria", "Cambria, Georgia, serif"],
+    ["garamond", "Garamond", 'Garamond, "EB Garamond", Georgia, serif'],
+    ["palatino", "Palatino", '"Palatino Linotype", Palatino, "Book Antiqua", serif'],
+    ["courier", "Courier New", '"Courier New", Courier, monospace'],
+    ["consolas", "Consolas", "Consolas, Menlo, monospace"],
+  ] as const
+).map(([key, label, stack]) => ({
+  id: `sys-${key}` as const,
+  label,
+  accent: LEGACY_INVOICE_ACCENT,
+  fonts: { display: stack, body: stack, mono: stack },
+}));
+
 const PRESETS_BY_ID = new Map(
-  INVOICE_FONT_PRESETS.map((preset) => [preset.id, preset]),
+  [...INVOICE_FONT_PRESETS, ...SYSTEM_FONT_PRESETS].map((preset) => [preset.id, preset]),
 );
 
 const HEX_COLOR = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;

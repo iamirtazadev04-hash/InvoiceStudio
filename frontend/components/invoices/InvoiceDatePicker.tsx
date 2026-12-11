@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DayPicker } from "react-day-picker";
-import dayPickerStyles from "react-day-picker/style.module.css";
 import { isValidIsoDate } from "../../lib/invoice/dateInput";
-import styles from "./InvoiceDatePicker.module.css";
 
 interface InvoiceDatePickerProps {
   id: string;
   label: string;
   value: string;
   minIso?: string;
+  /** One-tap choices counted in days from `minIso`, e.g. payment terms on the due date. */
+  quickDays?: number[];
   onChange: (iso: string) => void;
   triggerClassName: string;
   labelClassName: string;
@@ -28,52 +28,51 @@ function fromIso(value: string): Date | undefined {
   return new Date(year, month - 1, day);
 }
 
-function formatDisplayDate(date: Date | undefined): string {
-  if (!date) return "";
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  });
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
+function formatDisplayDate(date: Date | undefined): string {
+  if (!date) return "";
+  return date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+}
+
+// The global `button` rule is unlayered, so text size and colour utilities on buttons need `!`.
+const navButton =
+  "pointer-events-auto grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-solid border-white/10 bg-transparent p-0 text-[#b8aea1]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 hover:text-[#d6c5a7]! aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+
 const calendarClassNames = {
-  ...dayPickerStyles,
-  root: `${dayPickerStyles.root} ${styles.calendar}`,
-  month_caption: `${dayPickerStyles.month_caption} ${styles.calendarCaption}`,
-  caption_label: `${dayPickerStyles.caption_label} ${styles.calendarMonth}`,
-  nav: `${dayPickerStyles.nav} ${styles.calendarNav}`,
-  button_previous: `${dayPickerStyles.button_previous} ${styles.calendarNavButton}`,
-  button_next: `${dayPickerStyles.button_next} ${styles.calendarNavButton}`,
-  weekday: `${dayPickerStyles.weekday} ${styles.calendarWeekday}`,
-  day: `${dayPickerStyles.day} ${styles.calendarDay}`,
-  day_button: `${dayPickerStyles.day_button} ${styles.calendarDayButton}`,
-  selected: `${dayPickerStyles.selected} ${styles.calendarSelected}`,
-  today: `${dayPickerStyles.today} ${styles.calendarToday}`,
-  outside: `${dayPickerStyles.outside} ${styles.calendarOutside}`,
-  disabled: `${dayPickerStyles.disabled} ${styles.calendarDisabled}`,
+  root: "w-full select-none",
+  months: "relative",
+  month: "w-full",
+  nav: "pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between",
+  button_previous: navButton,
+  button_next: navButton,
+  chevron: "h-4 w-4 fill-current",
+  month_caption: "flex h-8 items-center justify-center",
+  caption_label: "text-sm font-semibold tracking-wide text-[#f2ede4]",
+  month_grid: "mt-3 w-full table-fixed border-collapse",
+  weekdays: "",
+  weekday: "h-7 p-0 text-center text-[10px] font-semibold uppercase tracking-wider text-[#8b8379]",
+  week: "",
+  day: "p-0 text-center",
+  day_button:
+    "mx-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[13px]! text-[#f2ede4]! transition-colors hover:bg-[#d6c5a7]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6c5a7] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#5c554e]!",
+  outside: "[&>button]:text-[#6f685f]!",
+  today: "[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-[#d6c5a7]/60",
+  selected:
+    "[&>button]:bg-[#d6c5a7]! [&>button]:font-bold! [&>button]:text-[#171615]! [&>button]:shadow-[0_6px_16px_rgba(214,197,167,0.3)]",
 };
 
-const calendarStyle = {
-  "--rdp-accent-color": "var(--dash-gold)",
-  "--rdp-accent-background-color": "rgba(214, 197, 167, 0.12)",
-  "--rdp-day-width": "32px",
-  "--rdp-day-height": "32px",
-  "--rdp-day_button-width": "32px",
-  "--rdp-day_button-height": "32px",
-  "--rdp-day_button-border-radius": "8px",
-  "--rdp-day_button-border": "2px solid transparent",
-  "--rdp-selected-border": "2px solid transparent",
-  "--rdp-nav_button-width": "28px",
-  "--rdp-nav_button-height": "28px",
-  "--rdp-nav-height": "34px",
-} as CSSProperties;
+const chip =
+  "cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-3 py-1 text-[12px]! font-medium! text-[#d6c5a7]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function InvoiceDatePicker({
   id,
   label,
   value,
   minIso,
+  quickDays,
   onChange,
   triggerClassName,
   labelClassName,
@@ -83,14 +82,11 @@ export default function InvoiceDatePicker({
   const selectedDate = fromIso(value);
   const minDate = fromIso(minIso ?? "");
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState(() => {
-    const initialDate = selectedDate ?? new Date();
-    return new Date(initialDate.getFullYear(), initialDate.getMonth(), 1);
-  });
+  const [view, setView] = useState(() => selectedDate ?? new Date());
 
   useEffect(() => {
     const date = fromIso(value);
-    if (date) setView(new Date(date.getFullYear(), date.getMonth(), 1));
+    if (date) setView(date);
   }, [value]);
 
   useEffect(() => {
@@ -119,15 +115,14 @@ export default function InvoiceDatePicker({
   }
 
   const today = new Date();
-  const todayIso = toIso(today);
   const displayLabel = formatDisplayDate(selectedDate);
 
   return (
-    <div className={styles.fieldGroup} ref={rootRef}>
+    <div className="flex min-w-0 flex-col gap-1" ref={rootRef}>
       <label id={`${id}-label`} htmlFor={id} className={labelClassName}>
         {label}
       </label>
-      <div className={styles.pickerAnchor}>
+      <div className="relative w-full">
         <button
           id={id}
           type="button"
@@ -138,13 +133,17 @@ export default function InvoiceDatePicker({
           aria-controls={`${id}-calendar`}
           onClick={() => setOpen((current) => !current)}
         >
-          <span className={displayLabel ? styles.dateValue : styles.datePlaceholder}>
-            {displayLabel || "Select date"}
-          </span>
+          <span className={`truncate ${displayLabel ? "" : "text-[#787168]"}`}>{displayLabel || "Select date"}</span>
           <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={iconClassName} />
         </button>
         {open ? (
-          <div className={styles.popover} id={`${id}-calendar`} role="dialog" aria-label={`Choose ${label.toLowerCase()}`}>
+          <div
+            ref={(popover) => popover?.scrollIntoView({ block: "nearest" })}
+            id={`${id}-calendar`}
+            role="dialog"
+            aria-label={`Choose ${label.toLowerCase()}`}
+            className="absolute right-0 top-[calc(100%+8px)] z-80 box-border w-[min(292px,calc(100vw-32px))] scroll-mb-3 cursor-default rounded-2xl border border-solid border-white/10 bg-[#211f1c] p-4 text-[#f2ede4] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+          >
             <DayPicker
               mode="single"
               selected={selectedDate}
@@ -158,19 +157,27 @@ export default function InvoiceDatePicker({
               fixedWeeks
               disabled={minDate ? { before: minDate } : undefined}
               classNames={calendarClassNames}
-              style={calendarStyle}
               aria-label={`${label} calendar`}
             />
-            <div className={styles.footer}>
+            {minDate && quickDays?.length ? (
+              <div className="mt-3 flex gap-2">
+                {quickDays.map((days) => (
+                  <button key={days} type="button" className={`${chip} flex-1`} onClick={() => selectDate(addDays(minDate, days))}>
+                    +{days} days
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="mt-3 flex justify-between border-0 border-t border-solid border-white/10 pt-3">
               <button
                 type="button"
-                className={styles.textButton}
-                disabled={Boolean(minDate && todayIso < toIso(minDate))}
+                className={chip}
+                disabled={Boolean(minDate && toIso(today) < toIso(minDate))}
                 onClick={() => selectDate(today)}
               >
                 Today
               </button>
-              <button type="button" className={styles.textButton} onClick={() => selectDate(undefined)}>
+              <button type="button" className={chip} onClick={() => selectDate(undefined)}>
                 Clear
               </button>
             </div>

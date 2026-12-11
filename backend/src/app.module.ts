@@ -10,6 +10,7 @@ import { AuthGuard } from './common/guards/auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AppConfig, validateEnvironment } from './config/configuration';
 import { ConfigurationModule } from './config/configuration.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClientsModule } from './modules/clients/clients.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
@@ -80,6 +81,7 @@ import { TenantRlsInterceptor } from './database/tenant-rls.interceptor';
     }),
     PrismaModule,
     AuthModule,
+    AdminModule,
     ClientsModule,
     DashboardModule,
     InvoicesModule,

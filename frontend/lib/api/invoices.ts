@@ -1,3 +1,4 @@
+import type { InvoiceAppearance } from "../invoice/appearance";
 import type { InvoiceStatus } from "../dashboard/types";
 import type { InvoiceBrandingFields } from "../invoice/types";
 import { clearAuthSession, getValidAccessToken } from "../auth/auth-api";
@@ -70,7 +71,7 @@ export type CreateInvoiceInput = InvoiceBrandingFields & {
   senderEmail?: string;
   senderPhone?: string;
   senderAddress?: string;
-  senderLogoUrl?: string;
+  senderLogoUrl?: string | null;
   currency: string;
   issueDate?: string;
   issuedAt?: string;
@@ -127,6 +128,13 @@ function toInvoiceApiPayload(dto: CreateInvoiceInput | UpdateInvoiceInput): Reco
     } else {
       delete payload.brandTagline;
     }
+  }
+  // The payment method is stored inside paymentTerms. Sending it joined, not as its own field, keeps
+  // saving working against API versions that reject paymentMethod.
+  if ("paymentMethod" in payload) {
+    const joined = [payload.paymentTerms, payload.paymentMethod].filter(Boolean).join(" · ");
+    if (joined) payload.paymentTerms = joined;
+    delete payload.paymentMethod;
   }
   return payload;
 }
@@ -295,6 +303,7 @@ export type PublicInvoiceDetail = {
   fontKey?: string | null;
   accentColor?: string | null;
   brandTagline?: string | null;
+  appearance?: InvoiceAppearance | null;
   clientName: string;
   clientCompany?: string | null;
   senderName?: string | null;

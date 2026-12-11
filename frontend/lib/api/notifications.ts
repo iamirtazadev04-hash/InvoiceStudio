@@ -130,7 +130,12 @@ export async function markNotificationAsRead(id: string): Promise<void> {
     }
 
     if (!response.ok) {
-      throw new Error(`Failed to mark notification as read (${response.status})`);
+      const payload: unknown = await response.json().catch(() => null);
+      const message = isRecord(payload) && typeof payload.message === "string"
+        ? payload.message
+        : `Failed to mark notification as read (${response.status})`;
+      const correlationId = response.headers.get("X-Correlation-Id");
+      throw new Error(correlationId ? `${message} (reference: ${correlationId})` : message);
     }
   } catch (error) {
     if (error instanceof Error) {
