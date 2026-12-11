@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import styles from "./CreateInvoiceDashboard.module.css";
@@ -55,7 +55,7 @@ import InvoiceDatePicker from "./InvoiceDatePicker";
 import InvoiceColorCard from "./InvoiceColorCard";
 import { parseAppearance, type InvoiceAppearance } from "../../lib/invoice/appearance";
 import { useConfirmation } from "../ui/ConfirmationProvider";
-import { CreateInvoiceSkeleton } from "../ui/Skeleton";
+import { CreateInvoiceSkeleton, Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 interface ClientOption {
@@ -411,6 +411,7 @@ export default function CreateInvoiceDashboard() {
     setError,
     watch,
     trigger,
+    getFieldState,
     formState: { errors, isDirty, isSubmitted, isValid, touchedFields, dirtyFields },
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
@@ -571,7 +572,12 @@ export default function CreateInvoiceDashboard() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [savedDraftId, setSavedDraftId] = useState<string | null>(null);
   const [savedDigest, setSavedDigest] = useState<string>("");
-  const [formError, setFormError] = useState<string>("");
+  const [formError, setFormErrorState] = useState<string>("");
+  // Form problems show as a toast, so the header never shifts.
+  const setFormError = useCallback((message: string) => {
+    setFormErrorState(message);
+    if (message) showToast(message, { type: "error" });
+  }, [showToast]);
   const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
   const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -655,7 +661,7 @@ export default function CreateInvoiceDashboard() {
           setValue("invoiceNumber", nextNumber.value);
         } else if (workspaceSettings?.invoicePrefix) {
           const prefix = workspaceSettings.invoicePrefix.replace(/[^a-zA-Z0-9-]/g, "").replace(/-+$/, "") || "INV";
-          const number = `${prefix}-${new Date().getUTCFullYear()}-000001`;
+          const number = `${prefix}-${new Date().getUTCFullYear()}-01`;
           setInvoiceNumber(number);
           setValue("invoiceNumber", number);
         }
@@ -674,7 +680,7 @@ export default function CreateInvoiceDashboard() {
         if (!active) return;
         if (!detail) {
           setInvoiceLoadFailed(true);
-          setFormError(loadError);
+          setFormErrorState(loadError);
           if (!token && isUuid(requestedId)) router.replace("/login");
         } else {
           invoiceLoaded = true;
@@ -879,7 +885,7 @@ export default function CreateInvoiceDashboard() {
       setClientOptions((prev) => [newClient, ...prev]);
       setSelectedClientId(newClient.id);
       setClientEmail(newClient.email);
-      setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true });
+      setValue("clientId", newClient.id, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
       closeNewClientModal(true);
       showToast("Client created successfully.", { type: "success" });
     } finally {
@@ -1318,7 +1324,6 @@ export default function CreateInvoiceDashboard() {
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not save invoice locally.";
         setFormError(message);
-        showToast(message, { type: "error" });
         setIsSaving(false);
         return;
       }
@@ -1396,11 +1401,9 @@ export default function CreateInvoiceDashboard() {
         if (error instanceof InvoiceApiError && error.status === 409) {
           setError("invoiceNumber", { type: "duplicate", message: error.message });
           setFormError("Please choose a different invoice number.");
-          showToast("Please choose a different invoice number.", { type: "error" });
         } else {
           const message = error instanceof Error ? error.message : "Failed to save invoice.";
           setFormError(message);
-          showToast(message, { type: "error" });
         }
         setIsSaving(false);
         return;
@@ -1438,8 +1441,20 @@ export default function CreateInvoiceDashboard() {
     const fieldsValid = await trigger(undefined, { shouldFocus: true });
     if (!fieldsValid || hasItemValidationErrors || extraFieldProblem) {
       setActiveStep("details");
-      setFormError("Please fix the highlighted fields first.");
-      showToast("Please fix the highlighted fields first.", { type: "error" });
+      // Say what is wrong, not only that something is.
+      const fieldLabels: [keyof InvoiceFormValues, string][] = [
+        ["clientId", "Select a client"],
+        ["invoiceNumber", "Check the invoice number"],
+        ["issueDate", "Check the issue date"],
+        ["dueDate", "Check the due date"],
+      ];
+      const firstField = fieldLabels.find(([name]) => getFieldState(name).invalid);
+      const message = firstField
+        ? `${firstField[1]} before you continue.`
+        : hasItemValidationErrors
+          ? "Complete the invoice items before you continue."
+          : extraFieldProblem ?? "Please fix the highlighted fields first.";
+      showToast(message, { type: "error" });
       return;
     }
     setFormError("");
@@ -1615,7 +1630,13 @@ export default function CreateInvoiceDashboard() {
     }
   }
 
-  const livePreviewContent = (
+  // Until the workspace's saved template and defaults are loaded, show a
+  // placeholder page instead of flashing the default template.
+  const livePreviewContent = isHydrating ? (
+    <div className={styles.compactPreviewEmbed} aria-busy="true" aria-label="Loading preview">
+      <Skeleton height="auto" radius={6} style={{ display: "block", aspectRatio: "1 / 1.414" }} />
+    </div>
+  ) : (
     <InvoicePreview
       compact
       hideToolbar
@@ -1777,11 +1798,6 @@ export default function CreateInvoiceDashboard() {
                 </>
               )}
             </div>
-            {formError ? (
-              <span className={styles.fieldErrorMessage} role="alert">
-                {formError}
-              </span>
-            ) : null}
           </div>
 
           {/* Stepper Bar */}
@@ -2101,8 +2117,9 @@ export default function CreateInvoiceDashboard() {
                           const chosen = clientOptions.find((c) => c.id === val);
                           setSelectedClientId(val);
                           setClientEmail(chosen?.email ?? "");
+                          // Always re-check, so an earlier "select a client" error clears.
                           setValue("clientId", val, {
-                            shouldValidate: isSubmitted || touchedFields.clientId,
+                            shouldValidate: true,
                             shouldDirty: true,
                             shouldTouch: true,
                           });

@@ -183,6 +183,8 @@ model Invoice {
   brandTagline         String?              @db.VarChar(255)
   appearance           Json?
   publicLinkVersion   Int                  @default(0)
+  lastReminderAt      DateTime?            @db.Timestamptz(3)
+  reminderCount       Int                  @default(0)
   issuedAt            DateTime             @db.Timestamptz(3)
   dueAt               DateTime             @db.Timestamptz(3)
   subtotal            Decimal              @db.Decimal(19, 4)

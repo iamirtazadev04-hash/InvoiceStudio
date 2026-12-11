@@ -52,6 +52,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     organizationId: string,
     userId: string | undefined,
     callback: (transaction: Prisma.TransactionClient) => PrismaOperation<T>,
+    options?: { timeout?: number },
   ): Promise<T> {
     const activeTransaction = this.tenantContext.currentTransaction();
     if (activeTransaction) {
@@ -62,7 +63,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     return super.$transaction(async (transaction) => {
       await this.tenantContext.set(transaction, { organizationId, userId });
       return this.tenantContext.run(transaction, () => callback(transaction));
-    });
+    }, options);
   }
 
   withUser<T>(

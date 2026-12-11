@@ -1,8 +1,8 @@
 /** Format rules for the Create Invoice fields. Each check returns a message, or nothing when valid. */
 
-export const INVOICE_NUMBER_EXAMPLE = "INV-2026-000001";
+export const INVOICE_NUMBER_EXAMPLE = "INV-2026-01";
 // Prefix, four-digit year, then a running number. The prefix comes from Settings.
-const INVOICE_NUMBER_PATTERN = /^[A-Za-z][A-Za-z0-9-]{0,9}-(19|20)\d{2}-\d{3,6}$/;
+const INVOICE_NUMBER_PATTERN = /^[A-Za-z][A-Za-z0-9-]{0,9}-(19|20)\d{2}-\d{2,}$/;
 // Letters, digits, spaces and everyday punctuation.
 const ITEM_NAME_PATTERN = /^[\p{L}\p{M}\p{N} &.,:;'’"()+/#%@!?_–—-]+$/u;
 

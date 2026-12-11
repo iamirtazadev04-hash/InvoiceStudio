@@ -567,7 +567,7 @@ export async function getNextInvoiceNumber(): Promise<string> {
         if (num > maxNum) maxNum = num;
       }
     }
-    return `INV-${new Date().getUTCFullYear()}-${String(maxNum + 1).padStart(6, "0")}`;
+    return `INV-${new Date().getUTCFullYear()}-${String(maxNum + 1).padStart(2, "0")}`;
   } catch {
     return "";
   }

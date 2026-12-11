@@ -15,6 +15,8 @@ import styles from "./PublicInvoiceView.module.css";
 
 type PublicInvoiceViewProps = {
   token: string;
+  /** Open the invoice straight as a PDF (links ending in ?pdf=1). */
+  openPdf?: boolean;
 };
 
 function toNumber(value: string | number | null | undefined): number {
@@ -141,14 +143,13 @@ function buildPreview(data: PublicInvoiceDetail): {
   return { invoice, calculation, model };
 }
 
-export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
+export default function PublicInvoiceView({ token, openPdf = false }: PublicInvoiceViewProps) {
   const [data, setData] = useState<PublicInvoiceDetail | null>(null);
   const [error, setError] = useState("");
-  const [openPdf, setOpenPdf] = useState(false);
-
-  useEffect(() => {
-    setOpenPdf(new URLSearchParams(window.location.search).get("pdf") === "1");
-  }, []);
+  // While the PDF is being made, a loading screen covers the page, so the
+  // invoice page never flashes before the PDF opens.
+  const [pdfFailed, setPdfFailed] = useState(false);
+  const showPdfLoader = openPdf && !pdfFailed && !error;
 
   useEffect(() => {
     let active = true;
@@ -183,14 +184,22 @@ export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
     );
   }
 
+  const pdfLoader = showPdfLoader ? (
+    <div className={styles.pdfLoader} role="status" aria-live="polite">
+      <span className={styles.pdfSpinner} aria-hidden="true" />
+      <p>Opening your invoice PDF…</p>
+    </div>
+  ) : null;
+
   if (!data) {
-    return <PublicInvoiceSkeleton />;
+    return pdfLoader ?? <PublicInvoiceSkeleton />;
   }
 
   const preview = buildPreview(data);
 
   return (
     <main className={styles.page}>
+      {pdfLoader}
       <div className={styles.card}>
         <div className={styles.header}>
           <div>
@@ -215,6 +224,7 @@ export default function PublicInvoiceView({ token }: PublicInvoiceViewProps) {
         calculation={preview.calculation}
         previewModel={preview.model}
         autoOpenPdf={openPdf}
+        onAutoOpenPdfError={() => setPdfFailed(true)}
         bankDetails={data.bankDetails}
         showShareActions={false}
         taxLabel="Tax"

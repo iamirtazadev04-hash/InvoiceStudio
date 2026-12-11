@@ -25,6 +25,8 @@ type InvoicePreviewProps = {
   autoDownload?: boolean;
   /** Replaces the page with the generated PDF, for links sent to clients. */
   autoOpenPdf?: boolean;
+  /** Called when the PDF from autoOpenPdf could not be made. */
+  onAutoOpenPdfError?: () => void;
   onExportStateChange?: (isExporting: boolean) => void;
   showShareActions?: boolean;
   compact?: boolean;
@@ -139,6 +141,7 @@ export default function InvoicePreview({
   calculation,
   autoDownload,
   autoOpenPdf,
+  onAutoOpenPdfError,
   onExportStateChange,
   showShareActions = true,
   compact = false,
@@ -304,6 +307,7 @@ export default function InvoicePreview({
       window.location.replace(URL.createObjectURL(blob));
     } catch (error) {
       console.error("Could not open the invoice PDF.", error);
+      onAutoOpenPdfError?.();
     }
   }
 

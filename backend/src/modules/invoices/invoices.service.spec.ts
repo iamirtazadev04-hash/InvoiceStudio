@@ -78,7 +78,7 @@ const mockPrisma: any = {
     updateMany: jest.fn(),
     delete: jest.fn(),
   },
-  invoiceSequence: { upsert: jest.fn() },
+  invoiceSequence: { upsert: jest.fn(), findUnique: jest.fn() },
   workspaceSettings: { findUnique: jest.fn() },
   invoiceActivityLog: { create: jest.fn() },
   invoiceItem: { deleteMany: jest.fn() },
@@ -472,7 +472,7 @@ describe('InvoicesService', () => {
       ]);
 
       await expect(service.getNextInvoiceNumber(mockUser)).resolves.toEqual({
-        nextInvoiceNumber: `ACME-${year}-000012`,
+        nextInvoiceNumber: `ACME-${year}-12`,
       });
     });
   });
@@ -491,7 +491,7 @@ describe('InvoicesService', () => {
     it('generates invoice number INV-{YEAR}-{000001} and writes activity log', async () => {
       mockPrisma.client.findFirst.mockResolvedValue(null);
       mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
-      const createdInvoice = makeInvoice({ invoiceNumber: 'INV-2024-000001' });
+      const createdInvoice = makeInvoice({ invoiceNumber: 'INV-2024-01' });
       mockPrisma.invoice.create.mockResolvedValue(createdInvoice);
       mockPrisma.invoiceActivityLog.create.mockResolvedValue({});
 
@@ -501,7 +501,7 @@ describe('InvoicesService', () => {
       expect(mockPrisma.invoice.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            invoiceNumber: 'INV-2024-000001',
+            invoiceNumber: 'INV-2024-01',
             organizationId: mockUser.organizationId,
             createdById: mockUser.userId,
           }),
@@ -518,7 +518,7 @@ describe('InvoicesService', () => {
           organizationId: mockUser.organizationId,
           userId: mockUser.userId,
           invoiceId: createdInvoice.id,
-          invoiceNumber: 'INV-2024-000001',
+          invoiceNumber: 'INV-2024-01',
         },
       );
       expect(result).toBe(createdInvoice);
@@ -543,7 +543,7 @@ describe('InvoicesService', () => {
       expect(mockPrisma.invoice.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            invoiceNumber: 'ACME-2024-000007',
+            invoiceNumber: 'ACME-2024-07',
             templateKey: 'minimal',
             fontKey: 'editorial',
             accentColor: '#abcdef',
@@ -639,7 +639,7 @@ describe('InvoicesService', () => {
       ]);
 
       const res = await service.getNextInvoiceNumber(mockUser);
-      expect(res).toEqual({ nextInvoiceNumber: `INV-${year}-000003` });
+      expect(res).toEqual({ nextInvoiceNumber: `INV-${year}-03` });
     });
 
     it('throws BadRequestException when deposit exceeds total', async () => {

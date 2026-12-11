@@ -105,7 +105,8 @@ export class InvoicesService {
   }
 
   async getNextInvoiceNumber(user: AuthenticatedUser): Promise<{ nextInvoiceNumber: string }> {
-    const [settings, invoices] = await Promise.all([
+    const year = new Date().getUTCFullYear();
+    const [settings, invoices, sequence] = await Promise.all([
       this.prisma.workspaceSettings.findUnique({
         where: { organizationId: user.organizationId },
         select: { invoicePrefix: true },
@@ -114,9 +115,12 @@ export class InvoicesService {
         where: { organizationId: user.organizationId },
         select: { invoiceNumber: true },
       }),
+      this.prisma.invoiceSequence.findUnique({
+        where: { organizationId_year: { organizationId: user.organizationId, year } },
+        select: { nextValue: true },
+      }),
     ]);
     const prefix = normalizeInvoicePrefix(settings?.invoicePrefix);
-    const year = new Date().getUTCFullYear();
     const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`^${escapedPrefix}-${year}-(\\d+)$`, 'i');
     let maxNum = 0;
@@ -130,8 +134,8 @@ export class InvoicesService {
       }
     }
 
-    const nextVal = maxNum + 1;
-    const nextInvoiceNumber = `${prefix}-${year}-${String(nextVal).padStart(6, '0')}`;
+    const nextVal = Math.max(maxNum + 1, sequence?.nextValue ?? 1);
+    const nextInvoiceNumber = `${prefix}-${year}-${String(nextVal).padStart(2, '0')}`;
     return { nextInvoiceNumber };
   }
 
@@ -177,7 +181,7 @@ export class InvoicesService {
           create: { organizationId: user.organizationId, year, nextValue: 1 },
           update: { nextValue: { increment: 1 } },
         });
-        finalInvoiceNumber = `${prefix}-${year}-${String(sequence.nextValue).padStart(6, '0')}`;
+        finalInvoiceNumber = `${prefix}-${year}-${String(sequence.nextValue).padStart(2, '0')}`;
       } else {
         const explicitSequence = parseExplicitInvoiceSequence(
           invoiceNumber,
