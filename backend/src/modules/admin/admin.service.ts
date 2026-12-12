@@ -130,6 +130,110 @@ export class AdminService {
     });
   }
 
+  /** Numbers and chart series for the super admin overview. */
+  stats(user: AuthenticatedUser) {
+    const now = new Date();
+    const since30 = new Date(now.getTime() - 30 * DAY_MS);
+    const since8Weeks = new Date(now.getTime() - 56 * DAY_MS);
+    return this.prisma.withPlatformAdmin(user.userId, async (tx) => {
+      const [
+        users,
+        verified,
+        workspaces,
+        invoices,
+        signups30,
+        statusGroups,
+        amountGroups,
+        recentInvoices,
+        recentUsers,
+        topGroups,
+        unverifiedOld,
+      ] = await Promise.all([
+        tx.user.count(),
+        tx.user.count({ where: { emailVerifiedAt: { not: null } } }),
+        tx.organization.count(),
+        tx.invoice.count(),
+        tx.user.count({ where: { createdAt: { gte: since30 } } }),
+        tx.invoice.groupBy({ by: ['status'], _count: { _all: true } }),
+        tx.invoice.groupBy({
+          by: ['currency', 'status'],
+          where: { status: { not: 'CANCELLED' } },
+          _sum: { totalAmount: true },
+        }),
+        tx.invoice.findMany({
+          where: { OR: [{ createdAt: { gte: since30 } }, { paidAt: { gte: since30 } }] },
+          select: { createdAt: true, paidAt: true },
+        }),
+        tx.user.findMany({ where: { createdAt: { gte: since8Weeks } }, select: { createdAt: true } }),
+        tx.invoice.groupBy({
+          by: ['organizationId'],
+          where: { status: { not: 'CANCELLED' } },
+          _count: { _all: true },
+          orderBy: { _count: { organizationId: 'desc' } },
+          take: 5,
+        }),
+        tx.user.count({
+          where: { emailVerifiedAt: null, createdAt: { lt: new Date(now.getTime() - 7 * DAY_MS) } },
+        }),
+      ]);
+
+      const dayKey = (date: Date) => date.toISOString().slice(0, 10);
+      const daily = new Map<string, { created: number; paid: number }>();
+      for (let i = 29; i >= 0; i--) {
+        daily.set(dayKey(new Date(now.getTime() - i * DAY_MS)), { created: 0, paid: 0 });
+      }
+      for (const row of recentInvoices) {
+        const created = daily.get(dayKey(row.createdAt));
+        if (created) created.created += 1;
+        const paid = row.paidAt ? daily.get(dayKey(row.paidAt)) : undefined;
+        if (paid) paid.paid += 1;
+      }
+
+      const weeks = Array.from({ length: 8 }, (_, index) => ({
+        start: new Date(now.getTime() - (7 - index) * 7 * DAY_MS),
+        users: 0,
+      }));
+      for (const row of recentUsers) {
+        const age = Math.floor((now.getTime() - row.createdAt.getTime()) / (7 * DAY_MS));
+        const bucket = weeks[7 - Math.min(age, 7)];
+        if (bucket) bucket.users += 1;
+      }
+
+      const amounts = new Map<string, { currency: string; invoiced: number; paid: number }>();
+      for (const group of amountGroups) {
+        const entry = amounts.get(group.currency) ?? { currency: group.currency, invoiced: 0, paid: 0 };
+        const value = Number(group._sum.totalAmount ?? 0);
+        if (group.status !== 'DRAFT') entry.invoiced += value;
+        if (group.status === 'PAID') entry.paid += value;
+        amounts.set(group.currency, entry);
+      }
+
+      const topOrganizations = await tx.organization.findMany({
+        where: { id: { in: topGroups.map((group) => group.organizationId) } },
+        select: { id: true, name: true },
+      });
+      const nameById = new Map(topOrganizations.map((org) => [org.id, org.name]));
+
+      return {
+        users,
+        verified,
+        unverified: users - verified,
+        unverifiedOld,
+        signups30,
+        workspaces,
+        invoices,
+        statuses: statusGroups.map((group) => ({ status: group.status, count: group._count._all })),
+        amounts: [...amounts.values()].sort((a, b) => b.invoiced - a.invoiced),
+        daily: [...daily.entries()].map(([date, value]) => ({ date, ...value })),
+        weeklyUsers: weeks.map((week) => ({ weekStart: dayKey(week.start), users: week.users })),
+        topWorkspaces: topGroups.map((group) => ({
+          name: nameById.get(group.organizationId) ?? 'Workspace',
+          invoices: group._count._all,
+        })),
+      };
+    });
+  }
+
   users(user: AuthenticatedUser, search?: string) {
     const term = search?.trim().slice(0, 100);
     const where: Prisma.UserWhereInput = term

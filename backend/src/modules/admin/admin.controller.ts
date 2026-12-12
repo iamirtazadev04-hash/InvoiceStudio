@@ -33,6 +33,13 @@ export class AdminController {
     return this.admin.overview(user);
   }
 
+  @Get('system/stats')
+  @RequirePermissions()
+  @UseGuards(SuperAdminGuard)
+  stats(@CurrentUser() user: AuthenticatedUser) {
+    return this.admin.stats(user);
+  }
+
   @Get('system/users')
   @RequirePermissions()
   @UseGuards(SuperAdminGuard)

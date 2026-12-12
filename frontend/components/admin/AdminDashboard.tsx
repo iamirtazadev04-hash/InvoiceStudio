@@ -4,30 +4,29 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   fetchAdminAccess,
   fetchSystemInvoices,
-  fetchSystemLogins,
-  fetchSystemOverview,
+  fetchSystemStats,
   fetchSystemUsers,
   fetchSystemWorkspaces,
   fetchWorkspaceAdmin,
   type AdminAccess,
   type LoginEntry,
   type SystemInvoice,
-  type SystemOverview,
+  type SystemStats,
   type SystemUser,
   type SystemWorkspace,
   type WorkspaceAdminData,
 } from "../../lib/api/admin";
+import { BarChart, ChartCard, Donut, LineChart } from "./AdminCharts";
 import { fetchUserProfile } from "../../lib/api/settings";
 import NotificationBell from "../notifications/NotificationBell";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 
-type Tab = "overview" | "users" | "logins" | "workspaces" | "invoices" | "workspace";
+type Tab = "overview" | "users" | "workspaces" | "invoices" | "workspace";
 
 const TAB_LABELS: Record<Tab, string> = {
   overview: "Overview",
   users: "Users",
-  logins: "Sign-ins",
   workspaces: "Workspaces",
   invoices: "Invoices",
   workspace: "My workspace",
@@ -211,25 +210,108 @@ function Status({ loading, error }: { loading: boolean; error: string }) {
   return null;
 }
 
+const STATUS_COLORS: Record<string, string> = {
+  PAID: "#7fcf9b",
+  SENT: "#d6c5a7",
+  VIEWED: "#8fb4e8",
+  OVERDUE: "#e08a8a",
+  DRAFT: "#6d675e",
+  CANCELLED: "#4b463f",
+};
+
+function formatMoneyShort(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+  } catch {
+    return `${currency} ${Math.round(value)}`;
+  }
+}
+
+function shortDay(value: string): string {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 function OverviewTab() {
-  const { data, error, loading } = useLoader<SystemOverview>(true, fetchSystemOverview);
+  const { data, error, loading } = useLoader<SystemStats>(true, fetchSystemStats);
   return (
     <>
       <SectionTitle title="System overview" text="Everything on Invoice XD, across all workspaces." />
       <Status loading={loading && !data} error={error} />
-      {data ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Users" value={data.users} hint={`${data.signups7} new this week · ${data.signups30} this month`} />
-          <StatCard label="Workspaces" value={data.workspaces} />
-          <StatCard label="Invoices" value={data.invoices} />
-          <StatCard label="Clients" value={data.clients} />
-          <StatCard label="Signed in now" value={data.activeSessions} hint="Sessions that have not ended" />
-          <StatCard label="Sign-ins (24 hours)" value={data.logins24h} />
-          <StatCard label="New users (7 days)" value={data.signups7} />
-          <StatCard label="New users (30 days)" value={data.signups30} />
-        </div>
-      ) : null}
+      {data ? <OverviewBody data={data} /> : null}
     </>
+  );
+}
+
+function OverviewBody({ data }: { data: SystemStats }) {
+  const main = data.amounts[0];
+  const collected = main && main.invoiced > 0 ? Math.round((main.paid / main.invoiced) * 100) : 0;
+  const verifiedPercent = data.users ? Math.round((data.verified / data.users) * 100) : 0;
+  const slices = data.statuses
+    .filter((item) => item.count > 0)
+    .map((item) => ({
+      label: item.status.charAt(0) + item.status.slice(1).toLowerCase(),
+      value: item.count,
+      color: STATUS_COLORS[item.status] ?? "#6d675e",
+    }));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+        <StatCard label="Total users" value={data.users} hint={`+${data.signups30} this month`} />
+        <StatCard label="Verified" value={`${verifiedPercent}%`} hint={`${data.unverified} not verified`} />
+        <StatCard label="Workspaces" value={data.workspaces} />
+        <StatCard label="Invoices" value={data.invoices} />
+        <StatCard label="Invoiced" value={main ? formatMoneyShort(main.invoiced, main.currency) : "—"} hint={main ? `${main.currency}, sent invoices` : undefined} />
+        <StatCard label="Paid" value={main ? formatMoneyShort(main.paid, main.currency) : "—"} hint={main ? `${collected}% collected` : undefined} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <ChartCard title="Invoices created" right={<span className="text-[12px] text-[#81786e]">Last 30 days</span>}>
+          <LineChart
+            aLabel="Created"
+            bLabel="Paid"
+            points={data.daily.map((day) => ({ label: shortDay(day.date), a: day.created, b: day.paid }))}
+          />
+        </ChartCard>
+        <ChartCard title="Invoice status">
+          {slices.length ? <Donut slices={slices} /> : <p className="m-0 text-[13px] text-[#81786e]">No invoices yet.</p>}
+        </ChartCard>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <ChartCard title="New users per week" right={<span className="text-[12px] text-[#81786e]">Last 8 weeks</span>}>
+          <BarChart bars={data.weeklyUsers.map((week) => ({ label: shortDay(week.weekStart), value: week.users }))} />
+        </ChartCard>
+        <ChartCard title="Top workspaces by invoices">
+          {data.topWorkspaces.length ? (
+            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+              {data.topWorkspaces.map((workspace) => (
+                <li key={workspace.name} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                  <span className="min-w-0 truncate">{workspace.name}</span>
+                  <strong>{workspace.invoices}</strong>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="m-0 text-[13px] text-[#81786e]">No invoices yet.</p>
+          )}
+        </ChartCard>
+        <ChartCard title="Needs attention">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[13px] text-[#e6dfd4]">
+            <li className="flex items-center justify-between gap-3">
+              <span>Not verified for 7+ days</span>
+              <Badge tone={data.unverifiedOld ? "gold" : "green"}>{data.unverifiedOld}</Badge>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span>Overdue invoices</span>
+              <Badge tone={data.statuses.find((item) => item.status === "OVERDUE")?.count ? "red" : "green"}>
+                {data.statuses.find((item) => item.status === "OVERDUE")?.count ?? 0}
+              </Badge>
+            </li>
+          </ul>
+        </ChartCard>
+      </div>
+    </div>
   );
 }
 
@@ -256,7 +338,7 @@ function UsersTab() {
       </div>
       <Status loading={loading && !data} error={error} />
       {data ? (
-        <Table head={["User", "Workspaces", "Joined", "Last sign-in", "Email", "Status"]} empty={data.length === 0}>
+        <Table head={["User", "Workspaces", "Joined", "Email", "Status"]} empty={data.length === 0}>
           {data.map((user) => (
             <tr key={user.id}>
               <td><Person name={user.fullName} email={user.email} /></td>
@@ -266,24 +348,12 @@ function UsersTab() {
                   : "—"}
               </td>
               <td className="whitespace-nowrap">{formatDate(user.createdAt)}</td>
-              <td className="whitespace-nowrap">{formatDate(user.lastLoginAt)}</td>
               <td>{user.emailVerifiedAt ? <Badge tone="green">Verified</Badge> : <Badge tone="gold">Not verified</Badge>}</td>
               <td>{user.status === "ACTIVE" ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}</td>
             </tr>
           ))}
         </Table>
       ) : null}
-    </>
-  );
-}
-
-function LoginsTab() {
-  const { data, error, loading } = useLoader<LoginEntry[]>(true, fetchSystemLogins);
-  return (
-    <>
-      <SectionTitle title="Sign-ins" text="Who signed in and out, newest first. Showing the last 100." />
-      <Status loading={loading && !data} error={error} />
-      {data ? <LoginTable rows={data} showIp showWorkspace /> : null}
     </>
   );
 }
@@ -413,7 +483,7 @@ export default function AdminDashboard() {
   const tabs = useMemo<Tab[]>(() => {
     if (!access) return [];
     return [
-      ...(access.superAdmin ? (["overview", "users", "logins", "workspaces", "invoices"] as Tab[]) : []),
+      ...(access.superAdmin ? (["overview", "users", "workspaces", "invoices"] as Tab[]) : []),
       ...(access.workspaceAdmin ? (["workspace"] as Tab[]) : []),
     ];
   }, [access]);
@@ -486,7 +556,6 @@ export default function AdminDashboard() {
           <section>
             {tab === "overview" ? <OverviewTab /> : null}
             {tab === "users" ? <UsersTab /> : null}
-            {tab === "logins" ? <LoginsTab /> : null}
             {tab === "workspaces" ? <WorkspacesTab /> : null}
             {tab === "invoices" ? <InvoicesTab /> : null}
             {tab === "workspace" ? <WorkspaceTab /> : null}
