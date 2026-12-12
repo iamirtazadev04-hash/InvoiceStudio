@@ -332,14 +332,6 @@ textarea.input {
   opacity: 0.6;
 }
 
-.switchOn {
-  background: #d6c5a7;
-}
-
-.switchOn::after {
-  left: 17px;
-}
-
 .switch::after {
   content: "";
   position: absolute;
@@ -350,6 +342,14 @@ textarea.input {
   border-radius: 50%;
   background: #181614;
   transition: left 0.2s ease;
+}
+
+.switchOn {
+  background: #d6c5a7;
+}
+
+.switchOn::after {
+  left: 17px;
 }
 
 .more summary {
