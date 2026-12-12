@@ -194,6 +194,7 @@ export class InvoiceRemindersService implements OnApplicationBootstrap, OnModule
             status: { in: REMINDABLE_STATUSES },
             balanceDue: { gt: 0 },
             clientEmail: { not: null },
+            organization: { remindersEnabled: true },
             dueAt: { lte: new Date(now.getTime() + (DAYS_BEFORE_DUE + 1) * DAY_MS) },
           },
           orderBy: { dueAt: 'asc' },

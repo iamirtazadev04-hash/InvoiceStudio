@@ -54,6 +54,7 @@ describe('SettingsService', () => {
       defaultTaxRate: null,
       invoicePrefix: null,
       defaultNotes: null,
+      remindersEnabled: false,
     });
     expect(prisma.workspaceSettings.findUnique).toHaveBeenCalledWith({
       where: { organizationId: user.organizationId },
@@ -98,6 +99,7 @@ describe('SettingsService', () => {
         'invoicePrefix',
         'logoUrl',
         'phone',
+        'remindersEnabled',
         'taxId',
       ].sort(),
     );

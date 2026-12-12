@@ -3,6 +3,7 @@ import {
   fetchInvoiceForPreview,
   previewAmount,
   previewBusinessName,
+  previewAccent,
   previewDueDate,
 } from "../../../lib/invoice/publicShare";
 
@@ -13,7 +14,7 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const invoice = await fetchInvoiceForPreview(token);
-  const accent = invoice?.accentColor && /^#[0-9a-f]{6}$/i.test(invoice.accentColor) ? invoice.accentColor : "#1d4ed8";
+  const accent = previewAccent(invoice?.accentColor);
   const business = invoice ? previewBusinessName(invoice) : "Invoice XD";
   const number = invoice?.invoiceNumber ?? "Invoice";
   const amount = invoice ? previewAmount(invoice) : "";

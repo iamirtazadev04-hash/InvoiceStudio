@@ -14,7 +14,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { token } = await params;
   const invoice = await fetchInvoiceForPreview(token);
-  if (!invoice) return { title: "Invoice | Invoice XD" };
+  if (!invoice) {
+    return {
+      title: "Invoice | Invoice XD",
+      openGraph: { title: "Your invoice", description: "Tap to view and download your invoice.", type: "website", siteName: "Invoice XD" },
+    };
+  }
   const business = previewBusinessName(invoice);
   const due = previewDueDate(invoice);
   const title = `Invoice ${invoice.invoiceNumber} from ${business}`;

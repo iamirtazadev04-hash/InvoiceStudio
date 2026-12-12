@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsNumber,
@@ -76,4 +77,8 @@ export class UpdateSettingsDto {
   @IsString()
   @MaxLength(4000)
   defaultNotes?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  remindersEnabled?: boolean;
 }

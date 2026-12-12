@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import InvoiceLinkCard from "./InvoiceLinkCard";
 import {
   forwardInvoice,
   getPublicLink,
@@ -147,12 +148,14 @@ export default function SendInvoiceModal({
   initialChannel = "email",
   prepare,
   brandTagline,
+  accentColor,
 }: {
   invoice: Pick<InvoiceSummary, "id" | "invoiceNumber" | "status" | "clientName" | "clientEmail" | "clientPhone">;
   senderName: string;
   amount: string;
   dueDate: string;
   brandTagline?: string;
+  accentColor?: string;
   onClose: () => void;
   onSent: (invoiceId: string) => void;
   initialChannel?: Channel;
@@ -400,16 +403,15 @@ export default function SendInvoiceModal({
           {channel === "whatsapp" ? (
             <div className="rounded-[18px] bg-[#101613] p-4">
               <div className="ml-auto w-[78%] min-w-[240px] max-w-full rounded-[14px] rounded-br-[4px] bg-[#075e4c] p-3 text-[#eafff7]">
-                <div className="flex items-center gap-3 rounded-[10px] bg-black/20 px-3 py-2.5">
-                  <svg className="flex-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <path d="M14 2v6h6M8 13h8M8 17h8" />
-                  </svg>
-                  <strong className="min-w-0 flex-1 truncate text-[13px]">{invoice.invoiceNumber}.pdf</strong>
-                  <span className="flex-none text-[11px] text-[#a8d8c9]">PDF · link</span>
-                </div>
+                <InvoiceLinkCard
+                  businessName={senderName}
+                  invoiceNumber={invoice.invoiceNumber}
+                  amount={amount}
+                  dueDate={dueDate}
+                  accentColor={accentColor}
+                />
                 <p className="mx-0 mt-2.5 mb-0 text-[13px] leading-[19px]">
-                  Hi {firstName} 👋<br />Your invoice from <strong>{senderName}</strong> is ready.<br /><br />🧾 <strong>Invoice:</strong> {invoice.invoiceNumber}<br />💵 <strong>Amount due:</strong> {amount}<br />📅 <strong>Due date:</strong> {dueDate}<br /><br />Thank you for your business!<br /><strong>{senderName}</strong>{brandTagline?.trim() ? <><br /><em>{brandTagline.trim()}</em></> : null}
+                  Hi {firstName} 👋<br />Your invoice from <strong>{senderName}</strong> is ready.<br /><br />🧾 <strong>Invoice:</strong> {invoice.invoiceNumber}<br />💵 <strong>Amount due:</strong> {amount}<br />📅 <strong>Due date:</strong> {dueDate}<br /><br />📄 <strong>View &amp; download your PDF:</strong><br /><span className="text-[#9fe0cc] underline">https://invoicexd.com/public/…?pdf=1</span><br /><br />Thank you for your business!<br /><strong>{senderName}</strong>{brandTagline?.trim() ? <><br /><em>{brandTagline.trim()}</em></> : null}
                 </p>
                 <div className="mt-1.5 text-right text-[11px] text-[#a8d8c9]">{time} ✓</div>
               </div>

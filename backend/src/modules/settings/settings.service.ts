@@ -20,6 +20,7 @@ export interface WorkspaceSettingsResponse {
   defaultTaxRate: number | null;
   invoicePrefix: string | null;
   defaultNotes: string | null;
+  remindersEnabled: boolean;
 }
 
 type SettingsRecord = {
@@ -34,6 +35,7 @@ type SettingsRecord = {
   defaultTaxRate?: Prisma.Decimal | number | null;
   invoicePrefix?: string | null;
   defaultNotes?: string | null;
+  remindersEnabled?: boolean;
 };
 
 function toTaxRateNumber(value: SettingsRecord['defaultTaxRate']): number | null {
@@ -44,7 +46,7 @@ function toTaxRateNumber(value: SettingsRecord['defaultTaxRate']): number | null
   return decimal.isZero() ? 0 : decimal.toNumber();
 }
 
-function toResponse(settings: SettingsRecord | null): WorkspaceSettingsResponse {
+function toResponse(settings: SettingsRecord | null, remindersEnabled = false): WorkspaceSettingsResponse {
   return {
     businessName: settings?.businessName ?? null,
     brandTagline: settings?.brandTagline ?? null,
@@ -57,6 +59,7 @@ function toResponse(settings: SettingsRecord | null): WorkspaceSettingsResponse 
     defaultTaxRate: toTaxRateNumber(settings?.defaultTaxRate),
     invoicePrefix: settings?.invoicePrefix ?? null,
     defaultNotes: settings?.defaultNotes ?? null,
+    remindersEnabled,
   };
 }
 
@@ -118,11 +121,17 @@ export class SettingsService {
   }
 
   async getSettings(user: AuthenticatedUser): Promise<WorkspaceSettingsResponse> {
-    const settings = await this.prisma.workspaceSettings.findUnique({
-      where: { organizationId: user.organizationId },
-    });
+    const [settings, organization] = await Promise.all([
+      this.prisma.workspaceSettings.findUnique({
+        where: { organizationId: user.organizationId },
+      }),
+      this.prisma.organization.findUnique({
+        where: { id: user.organizationId },
+        select: { remindersEnabled: true },
+      }),
+    ]);
 
-    return toResponse(settings);
+    return toResponse(settings, organization?.remindersEnabled ?? false);
   }
 
   async updateSettings(
@@ -169,6 +178,7 @@ export class SettingsService {
         ...(dto.defaultTemplateKey !== undefined && { defaultTemplateKey: dto.defaultTemplateKey }),
         ...(dto.defaultFontKey !== undefined && { defaultFontKey: dto.defaultFontKey }),
         ...(dto.defaultAccentColor !== undefined && { defaultAccentColor: dto.defaultAccentColor }),
+        ...(dto.remindersEnabled !== undefined && { remindersEnabled: dto.remindersEnabled }),
       };
       if (Object.keys(organizationUpdate).length > 0) {
         await transaction.organization.update({
@@ -180,13 +190,18 @@ export class SettingsService {
         where: { id: user.organizationId },
         select: { name: true },
       }))?.name ?? null;
-      return transaction.workspaceSettings.upsert({
+      const saved = await transaction.workspaceSettings.upsert({
         where: { organizationId: user.organizationId },
         create: { ...data, businessName: organizationName },
         update: updateData,
       });
+      const current = await transaction.organization.findUnique({
+        where: { id: user.organizationId },
+        select: { remindersEnabled: true },
+      });
+      return { saved, remindersEnabled: current?.remindersEnabled ?? false };
     });
 
-    return toResponse(settings);
+    return toResponse(settings.saved, settings.remindersEnabled);
   }
 }

@@ -15,6 +15,7 @@ export interface WorkspaceSettingsData {
   defaultTaxRate?: number | null;
   invoicePrefix?: string | null;
   defaultNotes?: string | null;
+  remindersEnabled?: boolean;
 }
 
 export class SessionExpiredError extends Error {
@@ -61,6 +62,7 @@ function toSettingsData(payload: unknown): WorkspaceSettingsData {
     defaultTaxRate: typeof rate === "number" && Number.isFinite(rate) ? rate : null,
     invoicePrefix: text("invoicePrefix"),
     defaultNotes: text("defaultNotes"),
+    remindersEnabled: payload.remindersEnabled === true,
   };
 }
 

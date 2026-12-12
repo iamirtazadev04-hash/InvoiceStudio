@@ -80,6 +80,7 @@ model Organization {
   defaultCurrency    String               @default("USD") @db.VarChar(3)
   defaultTemplateKey String               @default("classic") @db.VarChar(32)
   defaultFontKey     String               @default("studio") @db.VarChar(32)
+  remindersEnabled Boolean @default(false)
   defaultAccentColor String               @default("#F7F2E9") @db.VarChar(7)
   createdAt          DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime             @updatedAt @db.Timestamptz(3)

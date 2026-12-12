@@ -323,7 +323,21 @@ textarea.input {
   border: 0;
   border-radius: 999px;
   background: #4a443c;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.switch:disabled {
   cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.switchOn {
+  background: #d6c5a7;
+}
+
+.switchOn::after {
+  left: 17px;
 }
 
 .switch::after {
@@ -335,6 +349,7 @@ textarea.input {
   height: 14px;
   border-radius: 50%;
   background: #181614;
+  transition: left 0.2s ease;
 }
 
 .more summary {

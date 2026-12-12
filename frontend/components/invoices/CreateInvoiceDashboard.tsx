@@ -2061,6 +2061,8 @@ export default function CreateInvoiceDashboard() {
                     invoiceNumber={whatsappInvoiceNumber}
                     amount={displayMoney(previewCalculation.remainingBalance)}
                     dueDate={formatDate(dueDate)}
+                    tagline={brandTagline}
+                    accentColor={accentColor}
                     onOpenPdf={openInvoicePdf}
                   />
                 ) : sendChannel === "sms" ? (
@@ -2852,6 +2854,7 @@ export default function CreateInvoiceDashboard() {
           amount={displayMoney(previewCalculation.remainingBalance)}
           dueDate={formatDate(dueDate)}
           brandTagline={brandTagline}
+          accentColor={accentColor}
           onClose={() => setSendModalOpen(false)}
           onSent={() => setInvoiceStatus("SENT")}
         />

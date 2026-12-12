@@ -43,6 +43,7 @@ type SettingsForm = LocalPreferences & {
   taxRatePercent: string;
   invoicePrefix: string;
   defaultNotes: string;
+  remindersEnabled: boolean;
 };
 
 const EMPTY_FORM: SettingsForm = {
@@ -56,6 +57,7 @@ const EMPTY_FORM: SettingsForm = {
   taxRatePercent: "0",
   invoicePrefix: "",
   defaultNotes: "",
+  remindersEnabled: false,
 };
 
 const DATE_FORMATS = ["MMM DD, YYYY", "DD MMM YYYY", "MM/DD/YYYY", "DD/MM/YYYY", "YYYY-MM-DD"];
@@ -155,6 +157,7 @@ function formFromSettings(settings: WorkspaceSettingsData, businessName: string)
     taxRatePercent: String(Number((rate * 100).toFixed(4))),
     invoicePrefix: settings.invoicePrefix ?? "",
     defaultNotes: settings.defaultNotes ?? "",
+    remindersEnabled: settings.remindersEnabled === true,
   };
 }
 
@@ -318,7 +321,7 @@ export default function SettingsDashboard() {
     };
   }, [router]);
 
-  function setField(name: keyof SettingsForm, value: string) {
+  function setField(name: Exclude<keyof SettingsForm, "remindersEnabled">, value: string) {
     let nextValue = value;
     if (name === "phone") nextValue = sanitizePhone(value);
     if (name === "invoicePrefix") nextValue = sanitizePrefix(value);
@@ -392,6 +395,7 @@ export default function SettingsDashboard() {
         defaultTaxRate: percentToFraction(form.taxRatePercent.trim() || "0"),
         invoicePrefix: form.invoicePrefix.trim() || null,
         defaultNotes: form.defaultNotes.trim() || null,
+        remindersEnabled: form.remindersEnabled,
       });
 
       const preferences: LocalPreferences = {
@@ -444,7 +448,7 @@ export default function SettingsDashboard() {
     }
   }
 
-  function textField(name: keyof SettingsForm, label: string, id: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) {
+  function textField(name: Exclude<keyof SettingsForm, "remindersEnabled">, label: string, id: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) {
     return (
       <div className={ui.field}>
         <label htmlFor={id}>{label}</label>
@@ -454,7 +458,7 @@ export default function SettingsDashboard() {
     );
   }
 
-  function selectField(name: keyof SettingsForm, label: string, id: string, options: readonly (readonly [string, string])[]) {
+  function selectField(name: Exclude<keyof SettingsForm, "remindersEnabled">, label: string, id: string, options: readonly (readonly [string, string])[]) {
     return (
       <div className={ui.field}>
         <label htmlFor={id}>{label}</label>
@@ -650,9 +654,17 @@ export default function SettingsDashboard() {
                   <div className={ui.reminders}>
                     <div>
                       <strong>Automatic payment reminders</strong>
-                      <span>Send a gentle reminder 3 days before and 3 days after the due date. Not available yet.</span>
+                      <span>Send your client a gentle email reminder 3 days before the due date, then every 3 days after it until the invoice is paid.</span>
                     </div>
-                    <button type="button" role="switch" aria-checked={false} aria-label="Automatic payment reminders" className={ui.switch} disabled />
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.remindersEnabled}
+                      aria-label="Automatic payment reminders"
+                      className={`${ui.switch} ${form.remindersEnabled ? ui.switchOn : ""}`}
+                      disabled={readOnly || isSaving}
+                      onClick={() => setForm((prev) => ({ ...prev, remindersEnabled: !prev.remindersEnabled }))}
+                    />
                   </div>
                 </section>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import UserAvatar from "../auth/UserAvatar";
+import InvoiceLinkCard from "./InvoiceLinkCard";
 import PhoneCodeSelect, { type PhoneCountry } from "./PhoneCodeSelect";
 
 interface WhatsAppSendPanelProps {
@@ -15,6 +16,8 @@ interface WhatsAppSendPanelProps {
   invoiceNumber: string;
   amount: string;
   dueDate: string;
+  tagline?: string;
+  accentColor?: string;
   onOpenPdf: () => void;
 }
 
@@ -66,6 +69,8 @@ export default function WhatsAppSendPanel({
   invoiceNumber,
   amount,
   dueDate,
+  tagline,
+  accentColor,
   onOpenPdf,
 }: WhatsAppSendPanelProps) {
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date());
@@ -96,40 +101,42 @@ export default function WhatsAppSendPanel({
         </div>
 
         <div className="mt-4 ml-auto w-[85%] min-w-[240px] max-w-full rounded-2xl rounded-br-sm bg-[#075e4c] p-3 text-[#eafff7]">
-          <button
-            type="button"
-            onClick={onOpenPdf}
-            className="flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-black/20 px-3 py-2.5 text-left text-inherit"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <path d="M14 2v6h6M8 13h8M8 17h8" />
-            </svg>
-            <strong className="min-w-0 flex-1 truncate text-[13px]">{invoiceNumber}.pdf</strong>
-            <span className="flex-none text-[11px] text-[#a8d8c9]">PDF</span>
+          <button type="button" onClick={onOpenPdf} className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left text-inherit" aria-label="Open invoice PDF">
+            <InvoiceLinkCard
+              businessName={senderName}
+              invoiceNumber={invoiceNumber}
+              amount={amount}
+              dueDate={dueDate}
+              accentColor={accentColor}
+            />
           </button>
           <div className="mx-1 mt-3 text-[13px] leading-5">
-            <strong className="block">Invoice {invoiceNumber}</strong>
-            <p className="mx-0 mt-2 mb-0">
-              Hi {clientName},
-              <br />
-              Your invoice is ready.
-            </p>
-            <p className="mx-0 mt-2 mb-0">
-              <strong>Amount due:</strong> {amount}
-              <br />
-              <strong>Due date:</strong> {dueDate}
-            </p>
-            <p className="mx-0 mt-2 mb-0">
-              📄 <strong>Download PDF:</strong>
-              <br />
-              <span className="text-[#9fe0cc]">Secure invoice link</span>
-            </p>
-            <p className="mx-0 mt-2 mb-0">
-              Thank you,
-              <br />
-              {senderName}
-            </p>
+            Hi {clientName} 👋
+            <br />
+            Your invoice from <strong>{senderName}</strong> is ready.
+            <br />
+            <br />
+            🧾 <strong>Invoice:</strong> {invoiceNumber}
+            <br />
+            💵 <strong>Amount due:</strong> {amount}
+            <br />
+            📅 <strong>Due date:</strong> {dueDate}
+            <br />
+            <br />
+            📄 <strong>View &amp; download your PDF:</strong>
+            <br />
+            <span className="text-[#9fe0cc] underline">https://invoicexd.com/public/…?pdf=1</span>
+            <br />
+            <br />
+            Thank you for your business!
+            <br />
+            <strong>{senderName}</strong>
+            {tagline?.trim() ? (
+              <>
+                <br />
+                <em>{tagline.trim()}</em>
+              </>
+            ) : null}
           </div>
           <div className="mt-1.5 text-right text-[11px] text-[#a8d8c9]" suppressHydrationWarning>
             {time} ✓
