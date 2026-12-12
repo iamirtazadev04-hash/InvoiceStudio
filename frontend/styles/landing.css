@@ -4895,3 +4895,17 @@ html.lenis body {
     transform: none;
   }
 }
+
+/* Wide screens: the page uses the full window with a 40px edge on both sides. */
+@media (min-width: 1281px) {
+  .landing-frame {
+    width: 100%;
+    --page-width: calc(100% - 80px);
+  }
+
+  .landing-frame .hero-section,
+  .landing-frame .hero-composition {
+    width: 100%;
+    max-width: none;
+  }
+}

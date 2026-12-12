@@ -2,16 +2,13 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import styles from "./HelpDashboard.module.css";
 import { fetchClientDirectory } from "../../lib/api/clients";
 import { listInvoices } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
 import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
-import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import { getSettings } from "../../services/settings";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useToast } from "../ui/ToastProvider";
@@ -155,7 +152,6 @@ function isSessionError(error: unknown): boolean {
 }
 
 export default function HelpDashboard() {
-  const router = useRouter();
   const showToast = useToast();
 
   const [workspaceName, setWorkspaceName] = useState("");
@@ -167,9 +163,7 @@ export default function HelpDashboard() {
     if (cached.fullName) setUserName(cached.fullName);
     if (cached.photoURL) setUserPhotoURL(cached.photoURL);
   }, []);
-  const [userRole, setUserRole] = useState("");
-  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const { isMobileOpen: mobileNavigationOpen, toggleMobileOpen: toggleMobileNavigation } = useWorkspaceSidebarState();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTopic, setActiveTopic] = useState<FaqTopic | null>(null);
@@ -220,7 +214,6 @@ export default function HelpDashboard() {
         if (profileRes.value.name) setUserName(profileRes.value.name);
         if (profileRes.value.photoURL) setUserPhotoURL(profileRes.value.photoURL);
         setWorkspaceName(profileRes.value.organizationName ?? "");
-        setUserRole(profileRes.value.organizationRole ?? "");
       }
 
       const settings = settingsRes.status === "fulfilled" ? settingsRes.value : null;
@@ -254,12 +247,7 @@ export default function HelpDashboard() {
       active = false;
       controller.abort();
     };
-  }, [router]);
-
-  const workspaceInfo = useMemo(
-    () => formatWorkspaceDisplay(workspaceName, userName),
-    [workspaceName, userName],
-  );
+  }, []);
 
   const filteredFaqs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -349,19 +337,7 @@ export default function HelpDashboard() {
   }
 
   return (
-    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push(guideHref)}
-      />
+    <div className={`${styles.dashboard} app-workspace-pane`}>
       <main className={styles.main}>
         <header className="dash-topbar">
           <label className="dash-global-search">
@@ -378,7 +354,7 @@ export default function HelpDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />

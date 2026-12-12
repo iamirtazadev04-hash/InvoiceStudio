@@ -33,7 +33,6 @@ import { getSettings } from "../../services/settings";
 import { readPreferences } from "../../lib/settings/preferences";
 import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { calculateInvoice } from "../../lib/invoice/calculations";
@@ -579,8 +578,7 @@ export default function CreateInvoiceDashboard() {
     if (message) showToast(message, { type: "error" });
   }, [showToast]);
   const [autoDownloadPdf, setAutoDownloadPdf] = useState<boolean>(false);
-  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const { isMobileOpen: mobileNavigationOpen, toggleMobileOpen: toggleMobileNavigation } = useWorkspaceSidebarState();
 
   // Load clients and query params on mount
   useEffect(() => {
@@ -1683,20 +1681,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   return (
-    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      {/* Sidebar Navigation */}
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push("/dashboard")}
-      />
+    <div className={`${styles.dashboard} app-workspace-pane`}>
       {/* Main Content Area */}
       <main className={styles.main}>
         {/* Topbar */}
@@ -1715,7 +1700,7 @@ export default function CreateInvoiceDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />

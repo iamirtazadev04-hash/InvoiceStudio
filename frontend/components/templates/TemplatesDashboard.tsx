@@ -7,9 +7,8 @@ import { getCachedAuthUser } from "../../lib/auth/auth-api";
 import { fetchUserProfile, updateWorkspaceBranding } from "../../lib/api/settings";
 import { getSettings } from "../../services/settings";
 import { listInvoices } from "../../lib/api/invoices";
-import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { WORKSPACE_PROFILE_UPDATED_EVENT } from "../layout/WorkspaceShell";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import GalleryInvoicePreview from "./GalleryInvoicePreview";
@@ -67,9 +66,7 @@ export default function TemplatesDashboard() {
     if (cached.fullName) setUserName(cached.fullName);
     if (cached.photoURL) setUserPhotoURL(cached.photoURL);
   }, []);
-  const [userRole, setUserRole] = useState("");
-  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const { isMobileOpen: mobileNavigationOpen, toggleMobileOpen: toggleMobileNavigation } = useWorkspaceSidebarState();
 
   const [activeTab, setActiveTab] = useState<Tab>("all");
   const [templateSearch, setTemplateSearch] = useState("");
@@ -110,7 +107,6 @@ export default function TemplatesDashboard() {
         const name = profile.organizationName ?? "";
         setUserName(profile.name ?? "");
         setUserPhotoURL(profile.photoURL);
-        setUserRole(profile.organizationRole ?? "");
         setWorkspaceName(name);
         setBrandNameDraft(name);
         setOrganizationId(profile.organizationId);
@@ -189,6 +185,7 @@ export default function TemplatesDashboard() {
       setBrandTagline(saved.brandTagline);
       setSavedBrandTagline(saved.brandTagline);
       setShowBrandingModal(false);
+      window.dispatchEvent(new Event(WORKSPACE_PROFILE_UPDATED_EVENT));
       showToast("Workspace branding saved successfully.", { type: "success" });
     } catch (error: unknown) {
       const message = error instanceof Error
@@ -234,25 +231,8 @@ export default function TemplatesDashboard() {
     return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
-  const workspaceInfo = useMemo(() => {
-    return formatWorkspaceDisplay(workspaceName, userName);
-  }, [workspaceName, userName]);
-
   return (
-    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      {/* Sidebar */}
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push("/dashboard#help")}
-      />
+    <div className={`${styles.dashboard} app-workspace-pane`}>
       {/* Main Container */}
       <main className={styles.main}>
         {/* Topbar */}
@@ -274,7 +254,7 @@ export default function TemplatesDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />

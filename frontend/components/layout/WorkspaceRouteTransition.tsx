@@ -9,6 +9,9 @@ if (typeof window !== "undefined") {
   gsap.registerPlugin(useGSAP);
 }
 
+const MAIN_SELECTOR =
+  ".app-workspace-outlet .app-workspace-pane, .app-workspace-outlet > main, .app-workspace-outlet > .dash-main, .app-dashboard-shell > main, .dashboard-page > .dash-main";
+
 export default function WorkspaceRouteTransition({
   children,
 }: PropsWithChildren) {
@@ -18,9 +21,7 @@ export default function WorkspaceRouteTransition({
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-    const scrollContainer = document.querySelector<HTMLElement>(
-      ".app-dashboard-shell > main, .dashboard-page > .dash-main",
-    );
+    const scrollContainer = document.querySelector<HTMLElement>(MAIN_SELECTOR);
     if (scrollContainer) scrollContainer.scrollTop = 0;
   }, [pathname]);
 
@@ -37,9 +38,7 @@ export default function WorkspaceRouteTransition({
         return;
       }
 
-      const main = root.querySelector<HTMLElement>(
-        ".app-dashboard-shell > main, .dashboard-page > .dash-main",
-      );
+      const main = root.querySelector<HTMLElement>(MAIN_SELECTOR);
       const targets = main
         ? Array.from(main.children).filter(
             (el): el is HTMLElement =>

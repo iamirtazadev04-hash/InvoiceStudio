@@ -27,8 +27,8 @@ export function Skeleton({
 
 export function DashboardRouteSkeleton() {
   return (
-    <div className={styles.shell} role="status" aria-label="Loading workspace">
-      <aside className={styles.sidebar} aria-hidden="true">
+    <div className={`${styles.shell} skeleton-shell`} role="status" aria-label="Loading workspace">
+      <aside className={`${styles.sidebar} skeleton-sidebar`} aria-hidden="true">
         <Skeleton width="82%" height={40} radius={10} />
         <div className={styles.navList}>
           {Array.from({ length: 5 }, (_, i) => (
@@ -83,8 +83,8 @@ export function DashboardRouteSkeleton() {
 
 export function CreateInvoiceSkeleton() {
   return (
-    <div className={styles.shell} role="status" aria-label="Loading invoice editor">
-      <aside className={styles.sidebar} aria-hidden="true">
+    <div className={`${styles.shell} skeleton-shell`} role="status" aria-label="Loading invoice editor">
+      <aside className={`${styles.sidebar} skeleton-sidebar`} aria-hidden="true">
         <Skeleton width="82%" height={40} radius={10} />
         <div className={styles.navList}>
           {Array.from({ length: 5 }, (_, i) => (

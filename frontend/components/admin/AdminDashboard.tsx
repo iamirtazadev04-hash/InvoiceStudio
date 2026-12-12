@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import {
   fetchAdminAccess,
   fetchSystemInvoices,
@@ -19,10 +18,8 @@ import {
   type WorkspaceAdminData,
 } from "../../lib/api/admin";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { formatOwnerName, formatWorkspaceDisplay } from "../../lib/utils/workspace";
 import NotificationBell from "../notifications/NotificationBell";
 import AppProfileMenu from "../layout/AppProfileMenu";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 
 type Tab = "overview" | "users" | "logins" | "workspaces" | "invoices" | "workspace";
@@ -383,13 +380,9 @@ function WorkspaceTab() {
 }
 
 export default function AdminDashboard() {
-  const router = useRouter();
-  const { isCollapsed, toggleCollapsed } = useWorkspaceSidebarState();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { isMobileOpen: mobileOpen, toggleMobileOpen } = useWorkspaceSidebarState();
   const [userName, setUserName] = useState("");
   const [userPhotoURL, setUserPhotoURL] = useState<string | undefined>();
-  const [workspaceName, setWorkspaceName] = useState("");
-  const [userRole, setUserRole] = useState("");
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [accessError, setAccessError] = useState("");
   const [tab, setTab] = useState<Tab | null>(null);
@@ -401,8 +394,6 @@ export default function AdminDashboard() {
         if (!active || !profile) return;
         setUserName(profile.name || profile.email.split("@")[0]);
         setUserPhotoURL(profile.photoURL);
-        setWorkspaceName(profile.organizationName ?? "");
-        setUserRole(profile.organizationRole ?? "");
       })
       .catch(() => undefined);
     fetchAdminAccess()
@@ -427,23 +418,10 @@ export default function AdminDashboard() {
     ];
   }, [access]);
 
-  const workspaceInfo = formatWorkspaceDisplay(workspaceName, userName);
   const noAccess = access && tabs.length === 0;
 
   return (
-    <div className={`app-dashboard-shell dashboard-page${isCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      <WorkspaceSidebar
-        isCollapsed={isCollapsed}
-        isMobileOpen={mobileOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleCollapsed}
-        onCloseMobile={() => setMobileOpen(false)}
-        onOpenGuide={() => router.push("/help")}
-      />
+    <div className="app-workspace-pane">
       <main className="dash-main">
         <header className="dash-topbar">
           <label className="dash-global-search">
@@ -456,7 +434,7 @@ export default function AdminDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen((open) => !open)}
+              onClick={toggleMobileOpen}
             >
               <span />
               <span />
