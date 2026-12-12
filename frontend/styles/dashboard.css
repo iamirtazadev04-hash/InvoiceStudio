@@ -829,7 +829,9 @@
 }
 
 .dashboard-page.has-status-menu-open .dash-table-scroll,
-.dashboard-page.has-status-menu-open .dash-table-footer {
+.dashboard-page.has-status-menu-open .dash-table-footer,
+.has-status-menu-open .dash-table-scroll,
+.has-status-menu-open .dash-table-footer {
   pointer-events: none;
 }
 
@@ -1959,6 +1961,7 @@
   height: 44px;
   justify-content: center;
   padding: 0;
+  border: 1px solid transparent;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-nav-link.is-active {
@@ -2041,6 +2044,7 @@
   height: 44px;
   justify-content: center;
   padding: 0;
+  border: 1px solid transparent;
 }
 
 .dash-sidebar.is-collapsed .dash-nav-link.is-active {
@@ -2230,8 +2234,42 @@
 }
 
 .app-dashboard-shell.app-dashboard-shell > main,
+.app-dashboard-shell.app-dashboard-shell > .app-workspace-outlet,
 .dashboard-page.dashboard-page > .dash-main {
   min-width: 0;
+}
+
+.app-workspace-outlet {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.app-workspace-outlet > .app-route-transition {
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-workspace-outlet .app-workspace-pane {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: 100%;
+  min-width: 0;
+  margin-inline: 0;
+}
+
+.app-workspace-outlet .skeleton-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+.app-workspace-outlet .skeleton-sidebar {
+  display: none;
 }
 
 .dashboard-page.dashboard-page {

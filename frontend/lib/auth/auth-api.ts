@@ -98,10 +98,16 @@ function persistSession(token: string, user: LoginResponse["user"]): void {
     } catch {
       // Ignore quota errors
     }
+    window.dispatchEvent(new Event(AUTH_SIGNED_IN_EVENT));
   }
 }
 
+export const AUTH_SIGNED_IN_EVENT = "invoicestudio:signed-in";
 export const AUTH_SIGNED_OUT_EVENT = "invoicestudio:signed-out";
+
+export function hasVerifiedAuthSession(): boolean {
+  return Boolean(accessToken && authenticatedUser && !isJwtExpired(accessToken));
+}
 
 export function clearAuthSession({ notify = true }: { notify?: boolean } = {}): void {
   const wasSignedIn = notify && Boolean(accessToken || authenticatedUser);

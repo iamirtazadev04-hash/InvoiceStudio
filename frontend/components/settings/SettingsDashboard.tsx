@@ -19,7 +19,6 @@ import {
   type UserProfile,
 } from "../../lib/api/settings";
 import { clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
-import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import {
   getSettings,
   SessionExpiredError,
@@ -28,7 +27,7 @@ import {
 } from "../../services/settings";
 import UserAvatar from "../auth/UserAvatar";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
+import { WORKSPACE_PROFILE_UPDATED_EVENT } from "../layout/WorkspaceShell";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
@@ -233,8 +232,12 @@ export default function SettingsDashboard() {
   }, []);
   const [userRole, setUserRole] = useState("");
   const [organizationId, setOrganizationId] = useState("");
-  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const {
+    isMobileOpen: mobileNavigationOpen,
+    toggleMobileOpen: toggleMobileNavigation,
+    closeMobile: closeMobileNavigation,
+    setNavigateHandler,
+  } = useWorkspaceSidebarState();
 
   const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
   const [savedForm, setSavedForm] = useState<SettingsForm>(EMPTY_FORM);
@@ -246,11 +249,6 @@ export default function SettingsDashboard() {
   const normalizedRole = userRole.toLowerCase();
   const readOnly = !normalizedRole.includes("owner") && !normalizedRole.includes("admin");
   const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
-
-  const workspaceInfo = useMemo(
-    () => formatWorkspaceDisplay(workspaceName, userName),
-    [workspaceName, userName],
-  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -408,6 +406,7 @@ export default function SettingsDashboard() {
       const nextForm = { ...formFromSettings(response, finalBusinessName), ...preferences };
       setForm(nextForm);
       setSavedForm(nextForm);
+      window.dispatchEvent(new Event(WORKSPACE_PROFILE_UPDATED_EVENT));
       showToast("Settings saved successfully.", { type: "success" });
     } catch (error) {
       if (error instanceof SessionExpiredError) {
@@ -496,36 +495,28 @@ export default function SettingsDashboard() {
 
   async function handleSidebarNavigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
     if (href === "/settings") {
-      setMobileNavigationOpen(false);
+      closeMobileNavigation();
       return;
     }
     if (!isDirty) {
-      setMobileNavigationOpen(false);
+      closeMobileNavigation();
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     if (!await confirmDiscardUnsavedChanges()) return;
-    setMobileNavigationOpen(false);
+    closeMobileNavigation();
     showToast("Settings changes discarded.", { type: "info" });
     router.push(href);
   }
 
+  useEffect(() => {
+    setNavigateHandler(handleSidebarNavigate);
+    return () => setNavigateHandler(null);
+  });
+
   return (
-    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push("/dashboard")}
-        onNavigate={handleSidebarNavigate}
-      />
+    <div className={`${styles.dashboard} app-workspace-pane`}>
       <main className={styles.main}>
         <header className="dash-topbar">
           <label className="dash-global-search">
@@ -542,7 +533,7 @@ export default function SettingsDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />

@@ -2,17 +2,13 @@
 
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { useRouter } from "next/navigation";
-import { AUTH_SIGNED_OUT_EVENT, clearAuthSession, getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
-
-// Set once a session check has passed in this tab. It is false on a full page
-// load, so the server and browser still render the same first screen.
-let verified = false;
+import { AUTH_SIGNED_OUT_EVENT, clearAuthSession, hasVerifiedAuthSession, restoreAuthSession } from "../../lib/auth/auth-api";
 
 export default function RequireWorkspaceSession({ children }: PropsWithChildren) {
   const router = useRouter();
   // Already signed in (e.g. coming back from /create): render straight away,
   // without a blank "Restoring your session" frame. The check below still runs.
-  const [authorized, setAuthorized] = useState(() => verified && Boolean(getCachedAuthUser()));
+  const [authorized, setAuthorized] = useState(() => hasVerifiedAuthSession());
   const [checked, setChecked] = useState(authorized);
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -20,7 +16,6 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
   useEffect(() => {
     let active = true;
     const toLogin = (expired: boolean) => {
-      verified = false;
       setAuthorized(false);
       setChecked(true);
       const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -31,7 +26,6 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
       .then((session) => {
         if (!active) return;
         if (session?.accessToken) {
-          verified = true;
           setOffline(false);
           setAuthorized(true);
           setChecked(true);

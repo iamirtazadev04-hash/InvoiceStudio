@@ -3,7 +3,7 @@ import type { PropsWithChildren } from "react";
 import Script from "next/script";
 import { MotionProvider } from "../lib/motion/MotionProvider";
 import { WorkspaceSidebarStateProvider } from "../components/layout/WorkspaceSidebarState";
-import WorkspaceRouteTransition from "../components/layout/WorkspaceRouteTransition";
+import WorkspaceShell from "../components/layout/WorkspaceShell";
 import ConfirmationProvider from "../components/ui/ConfirmationProvider";
 import ToastProvider from "../components/ui/ToastProvider";
 import ScrollToTopButton from "../components/ui/ScrollToTopButton";
@@ -73,7 +73,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           <MotionProvider>
             <ConfirmationProvider>
               <WorkspaceSidebarStateProvider>
-                <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>
+                <WorkspaceShell>{children}</WorkspaceShell>
                 <ScrollToTopButton />
               </WorkspaceSidebarStateProvider>
             </ConfirmationProvider>

@@ -6,8 +6,6 @@ import {
   useRef,
   useState,
 } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,10 +18,8 @@ import { listInvoices, updateInvoiceStatus, type InvoiceSummary } from "../../li
 import type { InvoiceStatus } from "../../lib/dashboard/types";
 import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import SendInvoiceModal from "../invoices/SendInvoiceModal";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { useConfirmation } from "../ui/ConfirmationProvider";
@@ -31,13 +27,6 @@ import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 
 const PAGE_SIZE = 5;
-
-const SIDEBAR_LABEL_SELECTOR =
-  ".dash-workspace-copy, .dash-workspace-chevron, .dash-nav-heading, .dash-nav-link span:not(.dash-nav-tooltip), .dash-quick-card, .dash-profile-copy";
-
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(useGSAP);
-}
 
 const statusFilters = [
   { value: "ALL", label: "All status" },
@@ -171,18 +160,15 @@ export default function DashboardHome() {
   const [openRowStatusId, setOpenRowStatusId] = useState<string | null>(null);
   const rowStatusRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(1);
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const {
-    isCollapsed: sidebarCollapsed,
-    isReady: sidebarStateReady,
-    toggleCollapsed: toggleSidebarCollapsed,
+    isMobileOpen: mobileNavigationOpen,
+    toggleMobileOpen: toggleMobileNavigation,
+    closeMobile: closeMobileNavigation,
   } = useWorkspaceSidebarState();
   const showToast = useToast();
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
   const [sendInvoice, setSendInvoice] = useState<InvoiceSummary | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const pageRef = useRef<HTMLDivElement>(null);
-  const sidebarReadyRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -212,54 +198,6 @@ export default function DashboardHome() {
       window.removeEventListener("invoice-data-changed", refreshStats);
     };
   }, []);
-
-  useGSAP(
-    () => {
-      const page = pageRef.current;
-      if (!page || !sidebarStateReady) return;
-      const labels = gsap.utils.toArray<HTMLElement>(SIDEBAR_LABEL_SELECTOR, page);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (!sidebarReadyRef.current) {
-        sidebarReadyRef.current = true;
-        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
-        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
-        return;
-      }
-
-      gsap.killTweensOf(labels);
-      if (reduced) {
-        page.classList.toggle("is-sidebar-collapsed", sidebarCollapsed);
-        gsap.set(labels, { autoAlpha: sidebarCollapsed ? 0 : 1, x: 0 });
-        return;
-      }
-
-      if (sidebarCollapsed) {
-        gsap
-          .timeline()
-          .to(labels, {
-            autoAlpha: 0,
-            x: -8,
-            duration: 0.14,
-            stagger: 0.01,
-            ease: "power2.inOut",
-          })
-          .add(() => page.classList.add("is-sidebar-collapsed"), 0.08);
-      } else {
-        page.classList.remove("is-sidebar-collapsed");
-        gsap.set(labels, { autoAlpha: 0, x: -8 });
-        gsap.to(labels, {
-          autoAlpha: 1,
-          x: 0,
-          duration: 0.14,
-          stagger: 0.01,
-          ease: "power2.out",
-          delay: 0.03,
-        });
-      }
-    },
-    { scope: pageRef, dependencies: [sidebarCollapsed, sidebarStateReady], revertOnUpdate: false }
-  );
 
   useEffect(() => {
     function handlePointerDownOutside(e: MouseEvent) {
@@ -518,7 +456,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setMobileNavigationOpen(false);
+        closeMobileNavigation();
       }
     }
 
@@ -526,15 +464,11 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
     return () => {
       window.removeEventListener("keydown", handleShortcut);
     };
-  }, []);
+  }, [closeMobileNavigation]);
 
   useEffect(() => {
     setPage(1);
   }, [globalQuery, query, statusFilter]);
-
-  const workspaceInfo = useMemo(() => {
-    return formatWorkspaceDisplay(workspaceName, displayName);
-  }, [workspaceName, displayName]);
 
   const resolvedStats = dashboardStats;
 
@@ -626,22 +560,8 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
 
   return (
     <div
-      className={`app-dashboard-shell dashboard-page${sidebarCollapsed ? " is-sidebar-collapsed" : ""}${statusDropdownOpen ? " has-status-menu-open" : ""}`}
-      ref={pageRef}
+      className={`app-workspace-pane${statusDropdownOpen ? " has-status-menu-open" : ""}`}
     >
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(displayName)}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push("/dashboard#help")}
-      />
-
       <div className="dash-main">
         <header className="dash-topbar">
           <label className="dash-global-search">
@@ -668,7 +588,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                   : "Open workspace navigation"
               }
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />

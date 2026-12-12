@@ -18,14 +18,13 @@ import {
 import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
-import { formatWorkspaceDisplay, formatOwnerName } from "../../lib/utils/workspace";
 import NotificationBell from "../notifications/NotificationBell";
-import WorkspaceSidebar from "../layout/WorkspaceSidebar";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/ToastProvider";
 import { useConfirmation } from "../ui/ConfirmationProvider";
+import { formatWorkspaceDisplay } from "../../lib/utils/workspace";
 
 const PAGE_SIZE = 10;
 
@@ -239,8 +238,7 @@ export default function ClientsDashboard() {
   const showToast = useToast();
   const confirm = useConfirmation();
 
-  const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useWorkspaceSidebarState();
-  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const { isMobileOpen: mobileNavigationOpen, toggleMobileOpen: toggleMobileNavigation } = useWorkspaceSidebarState();
 
   useEffect(() => {
     let active = true;
@@ -374,10 +372,6 @@ export default function ClientsDashboard() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const workspaceInfo = useMemo(
-    () => formatWorkspaceDisplay(workspaceName, userName),
-    [workspaceName, userName],
-  );
   const currency = summary?.currency ?? "USD";
 
   function openCreateModal() {
@@ -613,19 +607,7 @@ export default function ClientsDashboard() {
   const readOnly = modalMode === "view";
 
   return (
-    <div className={`app-dashboard-shell dashboard-page ${styles.dashboard}${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
-      <WorkspaceSidebar
-        isCollapsed={sidebarCollapsed}
-        isMobileOpen={mobileNavigationOpen}
-        workspaceInitials={workspaceInfo.initials}
-        workspaceName={workspaceInfo.name}
-        userName={formatOwnerName(userName || "—")}
-        userRole={userRole}
-        userPhotoURL={userPhotoURL}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        onCloseMobile={() => setMobileNavigationOpen(false)}
-        onOpenGuide={() => router.push("/dashboard")}
-      />
+    <div className={`${styles.dashboard} app-workspace-pane`}>
       <main className={styles.main}>
         <header className="dash-topbar">
           <label className="dash-global-search">
@@ -642,7 +624,7 @@ export default function ClientsDashboard() {
               className="dash-mobile-menu"
               aria-label={mobileNavigationOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavigationOpen}
-              onClick={() => setMobileNavigationOpen((open) => !open)}
+              onClick={toggleMobileNavigation}
             >
               <span />
               <span />
