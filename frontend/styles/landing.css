@@ -4900,12 +4900,27 @@ html.lenis body {
 @media (min-width: 1281px) {
   .landing-frame {
     width: 100%;
-    --page-width: calc(100% - 80px);
+    --page-width: min(calc(100% - 80px), 1520px);
   }
 
-  .landing-frame .hero-section,
-  .landing-frame .hero-composition {
+  .landing-frame .hero-section {
     width: 100%;
     max-width: none;
+  }
+
+  /* The navbar keeps its size when zoomed out. */
+  .landing-frame .landing-header {
+    max-width: 1520px;
+  }
+
+  .landing-frame .stats-section {
+    padding-inline: max(40px, calc((100% - 1520px) / 2));
+  }
+
+  /* The floating cards stay close to the headline when zoomed out. */
+  .landing-frame .hero-composition {
+    width: 100%;
+    max-width: 1600px;
+    margin-inline: auto;
   }
 }
