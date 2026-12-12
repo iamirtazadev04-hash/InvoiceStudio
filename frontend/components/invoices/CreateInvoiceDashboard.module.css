@@ -2963,3 +2963,105 @@
   color: var(--dash-dim);
   font-size: 12px;
 }
+
+/* Quantity and rate problems: a soft red field instead of a hard outline. */
+.itemRow .qtyInput.inputError,
+.rateInputWrap.inputError {
+  border: 1px solid rgba(240, 164, 150, 0.5) !important;
+  border-radius: 8px !important;
+  background: rgba(216, 137, 127, 0.08) !important;
+  box-shadow: none !important;
+}
+
+.rateInputWrap.inputError {
+  padding-inline: 8px;
+}
+
+/* Invoice number: a fixed PREFIX-YEAR- followed by the number the user types. */
+.numberField {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 0;
+}
+
+.numberField:focus-within {
+  border-color: var(--dash-gold);
+  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
+}
+
+.numberPrefix {
+  flex: none;
+  color: #787168;
+  user-select: none;
+}
+
+.numberInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.numberInput::placeholder {
+  color: #787168;
+}
+
+.numberField.demoValue:not(:focus-within) .numberInput {
+  color: #787168;
+}
+
+/* The fixed prefix lights up with the field and stays bright once the number is chosen. */
+.numberField:focus-within .numberPrefix,
+.numberField:not(.demoValue) .numberPrefix {
+  color: var(--dash-ink);
+}
+
+/* Customize box */
+.customizeRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.themeSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.themeSwatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  transition: transform 0.15s ease;
+}
+
+.themeSwatch:hover {
+  transform: scale(1.1);
+}
+
+.themeSwatchActive {
+  outline: 2px solid #d6c5a7;
+  outline-offset: 2px;
+}
+
+/* Text colour swatches stay on one line, so no lone swatch drops onto a second row. */
+.textSwatches {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.textSwatches .themeSwatch {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}

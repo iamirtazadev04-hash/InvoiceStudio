@@ -1,3 +1,4 @@
+import { invoiceEmail } from './invoice-email';
 import {
   BadRequestException,
   ConflictException,
@@ -231,6 +232,15 @@ export class InvoicesService {
     }
 
     const merged = this.mergeDraft(current, dto);
+    // A draft can be renumbered, as long as no other invoice uses the number.
+    const newNumber = merged.invoiceNumber !== current.invoiceNumber ? merged.invoiceNumber : null;
+    if (newNumber) {
+      const taken = await this.prisma.invoice.findFirst({
+        where: { organizationId: user.organizationId, invoiceNumber: newNumber, id: { not: id } },
+        select: { id: true },
+      });
+      if (taken) throw new ConflictException('This invoice number is already used.');
+    }
     const prepared = await this.prepare(user, merged);
     return this.prisma.$transaction(async (transaction) => {
       await transaction.invoiceItem.deleteMany({
@@ -243,6 +253,7 @@ export class InvoicesService {
         where: { id, organizationId: user.organizationId },
         data: {
           ...prepared.invoiceData,
+          ...(newNumber ? { invoiceNumber: newNumber } : {}),
           updatedById: user.userId,
           items: { create: prepared.items },
         },
@@ -509,24 +520,33 @@ export class InvoicesService {
     );
     // `pdf=1` makes the public page open the invoice as a PDF.
     const pdfUrl = `${publicUrl}?pdf=1`;
-    const subject =
-      dto.subject?.trim() ||
-      `Invoice ${current.invoiceNumber} (${current.currency} ${current.balanceDue.toString()})`;
-    const customMessage = dto.message?.trim();
-    const dueDateStr = current.dueAt.toISOString().slice(0, 10);
-    const text = [
-      `Hello ${current.clientName},`,
-      '',
-      customMessage ||
-        `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`,
-      '',
-      `View invoice PDF: ${pdfUrl}`,
-    ].join('\n');
-    const html = [
-      `<p>Hello ${this.escapeHtml(current.clientName)},</p>`,
-      `<p>${this.escapeHtml(customMessage || `Please find your invoice ${current.invoiceNumber} for ${current.currency} ${current.totalAmount.toString()} (Balance due: ${current.currency} ${current.balanceDue.toString()}, Due: ${dueDateStr}).`)}</p>`,
-      `<p><a href="${this.escapeHtml(pdfUrl)}">View Invoice ${this.escapeHtml(current.invoiceNumber)} (PDF)</a></p>`,
-    ].join('');
+    const dueDateStr = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(current.dueAt);
+    let amountStr: string;
+    try {
+      amountStr = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: current.currency,
+      }).format(Number(current.balanceDue.toString()));
+    } catch {
+      amountStr = `${current.currency} ${current.balanceDue.toString()}`;
+    }
+    const email = invoiceEmail({
+      clientName: current.clientName,
+      businessName: current.senderName?.trim() || 'Invoice XD',
+      tagline: current.brandTagline,
+      invoiceNumber: current.invoiceNumber,
+      amount: amountStr,
+      dueDate: dueDateStr,
+      pdfUrl,
+      message: dto.message,
+    });
+    const subject = dto.subject?.trim() || email.subject;
+    const { text, html } = email;
 
     await this.mail.sendEmail({
       organizationId: user.organizationId,
@@ -774,7 +794,7 @@ export class InvoicesService {
     const savedPaymentParts = (current.paymentTerms ?? '').split(' · ');
     return {
       clientId: dto.clientId ?? current.clientId ?? '',
-      invoiceNumber: current.invoiceNumber,
+      invoiceNumber: dto.invoiceNumber?.trim() || current.invoiceNumber,
       issueDate: dto.issueDate ?? dto.issuedAt ?? current.issuedAt.toISOString(),
       dueDate: dto.dueDate ?? dto.dueAt ?? current.dueAt.toISOString(),
       clientName: dto.clientName ?? current.clientName,

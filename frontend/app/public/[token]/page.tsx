@@ -1,4 +1,31 @@
+import type { Metadata } from "next";
 import PublicInvoiceView from "../../../components/invoices/PublicInvoiceView";
+import {
+  fetchInvoiceForPreview,
+  previewAmount,
+  previewBusinessName,
+  previewDueDate,
+} from "../../../lib/invoice/publicShare";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const invoice = await fetchInvoiceForPreview(token);
+  if (!invoice) return { title: "Invoice | Invoice XD" };
+  const business = previewBusinessName(invoice);
+  const due = previewDueDate(invoice);
+  const title = `Invoice ${invoice.invoiceNumber} from ${business}`;
+  const description = `${previewAmount(invoice)}${due ? ` due ${due}` : ""}. Tap to view and download your invoice.`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "website", siteName: "Invoice XD" },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 export default async function PublicInvoicePage({
   params,

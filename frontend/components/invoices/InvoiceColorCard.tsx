@@ -65,12 +65,15 @@ export default function InvoiceColorCard({
   cardClassName,
   headerClassName,
   badgeClassName,
+  bare = false,
 }: {
   value: InvoiceAppearance;
   onChange: (value: InvoiceAppearance) => void;
   cardClassName: string;
   headerClassName: string;
   badgeClassName: string;
+  /** Render only the controls, for use inside another card. */
+  bare?: boolean;
 }) {
   const areas = value.bannerAreas ?? [];
 
@@ -80,11 +83,13 @@ export default function InvoiceColorCard({
   }
 
   return (
-    <section className={cardClassName}>
-      <div className={headerClassName}>
-        <h3>Colours</h3>
-        <span className={badgeClassName}>Text and banners</span>
-      </div>
+    <Wrapper bare={bare} className={cardClassName}>
+      {bare ? null : (
+        <div className={headerClassName}>
+          <h3>Colours</h3>
+          <span className={badgeClassName}>Text and banners</span>
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-medium text-[#f2ede4]">Text colour</span>
@@ -134,6 +139,10 @@ export default function InvoiceColorCard({
           onSelect={(bannerColor) => onChange({ ...value, bannerColor })}
         />
       ) : null}
-    </section>
+    </Wrapper>
   );
+}
+
+function Wrapper({ bare, className, children }: { bare: boolean; className: string; children: React.ReactNode }) {
+  return bare ? <div className="flex flex-col gap-2.5">{children}</div> : <section className={className}>{children}</section>;
 }

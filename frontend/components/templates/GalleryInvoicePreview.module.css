@@ -117,6 +117,16 @@
 .items {
   width: 100%;
   border-collapse: collapse;
+  /* Fixed columns: a long description wraps instead of pushing Qty, Rate and Amount around. */
+  table-layout: fixed;
+}
+
+.items th:nth-child(2) { width: 11%; }
+.items th:nth-child(3) { width: 17%; }
+.items th:nth-child(4) { width: 19%; }
+
+.items td:first-child {
+  overflow-wrap: anywhere;
 }
 
 .items th {

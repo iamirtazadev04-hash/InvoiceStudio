@@ -146,11 +146,13 @@ export default function SendInvoiceModal({
   onSent,
   initialChannel = "email",
   prepare,
+  brandTagline,
 }: {
   invoice: Pick<InvoiceSummary, "id" | "invoiceNumber" | "status" | "clientName" | "clientEmail" | "clientPhone">;
   senderName: string;
   amount: string;
   dueDate: string;
+  brandTagline?: string;
   onClose: () => void;
   onSent: (invoiceId: string) => void;
   initialChannel?: Channel;
@@ -237,7 +239,21 @@ export default function SendInvoiceModal({
         } else {
           // Same wording as the preview bubble; *text* is WhatsApp's bold syntax.
           const text = encodeURIComponent(
-            `Hi ${firstName}, your invoice *${invoice.invoiceNumber}* for *${amount}* is ready. Due ${dueDate}. Thank you!\n\n📄 PDF: ${link}`,
+            [
+              `Hi ${firstName} 👋`,
+              `Your invoice from *${senderName}* is ready.`,
+              "",
+              `🧾 *Invoice:* ${invoice.invoiceNumber}`,
+              `💵 *Amount due:* ${amount}`,
+              `📅 *Due date:* ${dueDate}`,
+              "",
+              "📄 *View & download your PDF:*",
+              link,
+              "",
+              "Thank you for your business!",
+              `*${senderName}*`,
+              ...(brandTagline?.trim() ? [`_${brandTagline.trim()}_`] : []),
+            ].join("\n"),
           );
           const url = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
             ? `https://wa.me/${recipient}?text=${text}`
@@ -393,7 +409,7 @@ export default function SendInvoiceModal({
                   <span className="flex-none text-[11px] text-[#a8d8c9]">PDF · link</span>
                 </div>
                 <p className="mx-0 mt-2.5 mb-0 text-[13px] leading-[19px]">
-                  Hi {firstName}, your invoice <strong>{invoice.invoiceNumber}</strong> for <strong>{amount}</strong> is ready. Due {dueDate}. Thank you!
+                  Hi {firstName} 👋<br />Your invoice from <strong>{senderName}</strong> is ready.<br /><br />🧾 <strong>Invoice:</strong> {invoice.invoiceNumber}<br />💵 <strong>Amount due:</strong> {amount}<br />📅 <strong>Due date:</strong> {dueDate}<br /><br />Thank you for your business!<br /><strong>{senderName}</strong>{brandTagline?.trim() ? <><br /><em>{brandTagline.trim()}</em></> : null}
                 </p>
                 <div className="mt-1.5 text-right text-[11px] text-[#a8d8c9]">{time} ✓</div>
               </div>

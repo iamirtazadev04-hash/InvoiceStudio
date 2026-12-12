@@ -10,6 +10,7 @@ import {
   forwardInvoice,
   getInvoice,
   getNextInvoiceNumber,
+  listInvoices,
   getPublicLink,
   updateInvoiceStatus,
   InvoiceApiError,
@@ -46,12 +47,12 @@ import PhoneCodeSelect from "./PhoneCodeSelect";
 import { COUNTRIES } from "../../lib/countries";
 import WhatsAppSendPanel from "./WhatsAppSendPanel";
 import SmsSendPanel from "./SmsSendPanel";
+import EmailSendPanel from "./EmailSendPanel";
 import SendInvoiceModal, { InvoiceSentModal, type SentInvoice } from "./SendInvoiceModal";
 import TemplatePickerModal from "../templates/TemplatePickerModal";
-import { DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
+import { DEFAULT_GALLERY_TEMPLATE_ID, GALLERY_THEMES } from "../../lib/invoice/galleryTemplates";
 import { createEmailShareUrl, createInvoiceShareContent } from "./invoiceSharing";
 import InvoiceDatePicker from "./InvoiceDatePicker";
-import InvoiceColorCard from "./InvoiceColorCard";
 import { parseAppearance, type InvoiceAppearance } from "../../lib/invoice/appearance";
 import { useConfirmation } from "../ui/ConfirmationProvider";
 import { CreateInvoiceSkeleton, Skeleton } from "../ui/Skeleton";
@@ -137,7 +138,20 @@ const EMPTY_CLIENT: ClientOption = {
 
 const MAX_ITEM_NAME_LENGTH = 100;
 const MAX_SUBDESCRIPTION_LENGTH = 150;
-const MAX_NOTES_LENGTH = 500;
+const MAX_NOTES_LENGTH = 2000;
+const MAX_NOTE_WORDS = 200;
+
+/** Keeps only the first 200 words, leaving the text before them untouched. */
+function limitNoteWords(value: string): string {
+  const words = [...value.matchAll(/\S+/g)];
+  if (words.length <= MAX_NOTE_WORDS) return value;
+  const last = words[MAX_NOTE_WORDS - 1];
+  return value.slice(0, (last.index ?? 0) + last[0].length);
+}
+
+function countNoteWords(value: string): number {
+  return (value.match(/\S+/g) ?? []).length;
+}
 const MAX_ADDRESS_LENGTH = 4000;
 const MAX_QUANTITY = 100_000;
 const MAX_AMOUNT = 1_000_000_000;
@@ -214,7 +228,7 @@ function phoneErrorMessage(phone: string, wasInternational: boolean, country: Co
 }
 
 function normalizeNotes(value: string): string {
-  return value.replace(/[ \t]+(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").slice(0, MAX_NOTES_LENGTH);
+  return limitNoteWords(value.replace(/[ \t]+(?=\n)/g, "").replace(/\n{3,}/g, "\n\n").slice(0, MAX_NOTES_LENGTH));
 }
 
 function addDaysIso(iso: string, days: number): string {
@@ -424,7 +438,7 @@ export default function CreateInvoiceDashboard() {
   });
 
   function shouldShowFormError(field: keyof InvoiceFormValues): boolean {
-    return Boolean(errors[field] && (isSubmitted || itemsSubmitted || touchedFields[field] || dirtyFields[field]));
+    return Boolean(!dismissed[field] && errors[field] && (isSubmitted || itemsSubmitted || touchedFields[field] || dirtyFields[field]));
   }
 
   const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
@@ -448,6 +462,13 @@ export default function CreateInvoiceDashboard() {
   const [discountOptionEdited, setDiscountOptionEdited] = useState(false);
   const [taxPercent, setTaxPercent] = useState<number>(0);
   const [taxOptionEdited, setTaxOptionEdited] = useState(false);
+  const [discountCustom, setDiscountCustom] = useState(false);
+  const [taxCustom, setTaxCustom] = useState(false);
+  // A saved value that is not one of the presets shows as Custom.
+  const discountIsCustom =
+    discountType !== "FIXED" &&
+    (discountCustom || ![0, 5, 10, 15, 20].includes(Math.round(discountPercent * 100) / 100));
+  const taxIsCustom = taxCustom || ![0, 5, 10, 18].includes(Math.round(taxPercent * 100) / 100);
   const [taxLabel, setTaxLabel] = useState<string>("");
   const [shippingAmount, setShippingAmount] = useState<number>(0);
   const [depositPaid, setDepositPaid] = useState<number>(0);
@@ -470,7 +491,7 @@ export default function CreateInvoiceDashboard() {
     textarea.style.overflowY = contentHeight > 46 ? "auto" : "hidden";
   }, [noteToClient]);
   const [openCustomSelect, setOpenCustomSelect] = useState<
-    "client" | "currency" | "discount" | "tax" | "paymentTerms" | "paymentMethod" | "typography" | null
+    "client" | "currency" | "discount" | "tax" | "paymentTerms" | "paymentMethod" | "typography" | "layout" | null
   >(null);
   const [activeStep, setActiveStep] = useState<"details" | "review">("details");
   const [sendChannel, setSendChannel] = useState<"email" | "whatsapp" | "sms" | "link">("email");
@@ -544,6 +565,10 @@ export default function CreateInvoiceDashboard() {
   // Item validation gating
   const [showSubdesc, setShowSubdesc] = useState<Record<string, boolean>>({});
   const [itemsSubmitted, setItemsSubmitted] = useState(false);
+  // Errors go away once the user leaves the field, and come back on the next save or review.
+  const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
+  const hideError = (key: string) => setDismissed((current) => (current[key] ? current : { ...current, [key]: true }));
+  const showError = (key: string) => setDismissed((current) => (current[key] ? { ...current, [key]: false } : current));
   const [numberBlurred, setNumberBlurred] = useState(false);
   const [touchedItems, setTouchedItems] = useState<Record<string, boolean>>({});
 
@@ -559,6 +584,11 @@ export default function CreateInvoiceDashboard() {
     setTemplateKey(requestedTemplateKey);
   }, [requestedTemplateKey, searchParams]);
   const [fontPreset, setFontPreset] = useState<string>("studio");
+  // Layout and colour theme are the two halves of a gallery-<layout>-<theme> template id.
+  const galleryParts = useMemo(() => {
+    const match = /^gallery-(classic|banner|side|min)-(.+)$/.exec(templateKey) ?? /^gallery-(classic|banner|side|min)-(.+)$/.exec(DEFAULT_GALLERY_TEMPLATE_ID)!;
+    return { layout: match[1], theme: match[2] };
+  }, [templateKey]);
   const [brandTagline, setBrandTagline] = useState<string>("Design with purpose.");
   const [logoUrl, setLogoUrl] = useState("");
   const [appearance, setAppearance] = useState<InvoiceAppearance>({});
@@ -616,7 +646,8 @@ export default function CreateInvoiceDashboard() {
         if (workspaceSettings.defaultTaxRate !== null && workspaceSettings.defaultTaxRate !== undefined) {
           const rate = Number(workspaceSettings.defaultTaxRate);
           setTaxPercent(rate <= 1 && rate > 0 ? rate * 100 : rate);
-          setTaxOptionEdited(true);
+          // A default of 0% still shows dimmed, like an untouched field.
+          if (rate > 0) setTaxOptionEdited(true);
         }
         if (workspaceSettings.defaultNotes) setNoteToClient(workspaceSettings.defaultNotes);
       }
@@ -1126,6 +1157,38 @@ export default function CreateInvoiceDashboard() {
   const subtotal = previewCalculation.subtotal;
   // Saved invoices keep their old number; the format applies once it is typed.
   const numberFormatProblem = invoiceNumberEdited ? invoiceNumberProblem(invoiceNumber) : undefined;
+  // Numbers already used by other invoices, fetched once and refreshed when the field is left.
+  const usedNumbersRef = useRef<{ id: string; number: string }[] | null>(null);
+  const numberCheckTimer = useRef<number | undefined>(undefined);
+  async function loadUsedNumbers() {
+    try {
+      usedNumbersRef.current = (await listInvoices()).map((item) => ({
+        id: item.id,
+        number: item.invoiceNumber.toLowerCase(),
+      }));
+    } catch {
+      // The server still rejects a duplicate when the invoice is saved.
+    }
+  }
+  function checkNumberTaken(value: string, refresh = false) {
+    window.clearTimeout(numberCheckTimer.current);
+    if (invoiceNumberProblem(value)) return;
+    const run = async () => {
+      if (refresh || !usedNumbersRef.current) await loadUsedNumbers();
+      const taken = usedNumbersRef.current?.some((item) => item.number === value.toLowerCase() && item.id !== invoiceId);
+      // Wait a tick so the form's own validation does not wipe this error.
+      if (taken) window.setTimeout(() => setError("invoiceNumber", { type: "duplicate", message: "This invoice number is already used." }), 0);
+    };
+    // The list is loaded when the page opens, so the check is instant.
+    void run();
+  }
+  useEffect(() => {
+    void loadUsedNumbers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const showNumberFormat = Boolean(numberFormatProblem) && !dismissed.invoiceNumber && (itemsSubmitted || numberBlurred);
+  // PREFIX-YEAR- stays fixed and the user types only the running number.
+  const numberParts = /^(.*-(?:19|20)\d{2}-)(\d*)$/.exec(invoiceNumber);
   const taglineProblem = freeTextProblem(brandTagline, "Brand tagline");
   const noteProblem = freeTextProblem(noteToClient, "Notes");
   const discountProblem = discountType === "FIXED" && discountPercent > previewCalculation.subtotal
@@ -1163,6 +1226,7 @@ export default function CreateInvoiceDashboard() {
   }
 
   function handleUpdateItem(id: string, field: keyof ItemRow, value: string | number) {
+    showError("row:" + id);
 
     setItems((prev) =>
       prev.map((item) => {
@@ -1196,6 +1260,7 @@ export default function CreateInvoiceDashboard() {
     const isUpdatingDraft = Boolean(invoiceId);
     setFormError("");
     setItemsSubmitted(true);
+    setDismissed({});
     let savedInvoiceId = invoiceId;
     let token: string | null = null;
     try {
@@ -1436,6 +1501,7 @@ export default function CreateInvoiceDashboard() {
   /** Review & send opens only once every required field is valid. */
   async function goToReview() {
     setItemsSubmitted(true);
+    setDismissed({});
     const fieldsValid = await trigger(undefined, { shouldFocus: true });
     if (!fieldsValid || hasItemValidationErrors || extraFieldProblem) {
       setActiveStep("details");
@@ -1558,20 +1624,21 @@ export default function CreateInvoiceDashboard() {
       if (!recipient) return;
       await sendInvoiceLink((link) => {
         // *text* is WhatsApp's bold syntax.
+        const tagline = brandTagline.trim();
         const message = encodeURIComponent([
-          `*Invoice ${whatsappInvoiceNumber}*`,
+          `Hi ${whatsappClientName} 👋`,
+          `Your invoice from *${workspaceInfo.name}* is ready.`,
           "",
-          `Hi ${whatsappClientName},`,
-          "Your invoice is ready.",
+          `🧾 *Invoice:* ${whatsappInvoiceNumber}`,
+          `💵 *Amount due:* ${displayMoney(previewCalculation.remainingBalance)}`,
+          `📅 *Due date:* ${formatDate(dueDate)}`,
           "",
-          `*Amount due:* ${displayMoney(previewCalculation.remainingBalance)}`,
-          `*Due date:* ${formatDate(dueDate)}`,
-          "",
-          "📄 *Download PDF:*",
+          "📄 *View & download your PDF:*",
           link,
           "",
-          "Thank you,",
-          workspaceInfo.name,
+          "Thank you for your business!",
+          `*${workspaceInfo.name}*`,
+          ...(tagline ? [`_${tagline}_`] : []),
         ].join("\n"));
         // Desktop goes straight to the chat in WhatsApp Web; phones open the app.
         const chatUrl = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -1755,7 +1822,7 @@ export default function CreateInvoiceDashboard() {
                   <button
                     type="button"
                     className={styles.btnSaveDraft}
-                    onClick={handleSubmit(handleSaveDraft, () => setItemsSubmitted(true))}
+                    onClick={handleSubmit(handleSaveDraft, () => { setItemsSubmitted(true); setDismissed({}); })}
                     disabled={isSaving || isHydrating || invoiceLoadFailed}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1769,16 +1836,26 @@ export default function CreateInvoiceDashboard() {
                     type="button"
                     className={styles.btnReviewInvoice}
                     onClick={() => {
-                      if (activeStep === "review") setActiveStep("details");
-                      else void goToReview();
+                      if (activeStep === "review") {
+                        if (sendChannel === "link") void handleReviewSendAction();
+                        else setSendModalOpen(true);
+                      } else void goToReview();
                     }}
-                    disabled={isHydrating || invoiceLoadFailed}
+                    disabled={isHydrating || invoiceLoadFailed || (activeStep === "review" && isSendingInvoice)}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <line x1="22" y1="2" x2="11" y2="13"/>
                       <polygon points="22 2 15 22 11 13 2 9 22 2"/>
                     </svg>
-                    <span>{activeStep === "review" ? "Edit & Review" : "Review & send"}</span>
+                    <span>
+                      {activeStep !== "review"
+                        ? "Review & send"
+                        : isSendingInvoice
+                          ? "Sending..."
+                          : sendChannel === "link"
+                            ? "Copy link"
+                            : "Send"}
+                    </span>
                   </button>
                 </>
               )}
@@ -1828,19 +1905,9 @@ export default function CreateInvoiceDashboard() {
                   <button
                     type="button"
                     className={styles.btnSendPrimary}
-                    onClick={() => {
-                      if (sendChannel === "link") void handleReviewSendAction();
-                      else setSendModalOpen(true);
-                    }}
-                    disabled={isSendingInvoice}
+                    onClick={() => setActiveStep("details")}
                   >
-                    <span>
-                      {isSendingInvoice
-                        ? "Sending..."
-                        : sendChannel === "link"
-                          ? "Copy link"
-                          : "Send"}
-                    </span>
+                    <span>Edit &amp; Review</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <line x1="22" y1="2" x2="11" y2="13"/>
                       <polygon points="22 2 15 22 11 13 2 9 22 2"/>
@@ -2006,6 +2073,16 @@ export default function CreateInvoiceDashboard() {
                     senderName={workspaceInfo.name}
                     message={smsMessage}
                   />
+                ) : sendChannel === "email" ? (
+                  <EmailSendPanel
+                    businessName={workspaceInfo.name}
+                    tagline={brandTagline}
+                    clientName={selectedClient.name}
+                    clientEmail={clientEmail.trim() || selectedClient.email || ""}
+                    invoiceNumber={whatsappInvoiceNumber}
+                    amount={displayMoney(previewCalculation.remainingBalance)}
+                    dueDate={formatDate(dueDate)}
+                  />
                 ) : (
                   livePreviewContent
                 )}
@@ -2041,7 +2118,20 @@ export default function CreateInvoiceDashboard() {
           >
           <div className={styles.layoutGrid}>
             {/* Form Column */}
-            <div className={styles.formColumn}>
+            <div
+              className={styles.formColumn}
+              onKeyDown={(e) => {
+                // Like any professional form: Enter leaves the field (Shift+Enter keeps a new line in Notes).
+                if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+                const target = e.target as HTMLElement;
+                const isTextarea = target.tagName === "TEXTAREA";
+                const isTextInput = target instanceof HTMLInputElement && ["text", "number", "email", "tel", "search", ""].includes(target.type);
+                if (!isTextarea && !isTextInput) return;
+                if (isTextarea && e.shiftKey) return;
+                e.preventDefault();
+                target.blur();
+              }}
+            >
               {/* Card 1: Invoice Details */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
@@ -2062,7 +2152,7 @@ export default function CreateInvoiceDashboard() {
                         Remove
                       </button>
                     ) : null}
-                    <span className={styles.logoHint}>PNG, JPG or WebP</span>
+                    <span className={styles.logoHint}>PNG, JPG or WebP, up to 5 MB</span>
                     <input
                       ref={logoInputRef}
                       type="file"
@@ -2097,7 +2187,7 @@ export default function CreateInvoiceDashboard() {
                         open={openCustomSelect === "client"}
                         onToggle={() => setOpenCustomSelect((curr) => (curr === "client" ? null : "client"))}
                         onClose={() => setOpenCustomSelect(null)}
-                        onBlur={() => trigger("clientId")}
+                        onBlur={() => hideError("clientId")}
                         onSelect={(val) => {
                           const chosen = clientOptions.find((c) => c.id === val);
                           setSelectedClientId(val);
@@ -2150,30 +2240,44 @@ export default function CreateInvoiceDashboard() {
                 <div className={styles.datesGrid}>
                   <div className={styles.fieldGroup}>
                     <label htmlFor="inv-num" className={styles.fieldLabel}>Invoice number</label>
-                    <input
-                      id="inv-num"
-                      type="text"
-                      placeholder={`e.g. ${INVOICE_NUMBER_EXAMPLE}`}
-                      aria-invalid={Boolean(numberFormatProblem) && (itemsSubmitted || numberBlurred)}
-                      autoComplete="off"
-                      maxLength={20}
-                      className={`${styles.textInput} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") || (numberFormatProblem && (itemsSubmitted || numberBlurred)) ? styles.inputError : ""}`}
-                      value={invoiceNumber}
-                      onChange={(e) => {
-                        const sanitized = e.target.value.replace(/#/g, "-").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
-                        setInvoiceNumber(sanitized);
-                        setInvoiceNumberEdited(true);
-                        setValue("invoiceNumber", sanitized, { shouldValidate: isSubmitted || touchedFields.invoiceNumber, shouldDirty: true, shouldTouch: true });
-                      }}
-                      onBlur={() => {
-                        setNumberBlurred(true);
-                        const trimmed = invoiceNumber.trim();
-                        setInvoiceNumber(trimmed);
-                        setValue("invoiceNumber", trimmed, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                        trigger("invoiceNumber");
-                      }}
-                    />
-                    {numberFormatProblem && (itemsSubmitted || numberBlurred) ? (
+                    <div
+                      className={`${styles.textInput} ${styles.numberField} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") || showNumberFormat ? styles.inputError : ""}`}
+                    >
+                      {numberParts ? <span className={styles.numberPrefix}>{numberParts[1]}</span> : null}
+                      <input
+                        id="inv-num"
+                        type="text"
+                        inputMode={numberParts ? "numeric" : "text"}
+                        placeholder={numberParts ? "" : `e.g. ${INVOICE_NUMBER_EXAMPLE}`}
+                        aria-label={numberParts ? `Invoice number after ${numberParts[1]}` : undefined}
+                        aria-invalid={showNumberFormat}
+                        autoComplete="off"
+                        maxLength={numberParts ? 6 : 20}
+                        className={styles.numberInput}
+                        value={numberParts ? numberParts[2] : invoiceNumber}
+                        onFocus={(e) => { if (numberParts && !invoiceNumberEdited) e.target.select(); }}
+                        onChange={(e) => {
+                          const sanitized = numberParts
+                            ? numberParts[1] + e.target.value.replace(/\D/g, "").slice(0, 6)
+                            : e.target.value.replace(/#/g, "-").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
+                          setInvoiceNumber(sanitized);
+                          setInvoiceNumberEdited(true);
+                          showError("invoiceNumber");
+                          setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                          checkNumberTaken(sanitized.trim());
+                        }}
+                        onBlur={() => {
+                          setNumberBlurred(true);
+                          hideError("invoiceNumber");
+                          const trimmed = invoiceNumber.trim();
+                          setInvoiceNumber(trimmed);
+                          setValue("invoiceNumber", trimmed, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                          trigger("invoiceNumber");
+                          checkNumberTaken(trimmed, true);
+                        }}
+                      />
+                    </div>
+                    {showNumberFormat ? (
                       <span className={styles.fieldError} role="alert">{numberFormatProblem}</span>
                     ) : shouldShowFormError("invoiceNumber") ? (
                       <span className={styles.fieldError} role="alert">{errors.invoiceNumber?.message}</span>
@@ -2262,8 +2366,8 @@ export default function CreateInvoiceDashboard() {
                     const defaultRatePlaceholder = sample.rate.toFixed(2);
                     const defaultAmountDisplay = `${selectedCurrencySymbol}${(sample.quantity * sample.rate).toFixed(2)}`;
                     const isRowEmpty = !item.description && !item.quantity && !item.rate;
-                    // Shown once the user has left the row or tried to save.
-                    const rowErrors = itemsSubmitted || touchedItems[item.id] ? itemValidation[itemIndex] ?? {} : {};
+                    // Shown once the user has filled in part of the row and left it, or tried to save.
+                    const rowErrors = itemsSubmitted && !dismissed["row:" + item.id] ? itemValidation[itemIndex] ?? {} : {};
                     const rowMessages = [rowErrors.description, rowErrors.quantity, rowErrors.rate].filter(
                       (message): message is string => Boolean(message),
                     );
@@ -2273,7 +2377,7 @@ export default function CreateInvoiceDashboard() {
                         <div
                           className={styles.itemRow}
                           onBlur={(event) => {
-                            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) handleItemBlur(item.id);
+                            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { handleItemBlur(item.id); hideError("row:" + item.id); }
                           }}
                         >
                           <input
@@ -2380,7 +2484,7 @@ export default function CreateInvoiceDashboard() {
                               className={styles.btnAddSubdesc}
                               onClick={() => toggleSubdesc(item.id)}
                             >
-                              + Add another description
+                              + Add item description
                             </button>
                           )
                         ) : null}
@@ -2406,7 +2510,7 @@ export default function CreateInvoiceDashboard() {
                         id="discount-value-select"
                         ariaLabel="Discount"
                         ariaLabelledBy="discount-value-select-label"
-                        value={discountType === "FIXED" ? "FIXED" : String(discountPercent)}
+                        value={discountType === "FIXED" ? "FIXED" : discountIsCustom ? "CUSTOM" : String(discountPercent)}
                         isPlaceholder={!invoiceId && !discountOptionEdited}
                         options={[
                           { value: "0", label: "0%" },
@@ -2414,6 +2518,7 @@ export default function CreateInvoiceDashboard() {
                           { value: "10", label: "10%" },
                           { value: "15", label: "15%" },
                           { value: "20", label: "20%" },
+                          { value: "CUSTOM", label: "Custom %" },
                           { value: "FIXED", label: "Fixed amount" },
                         ]}
                         open={openCustomSelect === "discount"}
@@ -2423,16 +2528,34 @@ export default function CreateInvoiceDashboard() {
                           setDiscountOptionEdited(true);
                           if (nextVal === "FIXED") {
                             setDiscountType("FIXED");
-                      
+                          } else if (nextVal === "CUSTOM") {
+                            setDiscountType("PERCENTAGE");
+                            setDiscountCustom(true);
                           } else {
                             setDiscountType("PERCENTAGE");
+                            setDiscountCustom(false);
                             setDiscountPercent(Number(nextVal));
-                      
-                      
                           }
                         }}
                       />
                     </div>
+                    {discountIsCustom && (
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        className={`${styles.textInput} ${styles.discountInputField}`}
+                        aria-label="Custom discount percent"
+                        onKeyDown={blockInvalidNumberKeys}
+                        placeholder="e.g. 7.5 (%)"
+                        value={discountPercent === 0 ? "" : discountPercent}
+                        onChange={(event) => {
+                          if (!isTwoDecimalInput(event.target.value)) return;
+                          setDiscountPercent(event.target.value === "" ? 0 : Math.min(100, Number(event.target.value) || 0));
+                        }}
+                      />
+                    )}
                     {discountType === "FIXED" && (
                       <input
                         id="discount-fixed-input"
@@ -2464,25 +2587,46 @@ export default function CreateInvoiceDashboard() {
                         id="tax-select"
                         ariaLabel="Tax"
                         ariaLabelledBy="tax-select-label"
-                        value={String(taxPercent)}
+                        value={taxIsCustom ? "CUSTOM" : String(taxPercent)}
                         isPlaceholder={!invoiceId && !taxOptionEdited}
                         options={[
                           { value: "0", label: "No tax (0%)" },
                           { value: "5", label: "VAT (5%)" },
                           { value: "10", label: "Sales Tax (10%)" },
                           { value: "18", label: "GST (18%)" },
+                          { value: "CUSTOM", label: "Custom %" },
                         ]}
                         open={openCustomSelect === "tax"}
                         onToggle={() => setOpenCustomSelect((curr) => (curr === "tax" ? null : "tax"))}
                         onClose={() => setOpenCustomSelect(null)}
                         onSelect={(nextVal) => {
-                          setTaxPercent(Number(nextVal));
                           setTaxOptionEdited(true);
-                    
+                          if (nextVal === "CUSTOM") {
+                            setTaxCustom(true);
+                          } else {
+                            setTaxCustom(false);
+                            setTaxPercent(Number(nextVal));
+                          }
                         }}
                       />
                     </div>
-    
+                    {taxIsCustom && (
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        className={`${styles.textInput} ${styles.discountInputField}`}
+                        aria-label="Custom tax percent"
+                        onKeyDown={blockInvalidNumberKeys}
+                        placeholder="e.g. 7.5 (%)"
+                        value={taxPercent === 0 ? "" : taxPercent}
+                        onChange={(event) => {
+                          if (!isTwoDecimalInput(event.target.value)) return;
+                          setTaxPercent(event.target.value === "" ? 0 : Math.min(100, Number(event.target.value) || 0));
+                        }}
+                      />
+                    )}
                   </div>
                 </div>
               </section>
@@ -2560,7 +2704,7 @@ export default function CreateInvoiceDashboard() {
                       setBrandTaglineEdited(true);
                     }}
                   />
-                  <span style={{ display: "block", marginTop: 4, textAlign: "right", fontSize: 11, opacity: 0.55 }}>{brandTagline.length}/255</span>
+                  <span style={{ display: "block", marginTop: 4, textAlign: "right", fontSize: 11, opacity: 0.55 }}>{!invoiceId && !brandTaglineEdited ? 0 : brandTagline.length}/255</span>
                   {taglineProblem ? <span className={styles.fieldErrorMessage} role="alert">{taglineProblem}</span> : null}
                 </div>
 
@@ -2570,17 +2714,17 @@ export default function CreateInvoiceDashboard() {
                     id="notes-textarea"
                     ref={noteTextareaRef}
                     rows={1}
-                    maxLength={500}
+                    maxLength={MAX_NOTES_LENGTH}
                     placeholder="e.g. Thank you for your business! Payment is due within 14 days."
                     aria-invalid={Boolean(noteProblem)}
                     className={`${styles.textareaInput} ${noteProblem ? styles.inputError : ""}`}
                     value={noteToClient}
                     onChange={(e) => {
-                      const next = e.target.value.slice(0, 500).replace(/\n{3,}/g, "\n\n");
+                      const next = limitNoteWords(e.target.value.slice(0, MAX_NOTES_LENGTH).replace(/\n{3,}/g, "\n\n"));
                       setNoteToClient(next);
                     }}
                   />
-                  <span style={{ display: "block", marginTop: 4, textAlign: "right", fontSize: 11, opacity: 0.55 }}>{noteToClient.length}/500</span>
+                  <span style={{ display: "block", marginTop: 4, textAlign: "right", fontSize: 11, opacity: 0.55 }}>{countNoteWords(noteToClient)}/{MAX_NOTE_WORDS} words</span>
                   {noteProblem ? <span className={styles.fieldErrorMessage} role="alert">{noteProblem}</span> : null}
                 </div>
               </section>
@@ -2621,19 +2765,22 @@ export default function CreateInvoiceDashboard() {
                 {livePreviewContent}
               </section>
               <div className={styles.previewColumnSpacer}>
-              {/* Typography */}
+              {/* Customize: font, layout and colours in one box */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
-                  <h3>Typography</h3>
-                  <span className={styles.currencyIndicator}>Font styles</span>
+                  <h3>Customize invoice</h3>
+                  <span className={styles.currencyIndicator}>Font and colour</span>
                 </div>
 
-                <div className={`${styles.selectWrap} ${styles.fontSelect}`}>
-                  <CustomSelect
-                    id="typography-select"
-                    ariaLabel="Select typography"
-                    value={fontPreset}
-                    options={[
+                <div className={styles.customizeRow}>
+                  <div className={`${styles.fieldGroup} ${styles.fontSelect}`}>
+                    <span className={styles.fieldLabel}>Font</span>
+                    <div className={styles.selectWrap}>
+                      <CustomSelect
+                        id="typography-select"
+                        ariaLabel="Select typography"
+                        value={fontPreset}
+                        options={[
                       { value: "studio", label: "Template default" },
                       { value: "minimal", label: "Inter" },
                       { value: "bold", label: "Archivo Black" },
@@ -2648,27 +2795,36 @@ export default function CreateInvoiceDashboard() {
                         fontFamily: preset.fonts.body,
                       })),
                     ]}
-                    open={openCustomSelect === "typography"}
-                    onToggle={() => setOpenCustomSelect((curr) => (curr === "typography" ? null : "typography"))}
-                    onClose={() => setOpenCustomSelect(null)}
-                    onSelect={(nextPreset) => {
-                      const preset = getInvoiceFontPreset(nextPreset);
-                      setFontPreset(preset.id);
-                    }}
-                  />
+                        open={openCustomSelect === "typography"}
+                        onToggle={() => setOpenCustomSelect((curr) => (curr === "typography" ? null : "typography"))}
+                        onClose={() => setOpenCustomSelect(null)}
+                        onSelect={(nextPreset) => {
+                          const preset = getInvoiceFontPreset(nextPreset);
+                          setFontPreset(preset.id);
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <p className={styles.typeSubtext}>
-                  Choose how your invoice reads. Changes appear instantly in the preview.
-                </p>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Colour</span>
+                  <div className={styles.themeSwatches} role="group" aria-label="Invoice colour">
+                    {GALLERY_THEMES.map((theme) => (
+                      <button
+                        key={theme.slug}
+                        type="button"
+                        title={theme.name}
+                        aria-label={theme.name}
+                        aria-pressed={galleryParts.theme === theme.slug}
+                        className={`${styles.themeSwatch} ${galleryParts.theme === theme.slug ? styles.themeSwatchActive : ""}`}
+                        style={{ background: theme.hex }}
+                        onClick={() => setTemplateKey(`gallery-${galleryParts.layout}-${theme.slug}`)}
+                      />
+                    ))}
+                  </div>
+                </div>
               </section>
-              <InvoiceColorCard
-                value={appearance}
-                onChange={setAppearance}
-                cardClassName={styles.card}
-                headerClassName={styles.cardHeader}
-                badgeClassName={styles.currencyIndicator}
-              />
               </div>
             </div>
           </div>
@@ -2695,6 +2851,7 @@ export default function CreateInvoiceDashboard() {
           senderName={workspaceInfo.name}
           amount={displayMoney(previewCalculation.remainingBalance)}
           dueDate={formatDate(dueDate)}
+          brandTagline={brandTagline}
           onClose={() => setSendModalOpen(false)}
           onSent={() => setInvoiceStatus("SENT")}
         />
@@ -2706,7 +2863,11 @@ export default function CreateInvoiceDashboard() {
           invoiceNumber={invoiceNumber.trim()}
           clientName={selectedClient.name}
           amount={displayMoney(previewCalculation.remainingBalance)}
-          onClose={() => setSentInvoice(null)}
+          onClose={() => {
+            setSentInvoice(null);
+            // Start a fresh invoice instead of leaving the sent one open.
+            window.location.assign("/create");
+          }}
         />
       ) : null}
 

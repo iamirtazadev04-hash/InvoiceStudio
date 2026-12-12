@@ -102,13 +102,37 @@ async function adminGet<T>(path: string, signal?: AbortSignal): Promise<T> {
 // One lookup per signed-in user, shared by the sidebar and the admin page.
 let accessCache: { userId: string; promise: Promise<AdminAccess> } | null = null;
 
+const ACCESS_STORAGE_KEY = "invoicestudio_admin_access";
+
+/** The last known access of the signed-in user, so the sidebar can draw the Admin link on the first paint. */
+export function readCachedAdminAccess(): AdminAccess | null {
+  try {
+    const userId = getCachedAuthUser()?.id;
+    const saved = JSON.parse(window.localStorage.getItem(ACCESS_STORAGE_KEY) ?? "null") as
+      | { userId?: string; access?: AdminAccess }
+      | null;
+    return userId && saved?.userId === userId && saved.access ? saved.access : null;
+  } catch {
+    return null;
+  }
+}
+
 export function fetchAdminAccess(): Promise<AdminAccess> {
   const userId = getCachedAuthUser()?.id ?? "";
   if (!accessCache || accessCache.userId !== userId) {
-    const promise = adminGet<AdminAccess>("access").catch((error: unknown) => {
-      accessCache = null;
-      throw error;
-    });
+    const promise = adminGet<AdminAccess>("access")
+      .then((access) => {
+        try {
+          window.localStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify({ userId, access }));
+        } catch {
+          // Storage is only a cache.
+        }
+        return access;
+      })
+      .catch((error: unknown) => {
+        accessCache = null;
+        throw error;
+      });
     accessCache = { userId, promise };
   }
   return accessCache.promise;

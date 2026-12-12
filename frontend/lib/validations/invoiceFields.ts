@@ -9,6 +9,7 @@ const ITEM_NAME_PATTERN = /^[\p{L}\p{M}\p{N} &.,:;'’"()+/#%@!?_–—-]+$/u;
 export function invoiceNumberProblem(value: string): string | undefined {
   const number = value.trim();
   if (!number) return "Invoice number is required.";
+  if (/-(19|20)\d{2}-$/.test(number)) return "Enter your invoice number.";
   if (!INVOICE_NUMBER_PATTERN.test(number)) return `Use the format ${INVOICE_NUMBER_EXAMPLE}.`;
   return undefined;
 }

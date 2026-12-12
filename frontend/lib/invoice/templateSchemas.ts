@@ -87,7 +87,7 @@ const TEMPLATE_FIELDS: Record<string, InvoiceTemplateFieldDefinition> = {
   "bankDetails.bankAccountNumber": { name: "bankDetails.bankAccountNumber", label: "Account / IBAN", type: "text", required: false, validation: { maxLength: 120 } },
   paymentTerms: { name: "paymentTerms", label: "Payment terms", type: "select", required: false, validation: { options: ["Due on receipt", "Net 14 days", "Net 30 days", "Net 60 days"] } },
   paymentMethod: { name: "paymentMethod", label: "Payment method", type: "select", required: false, validation: { options: ["Bank transfer", "Credit card", "Stripe", "PayPal", "Cash"] } },
-  notes: { name: "notes", label: "Notes", type: "textarea", required: false, validation: { maxLength: 500 } },
+  notes: { name: "notes", label: "Notes", type: "textarea", required: false, validation: { maxLength: 2000 } },
 };
 
 function templateFields(...names: string[]): InvoiceTemplateFieldDefinition[] {

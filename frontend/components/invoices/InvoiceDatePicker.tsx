@@ -146,9 +146,10 @@ export default function InvoiceDatePicker({
           >
             <DayPicker
               mode="single"
+              required
               selected={selectedDate}
               onSelect={(date) => {
-                if (date) selectDate(date);
+                selectDate(date);
               }}
               month={view}
               onMonthChange={setView}

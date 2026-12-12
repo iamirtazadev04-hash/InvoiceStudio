@@ -7,7 +7,7 @@ import UserAvatar from "../auth/UserAvatar";
 import SignOutButton from "./SignOutButton";
 import SidebarBrandControl from "../ui/SidebarBrandControl";
 import { useRemembered } from "../../lib/utils/useRemembered";
-import { fetchAdminAccess, type AdminAccess } from "../../lib/api/admin";
+import { fetchAdminAccess, readCachedAdminAccess, type AdminAccess } from "../../lib/api/admin";
 
 const mainLinks = [
   { label: "Dashboard", href: "/dashboard", icon: "/figma/dashboard/nav-dashboard.svg" },
@@ -76,7 +76,7 @@ export default function WorkspaceSidebar({
   const shownRole = useRemembered("role", userRole ?? "") || userRole;
   const shownPhoto = useRemembered("photo", userPhotoURL ?? "") || userPhotoURL;
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
-  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
+  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(() => readCachedAdminAccess());
   const canOpenAdmin = Boolean(adminAccess?.superAdmin || adminAccess?.workspaceAdmin);
   const settingsLinks = canOpenAdmin ? [adminLink, ...preferenceLinks] : preferenceLinks;
 
