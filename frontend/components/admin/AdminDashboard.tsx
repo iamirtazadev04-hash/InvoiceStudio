@@ -16,7 +16,7 @@ import {
   type SystemWorkspace,
   type WorkspaceAdminData,
 } from "../../lib/api/admin";
-import { BarChart, ChartCard, Donut, LineChart } from "./AdminCharts";
+import { BarChart, ChartCard, CountUp, Donut, LineChart, motion } from "./AdminCharts";
 import { fetchUserProfile } from "../../lib/api/settings";
 import NotificationBell from "../notifications/NotificationBell";
 import AppProfileMenu from "../layout/AppProfileMenu";
@@ -104,7 +104,7 @@ function StatCard({ label, value, hint }: { label: string; value: number | strin
   return (
     <div className="rounded-2xl border border-solid border-[#39332d] bg-[#211f1c] p-5">
       <p className="m-0 text-[13px] text-[#b8aea1]">{label}</p>
-      <p className="m-0 mt-2 text-[28px] font-semibold leading-none text-[#f2ede4]">{value}</p>
+      <p className="m-0 mt-2 text-[28px] font-semibold leading-none text-[#f2ede4]">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
       {hint ? <p className="m-0 mt-2 text-[12px] text-[#81786e]">{hint}</p> : null}
     </div>
   );
@@ -255,8 +255,8 @@ function OverviewBody({ data }: { data: SystemStats }) {
     }));
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+    <div className={`${motion.stagger} flex flex-col gap-4`}>
+      <div className={`${motion.stagger} grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6`}>
         <StatCard label="Total users" value={data.users} hint={`+${data.signups30} this month`} />
         <StatCard label="Verified" value={`${verifiedPercent}%`} hint={`${data.unverified} not verified`} />
         <StatCard label="Workspaces" value={data.workspaces} />
@@ -265,7 +265,7 @@ function OverviewBody({ data }: { data: SystemStats }) {
         <StatCard label="Paid" value={main ? formatMoneyShort(main.paid, main.currency) : "—"} hint={main ? `${collected}% collected` : undefined} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className={`${motion.stagger} grid gap-4 lg:grid-cols-[2fr_1fr]`}>
         <ChartCard title="Invoices created" right={<span className="text-[12px] text-[#81786e]">Last 30 days</span>}>
           <LineChart
             aLabel="Created"
@@ -278,13 +278,13 @@ function OverviewBody({ data }: { data: SystemStats }) {
         </ChartCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className={`${motion.stagger} grid gap-4 lg:grid-cols-3`}>
         <ChartCard title="New users per week" right={<span className="text-[12px] text-[#81786e]">Last 8 weeks</span>}>
           <BarChart bars={data.weeklyUsers.map((week) => ({ label: shortDay(week.weekStart), value: week.users }))} />
         </ChartCard>
         <ChartCard title="Top workspaces by invoices">
           {data.topWorkspaces.length ? (
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            <ol className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
               {data.topWorkspaces.map((workspace) => (
                 <li key={workspace.name} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
                   <span className="min-w-0 truncate">{workspace.name}</span>
@@ -297,7 +297,7 @@ function OverviewBody({ data }: { data: SystemStats }) {
           )}
         </ChartCard>
         <ChartCard title="Needs attention">
-          <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[13px] text-[#e6dfd4]">
+          <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0 text-[13px] text-[#e6dfd4]`}>
             <li className="flex items-center justify-between gap-3">
               <span>Not verified for 7+ days</span>
               <Badge tone={data.unverifiedOld ? "gold" : "green"}>{data.unverifiedOld}</Badge>

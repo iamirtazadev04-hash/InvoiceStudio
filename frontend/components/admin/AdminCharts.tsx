@@ -1,6 +1,30 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import styles from "./AdminCharts.module.css";
+
+/** Numbers count up from 0 when they appear. */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / 900);
+      setShown(Math.round(value * (1 - Math.pow(1 - progress, 3))));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{shown}</>;
+}
+
+export const motion = styles;
 
 export function ChartCard({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -43,10 +67,10 @@ export function LineChart({ points, aLabel, bLabel }: { points: Point[]; aLabel:
         ))}
         {points.length > 1 ? (
           <>
-            <path d={`${line((p) => p.a)} L${width} ${height - 15} L0 ${height - 15} Z`} fill={`url(#${id})`} />
-            <path d={line((p) => p.a)} fill="none" stroke="#d6c5a7" strokeWidth="2.5" strokeLinejoin="round" />
+            <path className={styles.area} d={`${line((p) => p.a)} L${width} ${height - 15} L0 ${height - 15} Z`} fill={`url(#${id})`} />
+            <path className={styles.line} pathLength={1} d={line((p) => p.a)} fill="none" stroke="#d6c5a7" strokeWidth="2.5" strokeLinejoin="round" />
             {bLabel ? (
-              <path d={line((p) => p.b ?? 0)} fill="none" stroke="#7fcf9b" strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" />
+              <path className={styles.secondLine} d={line((p) => p.b ?? 0)} fill="none" stroke="#7fcf9b" strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" />
             ) : null}
           </>
         ) : null}
@@ -69,7 +93,7 @@ export function Donut({ slices }: { slices: Slice[] }) {
   let offset = 25;
   return (
     <div className="flex items-center gap-6">
-      <svg viewBox="0 0 42 42" className="h-[140px] w-[140px] flex-none" role="img" aria-label="Invoices by status">
+      <svg viewBox="0 0 42 42" className={`${styles.donut} h-[140px] w-[140px] flex-none`} role="img" aria-label="Invoices by status">
         <circle cx="21" cy="21" r="15.9" fill="none" stroke="#2e2a25" strokeWidth="6" />
         {total > 0
           ? slices.map((slice) => {
@@ -92,7 +116,7 @@ export function Donut({ slices }: { slices: Slice[] }) {
             })
           : null}
       </svg>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13px] text-[#e6dfd4]">
+      <ul className={`${styles.rows} m-0 flex list-none flex-col gap-2 p-0 text-[13px] text-[#e6dfd4]`}>
         {slices.map((slice) => (
           <li key={slice.label}>
             <span style={{ color: slice.color }}>●</span> {slice.label}{" "}
@@ -112,8 +136,8 @@ export function BarChart({ bars }: { bars: Array<{ label: string; value: number 
         <div key={bar.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
           <span className="text-[11px] text-[#b8aea1]">{bar.value}</span>
           <div
-            className="w-full rounded-md bg-[#d6c5a7]"
-            style={{ height: `${Math.max(4, (bar.value / max) * 100)}%`, opacity: index === bars.length - 1 ? 0.6 : 1 }}
+            className={`${styles.bar} w-full rounded-md bg-[#d6c5a7]`}
+            style={{ height: `${Math.max(4, (bar.value / max) * 100)}%`, opacity: index === bars.length - 1 ? 0.6 : 1, animationDelay: `${index * 70}ms` }}
           />
           <span className="text-[10px] text-[#81786e]">{bar.label}</span>
         </div>
