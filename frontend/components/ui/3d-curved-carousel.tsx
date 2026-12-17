@@ -104,7 +104,7 @@ const CSS =
   ".clc-stage{position:relative;width:100%;height:var(--clc-stage-h);overflow:visible;touch-action:pan-y;cursor:grab}" +
   ".clc-stage[data-dragging='true']{cursor:grabbing}" +
   ".clc-rail{position:absolute;inset:0;pointer-events:none}" +
-  ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;transform-style:preserve-3d;backface-visibility:hidden}" +
+  ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;will-change:transform;transform-style:preserve-3d;backface-visibility:hidden}" +
   ".clc-card-face{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#0f1736;box-shadow:0 0 0 2px rgba(255,255,255,.1),0 40px 100px -40px rgba(0,0,0,.75);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
   ".clc-card-face img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}" +
   ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-28px) scale(1.05);box-shadow:0 0 0 4px #d6c5a7,0 56px 112px -36px rgba(0,0,0,.8)}" +
@@ -290,9 +290,10 @@ export default function CurvedLensCarousel({
 
         const x = Math.sin(theta) * radius * cw
         const z = ((1 - Math.cos(theta)) * radius - 0.207) * cw
-        const scale = persp / Math.max(1, persp - z)
-        const innerEdgeX = (Math.abs(x) - 0.5 * cw * Math.cos(theta)) * scale
-        if (innerEdgeX > W * 0.5 + 80) {
+        const innerZ = z - 0.5 * cw * Math.sin(absTheta)
+        const innerScale = persp / Math.max(1, persp - innerZ)
+        const innerEdgeX = (Math.abs(x) - 0.5 * cw * Math.cos(theta)) * innerScale
+        if (innerEdgeX > W * 0.5 + 140) {
           hide(el)
           continue
         }
@@ -309,12 +310,7 @@ export default function CurvedLensCarousel({
         const introY = (1 - e) * 28
 
         el.style.transform = `translate3d(${x.toFixed(2)}px, ${introY.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotY.toFixed(3)}deg) scale(${1 / RASTER})`
-        // Cards fade in over their first stretch inside the stage edge (and out on the way past the other
-        // edge), so the browser never shows a half-painted card sliding in at the edge.
-        // Only cards entering on the right fade; cards leaving on the left stay solid until they slide out.
-        const edge = x <= 0 ? 1 : Math.max(0, Math.min(1, (W * 0.5 - innerEdgeX) / (cw * 0.4)))
-        const alpha = e * edge
-        el.style.opacity = alpha >= 0.999 ? "1" : alpha.toFixed(3)
+        el.style.opacity = e >= 0.999 ? "1" : e.toFixed(3)
         el.style.zIndex = String(10000 + Math.round(z))
       }
     }

@@ -58,6 +58,29 @@ export type SystemStats = {
   topWorkspaces: Array<{ name: string; invoices: number }>;
 };
 
+export type SystemReminders = {
+  workspaces: number;
+  scheduled: Array<{
+    id: string;
+    invoiceNumber: string;
+    clientName: string;
+    workspace: string | null;
+    dueAt: string;
+    kind: "upcoming" | "overdue";
+    nextAt: string;
+    reminderCount: number;
+  }>;
+  sent: Array<{
+    id: string;
+    invoiceNumber: string;
+    clientName: string;
+    workspace: string | null;
+    status: string;
+    lastReminderAt: string;
+    reminderCount: number;
+  }>;
+};
+
 export type SystemUser = {
   id: string;
   fullName: string;
@@ -156,6 +179,7 @@ export function fetchAdminAccess(): Promise<AdminAccess> {
 export const fetchWorkspaceAdmin = (signal?: AbortSignal) => adminGet<WorkspaceAdminData>("workspace", signal);
 export const fetchSystemOverview = (signal?: AbortSignal) => adminGet<SystemOverview>("system/overview", signal);
 export const fetchSystemStats = (signal?: AbortSignal) => adminGet<SystemStats>("system/stats", signal);
+export const fetchSystemReminders = (signal?: AbortSignal) => adminGet<SystemReminders>("system/reminders", signal);
 export const fetchSystemUsers = (search: string, signal?: AbortSignal) =>
   adminGet<SystemUser[]>(`system/users${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`, signal);
 export const fetchSystemLogins = (signal?: AbortSignal) => adminGet<LoginEntry[]>("system/logins", signal);

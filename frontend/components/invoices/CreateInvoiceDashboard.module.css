@@ -1498,7 +1498,7 @@
 
 .itemsHeader {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) 44px 90px 92px 28px;
+  grid-template-columns: minmax(0, 1.8fr) 44px 110px 92px 28px;
   gap: 12px;
   padding-bottom: 2px;
   border-bottom: none;
@@ -1506,6 +1506,10 @@
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.3px;
+}
+
+.itemsHeader > span:nth-child(n + 2):nth-child(-n + 4) {
+  text-align: center;
 }
 
 .itemBlock {
@@ -1516,9 +1520,21 @@
 
 .itemRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) 44px 90px 92px 28px;
+  grid-template-columns: minmax(0, 1.8fr) 44px 110px 92px 28px;
   gap: 12px;
   align-items: center;
+}
+
+.itemRow > .qtyInput,
+.itemRow > .rateInputWrap,
+.itemRow > .itemAmount,
+.itemRow > .itemAmountPlaceholder {
+  justify-self: center;
+}
+
+.itemRow > .rateInputWrap {
+  width: 100%;
+  justify-content: center;
 }
 
 /* Rate input with currency symbol prefix */
@@ -1567,7 +1583,9 @@
 }
 
 .rateInput {
-  width: 100%;
+  width: 6ch;
+  flex: 0 1 auto;
+  max-width: calc(100% - 24px);
   min-width: 0;
   height: 32px;
   padding: 0;
@@ -1578,6 +1596,7 @@
   font-size: 13.5px;
   font-weight: 400;
   line-height: 1.4;
+  text-align: left;
   -moz-appearance: textfield;
 }
 
@@ -1643,8 +1662,7 @@
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   color: #f2ede4;
-  text-align: right;
-  padding-right: 4px;
+  text-align: center;
 }
 
 .itemAmountPlaceholder {
@@ -1653,8 +1671,7 @@
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   color: #d6cfc4;
-  text-align: right;
-  padding-right: 4px;
+  text-align: center;
 }
 
 .textInput::placeholder,

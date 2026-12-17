@@ -1,9 +1,10 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import nodemailer from 'nodemailer';
 import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { PrismaService } from '../../database/prisma.service';
 import { AppConfig } from '../../config/configuration';
+import { isAllowedSmtpPort, resolvesToPublicAddress } from '../../common/network/public-host';
 import { encryptSmtpPassword } from '../../common/crypto/smtp-credentials';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { UpdateEmailSettingsDto } from './dto/update-email-settings.dto';
@@ -78,6 +79,12 @@ export class SettingsService {
   }
 
   async updateEmailSettings(user: AuthenticatedUser, dto: UpdateEmailSettingsDto) {
+    if (!isAllowedSmtpPort(dto.port)) {
+      throw new BadRequestException('SMTP port must be 25, 465, 587 or 2525');
+    }
+    if (!(await resolvesToPublicAddress(dto.host))) {
+      throw new BadRequestException('SMTP host must be a public mail server');
+    }
     const verifier = nodemailer.createTransport({
       host: dto.host,
       port: dto.port,

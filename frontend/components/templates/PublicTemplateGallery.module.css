@@ -1,6 +1,6 @@
 .page {
   min-height: 100vh;
-  padding: 28px 24px 64px;
+  padding: 28px 0 64px;
   background-color: var(--page, #171615);
   color: var(--ink, #f2ede4);
   color-scheme: dark;
@@ -33,7 +33,9 @@
 }
 
 .galleryCard {
-  width: min(100%, 1180px);
+  box-sizing: border-box;
+  width: var(--page-width, min(calc(100% - 32px), 1520px));
+  max-width: 1520px;
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -248,7 +250,7 @@
 
 @media (max-width: 760px) {
   .page {
-    padding: 20px 16px 48px;
+    padding: 20px 0 48px;
   }
 
   .galleryCard {

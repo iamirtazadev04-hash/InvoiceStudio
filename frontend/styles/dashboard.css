@@ -20,11 +20,11 @@
   background: var(--dash-bg);
   color: var(--dash-ink);
   font-family: var(--body, "Archivo", Arial, sans-serif);
-  transition: grid-template-columns 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-dashboard-shell {
-  transition: grid-template-columns 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-columns 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dashboard-page a:focus-visible,
@@ -58,7 +58,7 @@
   background: var(--dash-shell);
   color: var(--dash-ink);
   scrollbar-width: none;
-  transition: padding 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dash-sidebar::-webkit-scrollbar {
@@ -1312,6 +1312,11 @@
   display: inline-flex;
   justify-self: center;
   align-items: center;
+  z-index: 1;
+}
+
+.dash-row-status-wrap.is-active {
+  z-index: 60;
 }
 
 .dash-status--clickable {
@@ -1354,6 +1359,11 @@
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
   translate: -50% 0;
   scroll-margin-block: 12px;
+}
+
+.dash-row-status-dropdown.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .dash-row-status-title {
@@ -1466,6 +1476,11 @@
   border-radius: 10px;
   box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(214, 197, 167, 0.1);
   backdrop-filter: blur(8px);
+}
+
+.dash-row-dropdown.is-up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .dash-dropdown-item {
@@ -1916,12 +1931,10 @@
 
 .dashboard-page.is-sidebar-collapsed {
   grid-template-columns: 80px 1fr;
-  transition-duration: 180ms;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-sidebar {
   padding: 20px 12px;
-  transition-duration: 180ms;
 }
 
 .dashboard-page.is-sidebar-collapsed .dash-sidebar-header {

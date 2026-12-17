@@ -28,7 +28,7 @@ describe('public invoice tokens', () => {
     });
   });
 
-  it('accepts existing version-2 links as link version zero', () => {
+  it('rejects legacy version-2 links', () => {
     const encodedId = Buffer.from(invoiceId).toString('base64url');
     const payload = `v2.${encodedId}.1800003600`;
     const signature = createHmac('sha256', secret)
@@ -37,7 +37,7 @@ describe('public invoice tokens', () => {
 
     expect(
       verifyPublicInvoiceTokenClaims(`${payload}.${signature}`, secret, now),
-    ).toEqual({ invoiceId, linkVersion: 0 });
+    ).toBeNull();
   });
 
   it('rejects expired tokens', () => {

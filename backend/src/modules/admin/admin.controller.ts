@@ -40,6 +40,13 @@ export class AdminController {
     return this.admin.stats(user);
   }
 
+  @Get('system/reminders')
+  @RequirePermissions()
+  @UseGuards(SuperAdminGuard)
+  reminders(@CurrentUser() user: AuthenticatedUser) {
+    return this.admin.reminders(user);
+  }
+
   @Get('system/users')
   @RequirePermissions()
   @UseGuards(SuperAdminGuard)

@@ -60,6 +60,27 @@ export function reminderKind(
   return now.getTime() - last >= OVERDUE_EVERY_DAYS * DAY_MS - SLACK_MS ? 'overdue' : null;
 }
 
+/** When the next reminder for an unpaid invoice is due, mirroring reminderKind. Never earlier than now. */
+export function nextReminderAt(
+  invoice: { dueAt: Date; sentAt: Date | null; lastReminderAt: Date | null },
+  now: Date,
+): { at: Date; kind: ReminderKind } {
+  const dueDay = startOfUtcDay(invoice.dueAt);
+  const last = invoice.lastReminderAt?.getTime() ?? null;
+  const quietEnds = invoice.sentAt ? invoice.sentAt.getTime() + QUIET_AFTER_SENT_MS : 0;
+  const windowStart = dueDay - DAYS_BEFORE_DUE * DAY_MS;
+  const firstOverdue = dueDay + DAY_MS;
+  const nowMs = now.getTime();
+  const result = (at: number, kind: ReminderKind) => ({ at: new Date(Math.max(at, quietEnds, nowMs)), kind });
+
+  if (nowMs < firstOverdue) {
+    if (last === null || last < windowStart) return result(windowStart, 'upcoming');
+    return result(firstOverdue, 'overdue');
+  }
+  if (last === null || last < firstOverdue) return result(nowMs, 'overdue');
+  return result(last + OVERDUE_EVERY_DAYS * DAY_MS - SLACK_MS, 'overdue');
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')

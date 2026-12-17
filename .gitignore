@@ -12,3 +12,5 @@ coverage/
 *.tsbuildinfo
 scratch/
 .vercel
+
+*.log

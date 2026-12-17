@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   fetchAdminAccess,
   fetchSystemInvoices,
+  fetchSystemReminders,
   fetchSystemStats,
   fetchSystemUsers,
   fetchSystemWorkspaces,
@@ -11,6 +12,7 @@ import {
   type AdminAccess,
   type LoginEntry,
   type SystemInvoice,
+  type SystemReminders,
   type SystemStats,
   type SystemUser,
   type SystemWorkspace,
@@ -242,6 +244,66 @@ function OverviewTab() {
   );
 }
 
+function RemindersCard() {
+  const { data, error, loading } = useLoader<SystemReminders>(true, fetchSystemReminders);
+  return (
+    <ChartCard
+      title="Payment reminders"
+      right={<span className="text-[12px] text-[#81786e]">{data ? `${data.workspaces} workspace${data.workspaces === 1 ? "" : "s"} turned on` : ""}</span>}
+    >
+      <Status loading={loading && !data} error={error} />
+      {data ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#b8aea1]">Going to be reminded</h4>
+            {data.scheduled.length ? (
+              <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
+                {data.scheduled.slice(0, 8).map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{item.clientName} · {item.invoiceNumber}</span>
+                      <span className="block truncate text-[12px] text-[#81786e]">
+                        {item.workspace ?? "Workspace"} · due {formatDate(item.dueAt, false)}
+                      </span>
+                    </span>
+                    <span className="flex flex-none flex-col items-end gap-1 text-right">
+                      <Badge tone={item.kind === "overdue" ? "red" : "gold"}>{item.kind === "overdue" ? "Overdue" : "Before due"}</Badge>
+                      <span className="text-[12px] text-[#b8aea1]">{new Date(item.nextAt).getTime() <= Date.now() + 3600_000 ? "Next run" : formatDate(item.nextAt)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-[13px] text-[#81786e]">No unpaid invoices are waiting for a reminder.</p>
+            )}
+          </div>
+          <div>
+            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#b8aea1]">Already reminded</h4>
+            {data.sent.length ? (
+              <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
+                {data.sent.slice(0, 8).map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{item.clientName} · {item.invoiceNumber}</span>
+                      <span className="block truncate text-[12px] text-[#81786e]">{item.workspace ?? "Workspace"} · {item.reminderCount} sent</span>
+                    </span>
+                    <span className="flex flex-none flex-col items-end gap-1 text-right">
+                      <Badge tone="green">Sent</Badge>
+                      <span className="text-[12px] text-[#b8aea1]">{formatDate(item.lastReminderAt)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-[13px] text-[#81786e]">No reminder has been sent yet.</p>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </ChartCard>
+  );
+}
+
 function OverviewBody({ data }: { data: SystemStats }) {
   const main = data.amounts[0];
   const collected = main && main.invoiced > 0 ? Math.round((main.paid / main.invoiced) * 100) : 0;
@@ -311,6 +373,8 @@ function OverviewBody({ data }: { data: SystemStats }) {
           </ul>
         </ChartCard>
       </div>
+
+      <RemindersCard />
     </div>
   );
 }

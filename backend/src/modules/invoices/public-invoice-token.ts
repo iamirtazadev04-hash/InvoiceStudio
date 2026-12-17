@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const TOKEN_SEPARATOR = '.';
 const TOKEN_VERSION = 'v3';
-const LEGACY_TOKEN_VERSION = 'v2';
 const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 30;
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,9 +54,7 @@ export function verifyPublicInvoiceTokenClaims(
   let expiresAtRaw: string | undefined;
   let providedSignature: string | undefined;
 
-  if (version === LEGACY_TOKEN_VERSION && parts.length === 4) {
-    [, payload, expiresAtRaw, providedSignature] = parts;
-  } else if (version === TOKEN_VERSION && parts.length === 5) {
+  if (version === TOKEN_VERSION && parts.length === 5) {
     const rawLinkVersion = parts[2];
     linkVersion = Number(rawLinkVersion);
     if (
@@ -86,9 +83,7 @@ export function verifyPublicInvoiceTokenClaims(
   }
   if (!UUID_REGEX.test(invoiceId)) return null;
 
-  const signedPayload = version === LEGACY_TOKEN_VERSION
-    ? `${version}${TOKEN_SEPARATOR}${payload}${TOKEN_SEPARATOR}${expiresAtRaw}`
-    : `${version}${TOKEN_SEPARATOR}${payload}${TOKEN_SEPARATOR}${linkVersion}${TOKEN_SEPARATOR}${expiresAtRaw}`;
+  const signedPayload = `${version}${TOKEN_SEPARATOR}${payload}${TOKEN_SEPARATOR}${linkVersion}${TOKEN_SEPARATOR}${expiresAtRaw}`;
   const providedBuf = Buffer.from(providedSignature, 'utf8');
   const secrets = [secret, ...(previousSecret ? [previousSecret] : [])];
   const validSignature = secrets.some((candidate) => {

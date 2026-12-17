@@ -42,7 +42,7 @@ export default function HowItWorks() {
           </article>
         ))}
       </div>
-      <a className="how-it-works-link" href="/create">
+      <a className="how-it-works-link" href="/login">
         Create an invoice <span aria-hidden="true">→</span>
       </a>
     </section>

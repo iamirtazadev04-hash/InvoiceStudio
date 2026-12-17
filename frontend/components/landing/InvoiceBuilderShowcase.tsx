@@ -247,7 +247,7 @@ export default function InvoiceBuilderShowcase() {
         <motion.div variants={revealItemVariants}>
           <a
             className="button-gold builder-cta button-arrow"
-            href="/create"
+            href="/signup"
           >
             <span>Create Your Free Invoice</span>
             <img

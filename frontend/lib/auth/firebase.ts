@@ -101,7 +101,7 @@ export function formatFirebaseAuthError(error: unknown, fallback: string): strin
     return null;
   }
   if (msg.includes("account-exists-with-different-credential")) {
-    return "An account already exists with this email using a different sign-in method (such as Google or email/password). Please log in with that method.";
+    return "This account already exists. Please sign in instead.";
   }
   if (msg.includes("unauthorized-domain")) {
     return "This domain is not authorized for OAuth sign-in. Please add it to Firebase Authorized Domains.";

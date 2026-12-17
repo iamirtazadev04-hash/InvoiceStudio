@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import styles from "./ClientsDashboard.module.css";
 import {
   createClient,
@@ -235,6 +236,8 @@ export default function ClientsDashboard() {
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const rowMenuRef = useRef<HTMLDivElement | null>(null);
   const showToast = useToast();
   const confirm = useConfirmation();
 
@@ -354,7 +357,9 @@ export default function ClientsDashboard() {
   useEffect(() => {
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target as HTMLElement | null;
-      if (!target?.closest("[data-client-menu]")) setOpenMenuId(null);
+      if (!target?.closest("[data-client-menu], [data-client-menu-popup]")) {
+        setOpenMenuId(null);
+      }
     }
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") setOpenMenuId(null);
@@ -366,6 +371,56 @@ export default function ClientsDashboard() {
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, []);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const updatePosition = (event?: Event) => {
+      const eventTarget = event?.target;
+      if (eventTarget instanceof Node && rowMenuRef.current?.contains(eventTarget)) return;
+      const button = document.querySelector<HTMLElement>(`[data-client-menu-id="${openMenuId}"]`);
+      if (!button) {
+        setOpenMenuId(null);
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      const maxHeight = Math.min(160, window.innerHeight - 16);
+      const gap = 6;
+      const roomBelow = window.innerHeight - rect.bottom - gap - 8;
+      const top = roomBelow >= Math.min(160, maxHeight)
+        ? rect.bottom + gap
+        : Math.max(8, rect.top - gap - maxHeight);
+      const width = 198;
+      const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+      setMenuPosition({ top, left, maxHeight });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [openMenuId]);
+
+  useEffect(() => {
+    if (!openMenuId || !menuPosition) return;
+    const frame = window.requestAnimationFrame(() => {
+      const button = document.querySelector<HTMLElement>(`[data-client-menu-id="${openMenuId}"]`);
+      const menu = rowMenuRef.current;
+      if (!button || !menu) return;
+      const buttonRect = button.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const scale = menu.offsetWidth > 0 ? menuRect.width / menu.offsetWidth : 1;
+      if (!scale) return;
+      const correction = (buttonRect.right - menuRect.right) / scale;
+      if (Math.abs(correction) > 0.5) {
+        setMenuPosition((current) => current
+          ? { ...current, left: Math.max(8, current.left + correction) }
+          : current);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [openMenuId, menuPosition]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   useEffect(() => {
@@ -868,32 +923,29 @@ export default function ClientsDashboard() {
                               aria-label={`More actions for ${client.name}`}
                               aria-haspopup="menu"
                               aria-expanded={openMenuId === client.id}
-                              onClick={() =>
-                                setOpenMenuId((current) => (current === client.id ? null : client.id))
-                              }
+                              data-client-menu-id={client.id}
+                              onClick={(event) => {
+                                if (openMenuId === client.id) {
+                                  setOpenMenuId(null);
+                                  return;
+                                }
+                                const rect = event.currentTarget.getBoundingClientRect();
+                                const maxHeight = Math.min(160, window.innerHeight - 16);
+                                const roomBelow = window.innerHeight - rect.bottom - 14;
+                                const top = roomBelow >= maxHeight
+                                  ? rect.bottom + 6
+                                  : Math.max(8, rect.top - 6 - maxHeight);
+                                const width = 198;
+                                setMenuPosition({
+                                  top,
+                                  left: Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8),
+                                  maxHeight,
+                                });
+                                setOpenMenuId(client.id);
+                              }}
                             >
                               ⋯
                             </button>
-                            {openMenuId === client.id ? (
-                              <div className={styles.rowMenu} role="menu">
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} onClick={() => { setOpenMenuId(null); openClientModal(client, "view"); }}>View</button>
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => { setOpenMenuId(null); router.push(`/create?clientId=${encodeURIComponent(client.id)}`); }}>New Invoice</button>
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => { setOpenMenuId(null); openClientModal(client, "edit"); }}>Edit</button>
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={!client.email?.trim()} onClick={() => handleSendStatement(client)}>Send Statement</button>
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => handleRecordPayment(client)}>Record Payment</button>
-                                <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => openDestructiveDialog(client, "archive")}>Archive/Restore</button>
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
-                                  disabled={client.isSnapshot || client.invoiceCount !== 0}
-                                  title={client.invoiceCount === 0 ? "Delete client" : "Clients with invoices cannot be deleted"}
-                                  onClick={() => openDestructiveDialog(client, "delete")}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -986,6 +1038,44 @@ export default function ClientsDashboard() {
           </div>
         </div>
       ) : null}
+
+      {openMenuId && menuPosition && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={rowMenuRef}
+              className={styles.rowMenu}
+              role="menu"
+              data-client-menu-popup
+              style={{ top: menuPosition.top, left: menuPosition.left, maxHeight: menuPosition.maxHeight }}
+            >
+              {(() => {
+                const client = clients.find((item) => item.id === openMenuId);
+                if (!client) return null;
+                return (
+                  <>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} onClick={() => { setOpenMenuId(null); openClientModal(client, "view"); }}>View</button>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => { setOpenMenuId(null); router.push(`/create?clientId=${encodeURIComponent(client.id)}`); }}>New Invoice</button>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => { setOpenMenuId(null); openClientModal(client, "edit"); }}>Edit</button>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={!client.email?.trim()} onClick={() => handleSendStatement(client)}>Send Statement</button>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => handleRecordPayment(client)}>Record Payment</button>
+                    <button type="button" role="menuitem" className={styles.rowMenuItem} disabled={client.isSnapshot} onClick={() => openDestructiveDialog(client, "archive")}>Archive/Restore</button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
+                      disabled={client.isSnapshot || client.invoiceCount !== 0}
+                      title={client.invoiceCount === 0 ? "Delete client" : "Clients with invoices cannot be deleted"}
+                      onClick={() => openDestructiveDialog(client, "delete")}
+                    >
+                      Delete
+                    </button>
+                  </>
+                );
+              })()}
+            </div>,
+            document.body,
+          )
+        : null}
 
     </div>
   );

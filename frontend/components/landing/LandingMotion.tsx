@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -16,6 +17,11 @@ interface LandingMotionProps {
 
 export default function LandingMotion({ children }: LandingMotionProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    window.dispatchEvent(new Event("invoicestudio:scroll-to-top"));
+  }, [pathname]);
 
   useGSAP(
     () => {
@@ -53,6 +59,13 @@ export default function LandingMotion({ children }: LandingMotionProps) {
           lenis.scrollTo(0, {
             duration: 1.1,
             easing: (t: number) => 1 - Math.pow(1 - t, 3),
+            lock: true,
+            force: true,
+            onComplete: () => {
+              if (window.scrollY > 1) {
+                lenis.scrollTo(0, { immediate: true, force: true });
+              }
+            },
           });
         };
         window.addEventListener("invoicestudio:scroll-to-top", handleScrollToTop);

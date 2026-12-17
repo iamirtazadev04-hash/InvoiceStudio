@@ -1,5 +1,5 @@
 import { InvoiceStatus, Prisma } from '@prisma/client';
-import { InvoiceRemindersService, reminderEmail, reminderKind } from './invoice-reminders.service';
+import { InvoiceRemindersService, reminderEmail, reminderKind, nextReminderAt } from './invoice-reminders.service';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const at = (iso: string) => new Date(iso);
@@ -110,5 +110,33 @@ describe('InvoiceRemindersService.runOnce', () => {
     const { service, mail } = setup(0);
     await expect(service.runOnce(at('2026-12-17T10:00:00Z'))).resolves.toBe(0);
     expect(mail.sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('nextReminderAt', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const due = new Date('2026-12-20T00:00:00Z');
+  const sentAt = new Date('2026-12-01T00:00:00Z');
+
+  it('schedules the friendly reminder 3 days before the due date', () => {
+    const next = nextReminderAt({ dueAt: due, sentAt, lastReminderAt: null }, new Date('2026-12-10T00:00:00Z'));
+    expect(next.kind).toBe('upcoming');
+    expect(next.at.toISOString()).toBe('2026-12-17T00:00:00.000Z');
+  });
+
+  it('schedules the first overdue reminder the day after the due date', () => {
+    const next = nextReminderAt(
+      { dueAt: due, sentAt, lastReminderAt: new Date('2026-12-17T01:00:00Z') },
+      new Date('2026-12-18T00:00:00Z'),
+    );
+    expect(next.kind).toBe('overdue');
+    expect(next.at.toISOString()).toBe('2026-12-21T00:00:00.000Z');
+  });
+
+  it('repeats every 3 days while overdue', () => {
+    const last = new Date('2026-12-21T01:00:00Z');
+    const next = nextReminderAt({ dueAt: due, sentAt, lastReminderAt: last }, new Date('2026-12-22T00:00:00Z'));
+    expect(next.at.getTime()).toBeGreaterThan(last.getTime() + 2 * day);
+    expect(next.at.getTime()).toBeLessThanOrEqual(last.getTime() + 3 * day);
   });
 });

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
@@ -36,6 +37,7 @@ export class SettingsController {
   }
 
   @Patch('email')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @RequirePermissions(PERMISSIONS.ORGANIZATION_WRITE)
   updateEmailSettings(
     @CurrentUser() user: AuthenticatedUser,

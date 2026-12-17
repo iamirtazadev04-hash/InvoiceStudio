@@ -179,7 +179,7 @@ export default function PublicTemplateGallery() {
               <div className={styles.modalActions}>
                 <Link
                   className={styles.useTemplate}
-                  href={`/create?template=${selectedTemplate.id}`}
+                  href="/signup"
                 >
                   Use this template
                 </Link>

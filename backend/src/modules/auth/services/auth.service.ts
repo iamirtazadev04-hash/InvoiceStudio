@@ -155,6 +155,11 @@ export class AuthService {
         errorCode: (mailError as any)?.code,
         responseCode: (mailError as any)?.responseCode,
       }));
+      return {
+        message:
+          'Account created, but the verification email could not be sent. Please contact support or request a new link.',
+        emailSent: false,
+      };
     }
     return {
       message: 'Account created. Check your email for a verification link.',

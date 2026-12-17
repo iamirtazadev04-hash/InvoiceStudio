@@ -1720,11 +1720,28 @@ export default function CreateInvoiceDashboard() {
     document.title = invoiceId
       ? invoiceStatus === "DRAFT"
         ? "Edit Draft Invoice"
-        : "View Invoice"
+        : "Invoice PDF"
       : "Create Invoice";
   }, [invoiceId, invoiceStatus]);
 
+  const shouldRedirectReadOnlyInvoice = Boolean(
+    invoiceId &&
+      invoiceStatus !== "DRAFT" &&
+      searchParams.get("download") !== "1" &&
+      searchParams.get("whatsapp") !== "1",
+  );
+
+  useEffect(() => {
+    if (!isHydrating && shouldRedirectReadOnlyInvoice) {
+      router.replace("/dashboard");
+    }
+  }, [isHydrating, router, shouldRedirectReadOnlyInvoice]);
+
   if (searchParams.get("id") && isHydrating) {
+    return <CreateInvoiceSkeleton />;
+  }
+
+  if (shouldRedirectReadOnlyInvoice) {
     return <CreateInvoiceSkeleton />;
   }
 
@@ -1788,7 +1805,7 @@ export default function CreateInvoiceDashboard() {
           {/* Title and Actions */}
           <div className={styles.pageHeader}>
             <div className={styles.titleArea}>
-              <h1>{invoiceId ? invoiceStatus === "DRAFT" ? "Edit Draft Invoice" : "View Invoice" : "Create Invoice"}</h1>
+              <h1>{invoiceId ? invoiceStatus === "DRAFT" ? "Edit Draft Invoice" : "Invoice PDF" : "Create Invoice"}</h1>
               <p>Turn your work into a beautifully clear invoice.</p>
             </div>
             <div className={styles.headerActions}>
@@ -1894,7 +1911,7 @@ export default function CreateInvoiceDashboard() {
           {/* Form & Preview Grid */}
           {isReadOnly && (
             <p role="status" className={styles.typeSubtext}>
-              This invoice is {invoiceStatus.toLowerCase()} and can be viewed or downloaded, but only drafts can be edited.
+              This invoice is {invoiceStatus.toLowerCase()}. Only draft invoices can be edited.
             </p>
           )}
           {activeStep === "review" && !isReadOnly ? (
@@ -2353,9 +2370,9 @@ export default function CreateInvoiceDashboard() {
                 <div className={styles.itemsTable}>
                   <div className={styles.itemsHeader}>
                     <span>Item Name</span>
-                    <span style={{ textAlign: "center" }}>QTY</span>
+                    <span>QTY</span>
                     <span>RATE</span>
-                    <span style={{ textAlign: "right" }}>AMOUNT</span>
+                    <span>AMOUNT</span>
                     <span></span>
                   </div>
 
@@ -2425,6 +2442,9 @@ export default function CreateInvoiceDashboard() {
                               max={MAX_AMOUNT}
                               min="0"
                               step="any"
+                              style={{
+                                width: `${Math.min(10, Math.max(6, (item.rate > 0 ? item.rate.toFixed(2) : defaultRatePlaceholder).length))}ch`,
+                              }}
                               placeholder={rowErrors.rate ? "" : defaultRatePlaceholder}
                               className={styles.rateInput}
                               value={item.rate === 0 ? "" : item.rate}

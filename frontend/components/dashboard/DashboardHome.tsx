@@ -17,6 +17,7 @@ import {
 import { listInvoices, updateInvoiceStatus, type InvoiceSummary } from "../../lib/api/invoices";
 import type { InvoiceStatus } from "../../lib/dashboard/types";
 import { fetchDashboardStats, type DashboardStats } from "../../lib/api/dashboard";
+import { formatCurrencyAmount } from "../../lib/format/currency";
 import { fetchUserProfile } from "../../lib/api/settings";
 import SendInvoiceModal from "../invoices/SendInvoiceModal";
 import NotificationBell from "../notifications/NotificationBell";
@@ -57,17 +58,7 @@ function initials(name: string): string {
 }
 
 function amount(value: string | number, currency: string): string {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return "—";
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(parsed);
-  } catch {
-    return `${currency} ${parsed.toFixed(2)}`;
-  }
+  return formatCurrencyAmount(value, currency);
 }
 
 function date(value: string): string {
@@ -167,8 +158,21 @@ export default function DashboardHome() {
   } = useWorkspaceSidebarState();
   const showToast = useToast();
   const [openMenuInvoiceId, setOpenMenuInvoiceId] = useState<string | null>(null);
+  const [openMenuUpward, setOpenMenuUpward] = useState(false);
+  const [openRowStatusUpward, setOpenRowStatusUpward] = useState(false);
   const [sendInvoice, setSendInvoice] = useState<InvoiceSummary | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+
+  function shouldOpenUpward(trigger: HTMLElement, estimatedHeight: number): boolean {
+    const scrollEl = tableScrollRef.current;
+    if (!scrollEl) return false;
+    const scrollRect = scrollEl.getBoundingClientRect();
+    const btnRect = trigger.getBoundingClientRect();
+    const spaceBelow = scrollRect.bottom - btnRect.bottom;
+    const spaceAbove = btnRect.top - scrollRect.top - 44;
+    return spaceBelow < estimatedHeight && spaceAbove >= spaceBelow;
+  }
 
   useEffect(() => {
     let active = true;
@@ -345,11 +349,6 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
     } catch {}
     setOpenMenuInvoiceId(null);
     showToast("Invoice deleted successfully.", { type: "success", duration: 4800 });
-  }
-
-  function handleViewInvoice(invoice: InvoiceSummary) {
-    setOpenMenuInvoiceId(null);
-    router.push(`/create?id=${invoice.id}`);
   }
 
   function handleDownloadPdf(invoice: InvoiceSummary) {
@@ -723,7 +722,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
               </div>
             </div>
 
-            <div className="dash-table-scroll">
+            <div className="dash-table-scroll" ref={tableScrollRef}>
               <div className="dash-table-head">
                 <span>Invoice</span>
                 <span className="dash-head-client">Client</span>
@@ -892,7 +891,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                         {amount(invoice.totalAmount, invoice.currency)}
                       </strong>
                       <div
-                        className="dash-row-status-wrap"
+                        className={`dash-row-status-wrap${openRowStatusId === invoice.id ? " is-active" : ""}`}
                         ref={openRowStatusId === invoice.id ? rowStatusRef : null}
                         onClick={(event) => event.stopPropagation()}
                       >
@@ -904,9 +903,11 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                             )} dash-status--clickable`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setOpenRowStatusId((curr) =>
-                                curr === invoice.id ? null : invoice.id,
-                              );
+                              const nextOpen = openRowStatusId !== invoice.id;
+                              if (nextOpen) {
+                                setOpenRowStatusUpward(shouldOpenUpward(e.currentTarget, 195));
+                              }
+                              setOpenRowStatusId(nextOpen ? invoice.id : null);
                             }}
                             title="Click to change status"
                             aria-label={`Change status for invoice ${invoice.invoiceNumber}`}
@@ -940,8 +941,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
 
                         {canChangeStatus && openRowStatusId === invoice.id && (
                           <div
-                            ref={(menu) => menu?.scrollIntoView({ block: "nearest" })}
-                            className="dash-row-status-dropdown"
+                            className={`dash-row-status-dropdown${openRowStatusUpward ? " is-up" : ""}`}
                             role="listbox"
                             aria-label="Change status"
                             onClick={(e) => e.stopPropagation()}
@@ -982,7 +982,16 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                           aria-expanded={openMenuInvoiceId === invoice.id}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setOpenMenuInvoiceId((curr) => (curr === invoice.id ? null : invoice.id));
+                            const nextOpen = openMenuInvoiceId !== invoice.id;
+                            if (nextOpen) {
+                              setOpenMenuUpward(
+                                shouldOpenUpward(
+                                  e.currentTarget,
+                                  invoice.status === "DRAFT" ? 245 : 175,
+                                ),
+                              );
+                            }
+                            setOpenMenuInvoiceId(nextOpen ? invoice.id : null);
                           }}
                         >
                           <img src="/figma/dashboard/kebab.svg" alt="" />
@@ -990,7 +999,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
 
                         {openMenuInvoiceId === invoice.id && (
                           <div
-                            className="dash-row-dropdown"
+                            className={`dash-row-dropdown${openMenuUpward ? " is-up" : ""}`}
                             role="menu"
                             onClick={(e) => e.stopPropagation()}
                           >
@@ -1011,19 +1020,6 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                                 <span>Open Draft</span>
                               </button>
                             )}
-
-                            <button
-                              type="button"
-                              className="dash-dropdown-item"
-                              role="menuitem"
-                              onClick={() => handleViewInvoice(invoice)}
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                              <span>{invoice.status === "DRAFT" ? "Preview Draft" : "View Invoice"}</span>
-                            </button>
 
                             {invoice.status === "DRAFT" && (
                               <button

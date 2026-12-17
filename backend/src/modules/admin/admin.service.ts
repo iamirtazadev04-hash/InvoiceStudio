@@ -5,6 +5,7 @@ import { AuthenticatedUser } from '../../common/guards/auth.guard';
 import { AppConfig } from '../../config/configuration';
 import { PrismaService } from '../../database/prisma.service';
 import { isSuperAdmin } from './super-admin.guard';
+import { nextReminderAt } from '../invoices/invoice-reminders.service';
 
 const PAGE_SIZE = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -229,6 +230,78 @@ export class AdminService {
         topWorkspaces: topGroups.map((group) => ({
           name: nameById.get(group.organizationId) ?? 'Workspace',
           invoices: group._count._all,
+        })),
+      };
+    });
+  }
+
+  /** Reminder schedule and history for workspaces that turned reminders on. */
+  reminders(user: AuthenticatedUser) {
+    const now = new Date();
+    return this.prisma.withPlatformAdmin(user.userId, async (tx) => {
+      const [workspaces, open, sent] = await Promise.all([
+        tx.organization.count({ where: { remindersEnabled: true } }),
+        tx.invoice.findMany({
+          where: {
+            organization: { remindersEnabled: true },
+            status: { in: ['SENT', 'VIEWED', 'OVERDUE'] },
+            balanceDue: { gt: 0 },
+            clientEmail: { not: null },
+          },
+          orderBy: { dueAt: 'asc' },
+          take: 50,
+          select: {
+            id: true,
+            invoiceNumber: true,
+            clientName: true,
+            dueAt: true,
+            sentAt: true,
+            status: true,
+            lastReminderAt: true,
+            reminderCount: true,
+            organization: { select: { name: true } },
+          },
+        }),
+        tx.invoice.findMany({
+          where: { lastReminderAt: { not: null } },
+          orderBy: { lastReminderAt: 'desc' },
+          take: 30,
+          select: {
+            id: true,
+            invoiceNumber: true,
+            clientName: true,
+            status: true,
+            lastReminderAt: true,
+            reminderCount: true,
+            organization: { select: { name: true } },
+          },
+        }),
+      ]);
+      return {
+        workspaces,
+        scheduled: open
+          .map((invoice) => {
+            const next = nextReminderAt(invoice, now);
+            return {
+              id: invoice.id,
+              invoiceNumber: invoice.invoiceNumber,
+              clientName: invoice.clientName,
+              workspace: invoice.organization?.name ?? null,
+              dueAt: invoice.dueAt,
+              kind: next.kind,
+              nextAt: next.at,
+              reminderCount: invoice.reminderCount,
+            };
+          })
+          .sort((a, b) => a.nextAt.getTime() - b.nextAt.getTime()),
+        sent: sent.map((invoice) => ({
+          id: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          clientName: invoice.clientName,
+          workspace: invoice.organization?.name ?? null,
+          status: invoice.status,
+          lastReminderAt: invoice.lastReminderAt,
+          reminderCount: invoice.reminderCount,
         })),
       };
     });

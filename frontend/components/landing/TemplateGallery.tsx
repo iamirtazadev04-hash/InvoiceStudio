@@ -10,7 +10,7 @@ const TEMPLATE_SLIDES: LensSlide[] = SHOWCASE_TEMPLATES.map((tpl) => ({
   caption: tpl.description,
   image: `/templates/a4/${tpl.id}.png`,
   alt: `${tpl.name} A4 invoice template preview`,
-  href: `/create?template=${tpl.id}`,
+  href: "/signup",
   ctaLabel: "Use template",
 }));
 

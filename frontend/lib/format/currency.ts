@@ -16,7 +16,7 @@ export function formatCurrencyAmount(
       style: "currency",
       currency: validCode,
       ...(SUPPORTED_CURRENCIES.includes(validCode as SupportedCurrency)
-        ? {}
+        ? { currencyDisplay: "narrowSymbol" as const }
         : { currencyDisplay: "code" as const }),
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,

@@ -135,6 +135,18 @@ export default function SignupForm({
       showToast("Your account has been created with Google.", { type: "success" });
       router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
+      const message =
+        submitError instanceof Error ? submitError.message : String(submitError);
+      if (
+        (submitError as { code?: string } | null)?.code ===
+          "account-exists-with-different-credential" ||
+        /already exists/i.test(message)
+      ) {
+        const msg = "This account already exists. Please sign in instead.";
+        setError(msg);
+        showToast(msg, { type: "error" });
+        return;
+      }
       const msg = formatFirebaseAuthError(submitError, "Google sign-up failed.");
       if (msg) {
         setError(msg);
@@ -157,6 +169,18 @@ export default function SignupForm({
       showToast("Your account has been created with GitHub.", { type: "success" });
       router.push(getPostLoginRedirect());
     } catch (submitError: unknown) {
+      const message =
+        submitError instanceof Error ? submitError.message : String(submitError);
+      if (
+        (submitError as { code?: string } | null)?.code ===
+          "account-exists-with-different-credential" ||
+        /already exists/i.test(message)
+      ) {
+        const msg = "This account already exists. Please sign in instead.";
+        setError(msg);
+        showToast(msg, { type: "error" });
+        return;
+      }
       const msg = formatFirebaseAuthError(submitError, "GitHub sign-up failed.");
       if (msg) {
         setError(msg);

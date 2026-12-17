@@ -205,7 +205,7 @@ export default function Hero() {
           <motion.div className="hero-buttons" variants={revealItemVariants}>
             <a
               className="button-gold hero-primary button-arrow"
-              href="/create"
+              href="/signup"
             >
               <span>Create Your First Invoice Free</span>
               <img

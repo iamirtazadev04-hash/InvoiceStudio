@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { RoleCode, UserStatus } from '@prisma/client';
+import { UserStatus } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { DEFAULT_ROLE_PERMISSIONS } from '../../../common/constants/roles.constants';
 import { AppConfig } from '../../../config/configuration';
@@ -86,15 +86,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('The session is no longer active');
     }
 
-    const membership = (
-      session as {
-        user?: {
-          memberships?: Array<{
-            role: { code: RoleCode; permissions?: Array<{ permission: { key: string } }> };
-          }>;
-        };
-      }
-    ).user?.memberships?.[0];
+    const membership = session.user.memberships[0];
     if (!membership) {
       throw new UnauthorizedException('The session is no longer active');
     }
