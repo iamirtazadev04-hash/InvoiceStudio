@@ -52,7 +52,7 @@ const SAMPLE_ITEMS = [
 const SAMPLE_SUBTOTAL = SAMPLE_ITEMS.reduce((sum, item) => sum + item.quantity * item.rate, 0);
 const SAMPLE_TAX = SAMPLE_SUBTOTAL * 0.05;
 
-const SAMPLE_DATA: GalleryInvoiceData = {
+export const SAMPLE_DATA: GalleryInvoiceData = {
   senderName: "Northline Studio",
   senderLine: "billing@northline.example",
   senderAddress: "14 Canal Street\nLahore, Pakistan",

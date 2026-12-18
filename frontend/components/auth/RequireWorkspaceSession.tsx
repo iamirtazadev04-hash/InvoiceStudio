@@ -3,6 +3,7 @@
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { useRouter } from "next/navigation";
 import { AUTH_SIGNED_OUT_EVENT, clearAuthSession, hasVerifiedAuthSession, restoreAuthSession } from "../../lib/auth/auth-api";
+import { Skeleton } from "../ui/Skeleton";
 
 export default function RequireWorkspaceSession({ children }: PropsWithChildren) {
   const router = useRouter();
@@ -68,9 +69,26 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
   }
 
   if (!checked) {
+    // On a hard refresh the sidebar is already on screen (it lives in the shell) but each page draws its own
+    // top bar, so without this the bar would be missing until the session is restored. Hold its place with the
+    // same frame and sizes; the page's real bar replaces it.
     return (
-      <div className="dash-loading" role="status" style={{ minHeight: "var(--app-vh, 100dvh)" }}>
-        Restoring your session…
+      <div className="app-workspace-pane">
+        <div className="dash-main">
+          <header className="dash-topbar" aria-hidden="true">
+            <div className="dash-global-search">
+              <Skeleton width={16} height={16} radius={4} />
+              <Skeleton width={190} height={12} />
+            </div>
+            <div className="dash-topbar-actions">
+              <Skeleton width={36} height={36} radius={10} />
+              <Skeleton width={150} height={41} radius={66} />
+            </div>
+          </header>
+          <div className="dash-loading" role="status">
+            Restoring your session…
+          </div>
+        </div>
       </div>
     );
   }

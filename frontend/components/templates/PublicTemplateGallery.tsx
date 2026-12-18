@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   isInvoiceTemplateId,
   type InvoiceTemplateId,
@@ -9,16 +9,17 @@ import {
 import GalleryInvoicePreview from "./GalleryInvoicePreview";
 import type { GalleryInvoiceData } from "./GalleryInvoicePreview";
 import {
-  GALLERY_LAYOUTS,
+  GALLERY_CATEGORIES,
   LISTED_GALLERY_TEMPLATES,
+  type GalleryCategory,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
+import { MAX_LOGO_BYTES } from "../../lib/invoice/logo";
 import styles from "./PublicTemplateGallery.module.css";
 
-const LAYOUTS = GALLERY_LAYOUTS;
 const BRAND_COLORS = ["#2563eb", "#0b2f87", "#8b5cf6", "#059669", "#ec4899", "#f59e0b", "#dc2626", "#111827", "#c9b48a"];
 
-type GalleryStyle = string;
+type GalleryStyle = GalleryCategory;
 
 interface PublicTemplate {
   id: InvoiceTemplateId;
@@ -40,7 +41,7 @@ const TEMPLATES: PublicTemplate[] = LISTED_GALLERY_TEMPLATES.map((template) => {
     id: template.id,
     name: template.name,
     layout: template.layout,
-    style: template.style,
+    style: template.category,
     color: template.color,
     primary: template.primary,
     secondary: template.secondary,
@@ -53,15 +54,16 @@ export default function PublicTemplateGallery() {
   const [style, setStyle] = useState<"All" | GalleryStyle>("All");
   const [selectedTemplate, setSelectedTemplate] = useState<PublicTemplate | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [identity, setIdentity] = useState({ name: "", email: "", company: "" });
+  const [identity, setIdentity] = useState({ email: "", company: "" });
   const [brandColor, setBrandColor] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
+  const [logoError, setLogoError] = useState("");
 
   const previewData = useMemo<GalleryInvoiceData>(() => ({
-    senderName: identity.name || "Northline Studio",
+    senderName: identity.company || "Northline Studio",
     senderLine: identity.email || "billing@northline.example",
-    senderAddress: identity.company || "14 Canal Street\nLahore, Pakistan",
-    logoInitial: (identity.company || identity.name || "N").trim().charAt(0).toUpperCase(),
+    senderAddress: "14 Canal Street\nLahore, Pakistan",
+    logoInitial: (identity.company || "N").trim().charAt(0).toUpperCase(),
     ...(logoUrl ? { logoUrl } : {}),
     invoiceNumber: "INV-0042", issued: "05 Dec 2026", due: "19 Dec 2026",
     clientName: "Harbor & Pine Ltd.", clientAddress: "88 Market Road\nKarachi, Pakistan",
@@ -81,10 +83,17 @@ export default function PublicTemplateGallery() {
   function handleLogo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
       event.currentTarget.value = "";
+      setLogoError("Choose a PNG, JPG or WebP image.");
       return;
     }
+    if (file.size > MAX_LOGO_BYTES) {
+      event.currentTarget.value = "";
+      setLogoError("That logo is over 5 MB. Choose a smaller file.");
+      return;
+    }
+    setLogoError("");
     const reader = new FileReader();
     reader.onload = () => setLogoUrl(typeof reader.result === "string" ? reader.result : "");
     reader.readAsDataURL(file);
@@ -95,7 +104,24 @@ export default function PublicTemplateGallery() {
     [style],
   );
 
-  function openPreview(template: PublicTemplate) {
+  // One scrollbar while the preview is open: lock the page behind the dialog so only the dialog scrolls.
+  useEffect(() => {
+    if (!selectedTemplate) return;
+    const root = document.documentElement;
+    const previous = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
+    root.style.overflow = "hidden";
+    root.style.scrollbarGutter = "auto";
+    return () => {
+      root.style.overflow = previous.overflow;
+      root.style.scrollbarGutter = previous.gutter;
+    };
+  }, [selectedTemplate]);
+
+  // A mouse click leaves focus on the card's button; when the dialog closes, drop it so the card returns to rest.
+  const openedByPointer = useRef(false);
+
+  function openPreview(template: PublicTemplate, byPointer = false) {
+    openedByPointer.current = byPointer;
     setSelectedTemplate(template);
     dialogRef.current?.showModal();
   }
@@ -111,16 +137,19 @@ export default function PublicTemplateGallery() {
           <section className={styles.identityPanel} aria-labelledby="identity-heading">
             <div className={styles.identityHeading}>
               <div><h2 id="identity-heading">Personalize your invoice preview</h2><p>Your details update across every template below.</p></div>
+              <div className={styles.logoBox}>
               <label className={styles.logoUpload}>
                 {logoUrl ? <img src={logoUrl} alt="Uploaded logo preview" /> : <span className={styles.logoPlaceholder}>Logo</span>}
                 <span>{logoUrl ? "Change logo" : "Upload logo"}</span>
+                <small className={styles.logoHint}>PNG, JPG or WebP · up to 5 MB</small>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogo} />
               </label>
+                {logoError ? <p className={styles.logoError} role="alert">{logoError}</p> : null}
+              </div>
             </div>
             <div className={styles.identityFields}>
               {([
-                ["name", "Full name", "e.g. Sara Ahmed"], ["email", "Email address", "name@example.com"],
-                ["company", "Company name", "e.g. Acme Corp"],
+                ["company", "Company name", "e.g. Acme Corp"], ["email", "Email address", "name@example.com"],
               ] as const).map(([field, label, placeholder]) => (
                 <label className={styles.field} key={field}>{label}<input maxLength={60} value={identity[field]} placeholder={placeholder} onChange={(event) => updateIdentity(field, event.target.value)} /></label>
               ))}
@@ -135,7 +164,7 @@ export default function PublicTemplateGallery() {
           <div className={styles.filters}>
             <div className={styles.filterRow} role="group" aria-label="Filter by style">
               <span className={styles.label}>Style</span>
-              {(["All", ...LAYOUTS.map((layout) => layout.style)] as const).map((value) => (
+              {(["All", ...GALLERY_CATEGORIES] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -157,13 +186,7 @@ export default function PublicTemplateGallery() {
           {filteredTemplates.length > 0 ? (
             <div className={styles.grid}>
               {filteredTemplates.map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  className={styles.card}
-                  aria-label={`Preview ${template.name}`}
-                  onClick={() => openPreview(template)}
-                >
+                <div key={template.id} className={styles.card}>
                   <div className={styles.thumbnail}>
                     <GalleryInvoicePreview
                       layout={template.layout}
@@ -173,12 +196,27 @@ export default function PublicTemplateGallery() {
                       decorative
                       data={previewData}
                     />
+                    <button
+                      type="button"
+                      className={styles.cardHit}
+                      aria-label={`Preview ${template.name}`}
+                      onClick={(event) => openPreview(template, event.detail > 0)}
+                    />
+                    <div className={styles.cardOverlay}>
+                      <Link href={`/templates/${template.id}`} className={styles.overlayPrimary}>
+                        <span>Use This Template</span>
+                        <span aria-hidden="true">&#8250;</span>
+                      </Link>
+                      <button type="button" className={styles.overlaySecondary} onClick={(event) => openPreview(template, event.detail > 0)}>
+                        Preview
+                      </button>
+                    </div>
                   </div>
                   <span className={styles.meta}>
                     <span className={styles.name}>{template.name}</span>
                     <span className={styles.tag}>{template.color}</span>
                   </span>
-                </button>
+                </div>
               ))}
             </div>
           ) : (
@@ -192,8 +230,12 @@ export default function PublicTemplateGallery() {
       <dialog
         ref={dialogRef}
         className={styles.modal}
+        data-lenis-prevent
         aria-labelledby="template-preview-title"
-        onClose={() => setSelectedTemplate(null)}
+        onClose={() => {
+          setSelectedTemplate(null);
+          if (openedByPointer.current && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        }}
         onCancel={(event) => {
           event.preventDefault();
           dialogRef.current?.close();
@@ -215,7 +257,7 @@ export default function PublicTemplateGallery() {
               <div className={styles.modalActions}>
                 <Link
                   className={styles.useTemplate}
-                  href="/signup"
+                  href={`/templates/${selectedTemplate.id}`}
                 >
                   Use this template
                 </Link>

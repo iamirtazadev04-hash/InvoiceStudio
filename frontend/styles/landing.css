@@ -2538,6 +2538,16 @@ button:focus-visible {
   margin-top: -3px;
 }
 
+@media (min-width: 761px) {
+  .footer-brand {
+    margin-top: -19px;
+  }
+  .landing-footer .footer-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+}
+
 .footer-logo {
   display: inline-flex;
   align-items: center;

@@ -1,5 +1,5 @@
 .page {
-  min-height: 100vh;
+  flex: 1 0 auto;
   padding: 28px 0 64px;
   background-color: var(--page, #171615);
   color: var(--ink, #f2ede4);
@@ -130,6 +130,10 @@
 .logoPlaceholder { display: grid; place-items: center; background: #211f1c; color: var(--muted); }
 .logoUpload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
+.logoBox { position: relative; }
+.logoHint { max-width: 180px; text-align: center; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.identityHeading .logoError { position: absolute; top: calc(100% + 6px); right: 0; width: 260px; margin: 0; text-align: right; font-size: 12px; color: #f0a29b; }
+
 .brandRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; color: var(--muted); font-size: 12px; }
 .swatch { width: 20px; height: 20px; padding: 0; border: 2px solid transparent; border-radius: 50%; }
 .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -219,12 +223,103 @@
 }
 
 .card:hover .thumbnail,
-.card:focus-visible .thumbnail {
+.card:has(:focus-visible) .thumbnail {
   outline: 1px solid rgba(214, 197, 167, 0.7);
 }
 
 .card:hover {
   transform: translateY(-2px);
+}
+
+/* Whole thumbnail opens the preview; the hover layer adds the two actions over a blurred sheet. */
+.cardHit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cardOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  background: rgba(23, 22, 21, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.card:hover .cardOverlay,
+.card:has(:focus-visible) .cardOverlay {
+  opacity: 1;
+}
+
+.overlayPrimary,
+.overlaySecondary {
+  display: inline-flex;
+  width: min(100%, 190px);
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateY(8px);
+  transition: transform 260ms cubic-bezier(.2, .7, .2, 1), background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.overlayPrimary {
+  background: var(--accent);
+  color: #171615 !important;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.7);
+}
+
+.overlaySecondary {
+  background: #fff;
+  color: #171615 !important;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+  transition-delay: 40ms;
+}
+
+.card:hover .overlayPrimary,
+.card:hover .overlaySecondary,
+.card:has(:focus-visible) .overlayPrimary,
+.card:has(:focus-visible) .overlaySecondary {
+  transform: none;
+  pointer-events: auto;
+}
+
+.overlayPrimary:hover { background: #f2ede4; }
+.overlaySecondary:hover { background: #f2ede4; }
+.overlayPrimary:focus-visible,
+.overlaySecondary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Touch screens have no hover: tapping the sheet opens the preview instead. */
+@media (hover: none) {
+  .cardOverlay { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardOverlay, .overlayPrimary, .overlaySecondary { transition: none; transform: none; }
 }
 
 .meta {

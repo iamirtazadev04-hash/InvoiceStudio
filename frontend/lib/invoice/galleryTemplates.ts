@@ -74,10 +74,24 @@ export const GALLERY_THEMES = [
   { slug: "apricot", name: "Apricot", color: "Orange", primary: "#d1601f", secondary: "#fcece0", hex: "#d1601f", font: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
 ] as const;
 
+/** The style filter shown on the public template gallery. */
+export const GALLERY_CATEGORIES = ["Classic", "Modern", "Simple", "Minimalist"] as const;
+export type GalleryCategory = (typeof GALLERY_CATEGORIES)[number];
+
+/** Which filter category each layout belongs to. */
+const GALLERY_CATEGORY_BY_LAYOUT: Record<GalleryLayout, GalleryCategory> = {
+  classic: "Classic", ochre: "Classic", beige: "Classic", charcoal: "Classic",
+  banner: "Modern", indigo: "Modern", rose: "Modern", lime: "Modern",
+  teal: "Modern", midnight: "Modern", sunset: "Modern", terracotta: "Modern",
+  side: "Simple", violet: "Simple", forest: "Simple",
+  min: "Minimalist", blueprint: "Minimalist", blue: "Minimalist",
+};
+
 export interface ListedGalleryTemplate {
   id: string;
   layout: GalleryLayout;
   style: string;
+  category: GalleryCategory;
   name: string;
   color: string;
   primary: string;
@@ -96,6 +110,7 @@ export const LISTED_GALLERY_TEMPLATES: readonly ListedGalleryTemplate[] = GALLER
     id: `gallery-${layout.id}-${theme.slug}`,
     layout: layout.id,
     style: layout.style,
+    category: GALLERY_CATEGORY_BY_LAYOUT[layout.id],
     name: layout.style,
     color: theme.color,
     primary: theme.primary,

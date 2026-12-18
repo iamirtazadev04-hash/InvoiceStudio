@@ -4,9 +4,13 @@ export function verificationEmail(
   name: string,
   verificationUrl: string,
   iconUrl?: string,
+  logoUrl?: string,
 ) {
   const safeName = escapeHtml(name);
   const safeUrl = escapeHtml(verificationUrl);
+  const logo = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" width="188" height="57" alt="Invoice XD" style="display:block;width:188px;height:57px;border:0;font-family:Aclonica,Georgia,serif;font-size:28px;color:${emailColors.ink};">`
+    : `<div style="font-family:Aclonica,Georgia,serif;font-size:28px;line-height:34px;color:${emailColors.ink};">Invoice XD</div>`;
   const icon = iconUrl
     ? `<img src="${escapeHtml(iconUrl)}" width="64" height="64" alt="Invoice XD" style="display:block;width:64px;height:64px;border:0;">`
     : `<div style="width:64px;height:64px;border-radius:16px;background:#2b2722;color:${emailColors.gold};font-family:Aclonica,Georgia,serif;font-size:20px;line-height:64px;text-align:center;">XD</div>`;
@@ -15,7 +19,7 @@ export function verificationEmail(
     subject: 'Verify your Invoice XD email',
     text: `Hi ${name},\n\nVerify your email address to finish setting up your Invoice XD account:\n${verificationUrl}\n\nThis link expires in 24 hours. If you did not create an account, you can ignore this email.`,
     html: emailLayout(`
-      <tr><td style="padding:48px 40px 0;"><div style="font-family:Aclonica,Georgia,serif;font-size:28px;line-height:34px;color:${emailColors.ink};">Invoice XD</div></td></tr>
+      <tr><td style="padding:48px 40px 0;">${logo}</td></tr>
       <tr><td style="padding:20px 40px 0;"><div style="width:122px;height:4px;border-radius:4px;background:${emailColors.gold};"></div></td></tr>
       <tr>
         <td style="padding:20px 50px 0;">

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function TemplatesPage() {
   return (
     <LandingMotion>
-      <div className="landing-frame">
+      <div className="landing-frame" style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <Navbar />
         <PublicTemplateGallery />
         <Footer />

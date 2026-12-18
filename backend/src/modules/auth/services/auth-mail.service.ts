@@ -44,10 +44,11 @@ export class AuthMailService {
   ): Promise<void> {
     const url = new URL('/verify-email', this.config.appPublicUrl);
     url.searchParams.set('token', token);
-    const iconUrl = new URL('/figma/53b62.svg', this.config.appPublicUrl);
+    const iconUrl = new URL('/figma/verify-email-icon.png', this.config.appPublicUrl);
+    const logoUrl = new URL('/figma/email-logo.png', this.config.appPublicUrl);
     await this.send(
       email,
-      verificationEmail(fullName, url.toString(), iconUrl.toString()),
+      verificationEmail(fullName, url.toString(), iconUrl.toString(), logoUrl.toString()),
     );
   }
 
@@ -59,9 +60,10 @@ export class AuthMailService {
     const url = new URL('/reset-password', this.config.appPublicUrl);
     url.searchParams.set('token', token);
     const iconUrl = new URL('/figma/reset-password-icon.png', this.config.appPublicUrl);
+    const logoUrl = new URL('/figma/email-logo.png', this.config.appPublicUrl);
     await this.send(
       email,
-      passwordResetEmail(fullName, url.toString(), iconUrl.toString()),
+      passwordResetEmail(fullName, url.toString(), iconUrl.toString(), logoUrl.toString()),
     );
   }
 

@@ -11,9 +11,13 @@ export function passwordResetEmail(
   name: string,
   resetUrl: string,
   iconUrl?: string,
+  logoUrl?: string,
 ) {
   const safeName = escapeHtml(name);
   const safeUrl = escapeHtml(resetUrl);
+  const logo = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" width="188" height="57" alt="Invoice XD" style="display:block;width:188px;height:57px;border:0;font-family:Aclonica,Georgia,serif;font-size:28px;color:${emailColors.ink};">`
+    : `<div style="font-family:Aclonica,Georgia,serif;font-size:28px;line-height:34px;color:${emailColors.ink};">Invoice XD</div>`;
   const icon = iconUrl
     ? `<img src="${escapeHtml(iconUrl)}" width="64" height="64" alt="Invoice XD" style="display:block;width:64px;height:64px;border:0;">`
     : `<div style="width:64px;height:64px;border-radius:16px;background:#2b2722;color:${gold};font-family:Aclonica,Georgia,serif;font-size:20px;line-height:64px;text-align:center;">XD</div>`;
@@ -23,7 +27,7 @@ export function passwordResetEmail(
     text: `Hi ${name},\n\nWe received a request to reset your password.\n\nClick the button below to choose a new password and get back into Invoice XD.\n${resetUrl}\n\nThis verification link will expire in 1 hour.\nIf you didn't request a password reset, you can safely ignore this email.`,
     html: emailLayout(
       `
-      <tr><td style="padding:48px 40px 0;"><div style="font-family:Aclonica,Georgia,serif;font-size:28px;line-height:34px;color:${emailColors.ink};">Invoice XD</div></td></tr>
+      <tr><td style="padding:48px 40px 0;">${logo}</td></tr>
       <tr><td style="padding:20px 40px 0;"><div style="width:122px;height:4px;border-radius:28px;background:${accentBar};"></div></td></tr>
       <tr>
         <td style="padding:20px 50px 0;">

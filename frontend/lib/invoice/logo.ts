@@ -1,4 +1,6 @@
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+/** Largest logo file accepted anywhere in the app. */
+export const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = MAX_LOGO_BYTES;
 const MAX_WIDTH = 400;
 const MAX_HEIGHT = 160;
 
