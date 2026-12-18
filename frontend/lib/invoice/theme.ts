@@ -61,7 +61,21 @@ export type InvoiceTemplateId =
   | "gallery-min-brick-red"
   | "gallery-min-sand"
   | "gallery-min-deep-teal"
-  | "gallery-min-apricot";
+  | "gallery-min-apricot"
+  | "gallery-ochre-ledger"
+  | "gallery-indigo-architect"
+  | "gallery-blueprint-professional"
+  | "gallery-rose-modern"
+  | "gallery-lime-geometric"
+  | "gallery-teal-horizon"
+  | "gallery-violet-split"
+  | "gallery-midnight-tech"
+  | "gallery-sunset-editorial"
+  | "gallery-beige-editorial"
+  | "gallery-terracotta-creative"
+  | "gallery-forest-corporate"
+  | "gallery-charcoal-executive"
+  | "gallery-blue-modern";
 
 export type InvoiceThemeVariable =
   | "--invoice-page-bg"
@@ -163,6 +177,20 @@ export const TEMPLATE_FONT_PRESETS: Record<
   "gallery-min-sand": "editorial",
   "gallery-min-deep-teal": "technical",
   "gallery-min-apricot": "friendly",
+  "gallery-ochre-ledger": "studio",
+  "gallery-indigo-architect": "studio",
+  "gallery-blueprint-professional": "studio",
+  "gallery-rose-modern": "studio",
+  "gallery-lime-geometric": "studio",
+  "gallery-teal-horizon": "studio",
+  "gallery-violet-split": "studio",
+  "gallery-midnight-tech": "studio",
+  "gallery-sunset-editorial": "studio",
+  "gallery-beige-editorial": "studio",
+  "gallery-terracotta-creative": "studio",
+  "gallery-forest-corporate": "studio",
+  "gallery-charcoal-executive": "studio",
+  "gallery-blue-modern": "studio",
 };
 
 const GALLERY_TEMPLATE_ACCENTS = {
@@ -176,6 +204,23 @@ const GALLERY_TEMPLATE_ACCENTS = {
   apricot: "#d1601f",
 } as const;
 
+const FIXED_GALLERY_TEMPLATE_ACCENTS: Record<string, string> = {
+  "gallery-ochre-ledger": "#a8803e",
+  "gallery-indigo-architect": "#2a3f94",
+  "gallery-blueprint-professional": "#2c4a6e",
+  "gallery-rose-modern": "#8e4a5c",
+  "gallery-lime-geometric": "#9bc23f",
+  "gallery-teal-horizon": "#4aa89c",
+  "gallery-violet-split": "#6a4fb8",
+  "gallery-midnight-tech": "#3dd6c0",
+  "gallery-sunset-editorial": "#d9633f",
+  "gallery-beige-editorial": "#8b6f3e",
+  "gallery-terracotta-creative": "#b85c41",
+  "gallery-forest-corporate": "#1b4d3e",
+  "gallery-charcoal-executive": "#131c33",
+  "gallery-blue-modern": "#2f6fff",
+};
+
 type GalleryThemeSlug = keyof typeof GALLERY_TEMPLATE_ACCENTS;
 
 function isGalleryThemeSlug(value: string): value is GalleryThemeSlug {
@@ -186,6 +231,9 @@ export function getGalleryTemplateAccent(
   template: string | null | undefined,
 ): string | undefined {
   if (!template) return undefined;
+  if (Object.prototype.hasOwnProperty.call(FIXED_GALLERY_TEMPLATE_ACCENTS, template)) {
+    return FIXED_GALLERY_TEMPLATE_ACCENTS[template];
+  }
   const match = /^gallery-(?:classic|banner|side|min)-(.+)$/.exec(template);
   if (!match || !isGalleryThemeSlug(match[1])) return undefined;
   return GALLERY_TEMPLATE_ACCENTS[match[1]];
@@ -198,6 +246,7 @@ export function getInvoiceTemplateBaseLayout(
   if (template.startsWith("gallery-side-")) return "minimal";
   if (template.startsWith("gallery-min-")) return "executive";
   if (template.startsWith("gallery-classic-")) return "classic";
+  if (/^gallery-(?:ochre|indigo|blueprint|rose|lime|teal|violet|midnight|sunset|beige|terracotta|forest|charcoal|blue)-/.test(template)) return "executive";
   const blueAndGreenMinimalLayouts = new Set<InvoiceTemplateId>([
     "minimal-blue-geometric",
     "minimal-beige",

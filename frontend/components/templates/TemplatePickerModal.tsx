@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   GALLERY_LAYOUTS,
-  GALLERY_THEMES,
+  LISTED_GALLERY_TEMPLATES,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
 import GalleryInvoicePreview from "./GalleryInvoicePreview";
@@ -59,8 +59,8 @@ export default function TemplatePickerModal({
           ))}
         </div>
         <div className={styles.grid}>
-          {GALLERY_THEMES.map((theme) => {
-            const id = `gallery-${layout}-${theme.slug}`;
+          {LISTED_GALLERY_TEMPLATES.filter((template) => template.layout === layout).map((theme) => {
+            const id = theme.id;
             return (
               <button
                 key={id}
@@ -74,7 +74,7 @@ export default function TemplatePickerModal({
               >
                 <span className={styles.thumbnail}>
                   <GalleryInvoicePreview
-                    layout={layout}
+                    layout={theme.layout}
                     primaryColor={theme.primary}
                     secondaryColor={theme.secondary}
                     fontFamily={theme.font}

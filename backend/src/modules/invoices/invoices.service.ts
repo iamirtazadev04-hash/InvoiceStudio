@@ -33,15 +33,17 @@ const invoiceInclude = {
 } satisfies Prisma.InvoiceInclude;
 
 function normalizeInvoicePrefix(value?: string | null): string {
-  return value?.trim().replace(/[^a-zA-Z0-9-]/g, '').replace(/-+$/, '') || 'INV';
+  const prefix = value?.trim().replace(/[^a-zA-Z0-9-]/g, '').replace(/-+$/, '') || 'INV';
+  return prefix.replace(/^(INV)-\d{2}-\d{2}-20\d{2}$/i, '$1');
 }
 
 function parseExplicitInvoiceSequence(invoiceNumber: string, fallbackYear: number) {
   const valueMatch = invoiceNumber.match(/-(\d+)$/);
   if (!valueMatch) return null;
   const value = Number(valueMatch[1]);
-  const yearMatch = invoiceNumber.match(/-(\d{4})-\d+$/);
-  const year = yearMatch ? Number(yearMatch[1]) : fallbackYear;
+  const yearMatch = invoiceNumber.match(/-(\d{2}|\d{4})-\d+$/);
+  const yearPart = yearMatch?.[1];
+  const year = yearPart ? (yearPart.length === 2 ? Number(`20${yearPart}`) : Number(yearPart)) : fallbackYear;
   const nextValue = value + 1;
   if (!Number.isSafeInteger(year) || !Number.isSafeInteger(nextValue)) return null;
   return { year, nextValue };
@@ -123,7 +125,8 @@ export class InvoicesService {
     ]);
     const prefix = normalizeInvoicePrefix(settings?.invoicePrefix);
     const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`^${escapedPrefix}-${year}-(\\d+)$`, 'i');
+    const shortYear = String(year).slice(-2);
+    const regex = new RegExp(`^${escapedPrefix}-(?:${year}|${shortYear})-(\\d+)$`, 'i');
     let maxNum = 0;
     for (const inv of invoices) {
       const match = inv.invoiceNumber.match(regex);
@@ -136,7 +139,7 @@ export class InvoicesService {
     }
 
     const nextVal = Math.max(maxNum + 1, sequence?.nextValue ?? 1);
-    const nextInvoiceNumber = `${prefix}-${year}-${String(nextVal).padStart(2, '0')}`;
+    const nextInvoiceNumber = `${prefix}-${shortYear}-${String(nextVal).padStart(2, '0')}`;
     return { nextInvoiceNumber };
   }
 
@@ -182,7 +185,7 @@ export class InvoicesService {
           create: { organizationId: user.organizationId, year, nextValue: 1 },
           update: { nextValue: { increment: 1 } },
         });
-        finalInvoiceNumber = `${prefix}-${year}-${String(sequence.nextValue).padStart(2, '0')}`;
+        finalInvoiceNumber = `${prefix}-${String(year).slice(-2)}-${String(sequence.nextValue).padStart(2, '0')}`;
       } else {
         const explicitSequence = parseExplicitInvoiceSequence(
           invoiceNumber,

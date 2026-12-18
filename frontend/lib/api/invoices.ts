@@ -560,14 +560,15 @@ export async function getNextInvoiceNumber(): Promise<string> {
     const raw = typeof window !== "undefined" ? localStorage.getItem("invoicestudio_local_invoices") : null;
     const list = raw ? JSON.parse(raw) : [];
     let maxNum = 0;
+    const year = String(new Date().getUTCFullYear()).slice(-2);
     for (const item of list) {
-      const m = String(item.invoiceNumber || "").match(/(?:^|[-/])(\d+)$/);
+      const m = String(item.invoiceNumber || "").match(new RegExp(`-${year}-(\\d+)$`, "i"));
       if (m && m[1]) {
         const num = parseInt(m[1], 10);
         if (num > maxNum) maxNum = num;
       }
     }
-    return `INV-${new Date().getUTCFullYear()}-${String(maxNum + 1).padStart(2, "0")}`;
+    return `INV-${year}-${String(maxNum + 1).padStart(2, "0")}`;
   } catch {
     return "";
   }

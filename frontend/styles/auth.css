@@ -697,6 +697,8 @@
 }
 
 .auth-highlight-slide {
+  position: absolute;
+  inset: 0;
   width: 100%;
 }
 

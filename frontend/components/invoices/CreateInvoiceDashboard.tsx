@@ -25,6 +25,7 @@ import {
   INVOICE_NUMBER_EXAMPLE,
   freeTextProblem,
   invoiceNumberProblem,
+  normalizeGeneratedInvoiceNumber,
   isTwoDecimalInput,
   itemNameProblem,
 } from "../../lib/validations/invoiceFields";
@@ -50,7 +51,7 @@ import SmsSendPanel from "./SmsSendPanel";
 import EmailSendPanel from "./EmailSendPanel";
 import SendInvoiceModal, { InvoiceSentModal, type SentInvoice } from "./SendInvoiceModal";
 import TemplatePickerModal from "../templates/TemplatePickerModal";
-import { DEFAULT_GALLERY_TEMPLATE_ID, GALLERY_THEMES } from "../../lib/invoice/galleryTemplates";
+import { DEFAULT_GALLERY_TEMPLATE_ID, GALLERY_THEMES, isFixedGalleryLayout } from "../../lib/invoice/galleryTemplates";
 import { createEmailShareUrl, createInvoiceShareContent } from "./invoiceSharing";
 import InvoiceDatePicker from "./InvoiceDatePicker";
 import { parseAppearance, type InvoiceAppearance } from "../../lib/invoice/appearance";
@@ -453,6 +454,7 @@ export default function CreateInvoiceDashboard() {
   const [clientEmail, setClientEmail] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
   const [invoiceNumberEdited, setInvoiceNumberEdited] = useState(false);
+  const [invoiceNumberDuplicate, setInvoiceNumberDuplicate] = useState(false);
   const [issueDateEdited, setIssueDateEdited] = useState(false);
   const [dueDateEdited, setDueDateEdited] = useState(false);
   const [issueDate, setIssueDate] = useState<string>(todayIso);
@@ -586,7 +588,7 @@ export default function CreateInvoiceDashboard() {
   const [fontPreset, setFontPreset] = useState<string>("studio");
   // Layout and colour theme are the two halves of a gallery-<layout>-<theme> template id.
   const galleryParts = useMemo(() => {
-    const match = /^gallery-(classic|banner|side|min)-(.+)$/.exec(templateKey) ?? /^gallery-(classic|banner|side|min)-(.+)$/.exec(DEFAULT_GALLERY_TEMPLATE_ID)!;
+    const match = /^gallery-(classic|banner|side|min|ochre|indigo|blueprint|rose|lime|teal|violet|midnight|sunset|beige|terracotta|forest|charcoal|blue)-(.+)$/.exec(templateKey) ?? /^gallery-(classic|banner|side|min)-(.+)$/.exec(DEFAULT_GALLERY_TEMPLATE_ID)!;
     return { layout: match[1], theme: match[2] };
   }, [templateKey]);
   const [brandTagline, setBrandTagline] = useState<string>("Design with purpose.");
@@ -686,11 +688,12 @@ export default function CreateInvoiceDashboard() {
           setTemplateKey(preferences.templateKey);
         }
         if (nextNumber.status === "fulfilled" && nextNumber.value) {
-          setInvoiceNumber(nextNumber.value);
-          setValue("invoiceNumber", nextNumber.value);
+          const formattedNumber = normalizeGeneratedInvoiceNumber(nextNumber.value);
+          setInvoiceNumber(formattedNumber);
+          setValue("invoiceNumber", formattedNumber);
         } else if (workspaceSettings?.invoicePrefix) {
           const prefix = workspaceSettings.invoicePrefix.replace(/[^a-zA-Z0-9-]/g, "").replace(/-+$/, "") || "INV";
-          const number = `${prefix}-${new Date().getUTCFullYear()}-01`;
+          const number = `${prefix}-${String(new Date().getUTCFullYear()).slice(-2)}-01`;
           setInvoiceNumber(number);
           setValue("invoiceNumber", number);
         }
@@ -1160,24 +1163,43 @@ export default function CreateInvoiceDashboard() {
   // Numbers already used by other invoices, fetched once and refreshed when the field is left.
   const usedNumbersRef = useRef<{ id: string; number: string }[] | null>(null);
   const numberCheckTimer = useRef<number | undefined>(undefined);
+  const numberCheckRequest = useRef(0);
   async function loadUsedNumbers() {
+    let localNumbers: { id: string; number: string }[] = [];
     try {
-      usedNumbersRef.current = (await listInvoices()).map((item) => ({
+      const raw = localStorage.getItem("invoicestudio_local_invoices");
+      const records: unknown = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(records)) {
+        localNumbers = records.flatMap((record) =>
+          record && typeof record.invoiceNumber === "string"
+            ? [{ id: String(record.id ?? ""), number: record.invoiceNumber.toLowerCase() }]
+            : [],
+        );
+      }
+    } catch {
+      localNumbers = [];
+    }
+    try {
+      const workspaceNumbers = (await listInvoices()).map((item) => ({
         id: item.id,
         number: item.invoiceNumber.toLowerCase(),
       }));
+      usedNumbersRef.current = [...workspaceNumbers, ...localNumbers];
     } catch {
-      // The server still rejects a duplicate when the invoice is saved.
+      usedNumbersRef.current = localNumbers;
     }
   }
   function checkNumberTaken(value: string, refresh = false) {
     window.clearTimeout(numberCheckTimer.current);
-    if (invoiceNumberProblem(value)) return;
+    const request = ++numberCheckRequest.current;
+    if (invoiceNumberProblem(value)) {
+      setInvoiceNumberDuplicate(false);
+      return;
+    }
     const run = async () => {
       if (refresh || !usedNumbersRef.current) await loadUsedNumbers();
       const taken = usedNumbersRef.current?.some((item) => item.number === value.toLowerCase() && item.id !== invoiceId);
-      // Wait a tick so the form's own validation does not wipe this error.
-      if (taken) window.setTimeout(() => setError("invoiceNumber", { type: "duplicate", message: "This invoice number is already used." }), 0);
+      if (request === numberCheckRequest.current) setInvoiceNumberDuplicate(Boolean(taken));
     };
     // The list is loaded when the page opens, so the check is instant.
     void run();
@@ -1187,8 +1209,6 @@ export default function CreateInvoiceDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const showNumberFormat = Boolean(numberFormatProblem) && !dismissed.invoiceNumber && (itemsSubmitted || numberBlurred);
-  // PREFIX-YEAR- stays fixed and the user types only the running number.
-  const numberParts = /^(.*-(?:19|20)\d{2}-)(\d*)$/.exec(invoiceNumber);
   const taglineProblem = freeTextProblem(brandTagline, "Brand tagline");
   const noteProblem = freeTextProblem(noteToClient, "Notes");
   const discountProblem = discountType === "FIXED" && discountPercent > previewCalculation.subtotal
@@ -2260,26 +2280,22 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.fieldGroup}>
                     <label htmlFor="inv-num" className={styles.fieldLabel}>Invoice number</label>
                     <div
-                      className={`${styles.textInput} ${styles.numberField} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") || showNumberFormat ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${styles.numberField} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") || showNumberFormat || invoiceNumberDuplicate ? styles.inputError : ""}`}
                     >
-                      {numberParts ? <span className={styles.numberPrefix}>{numberParts[1]}</span> : null}
                       <input
                         id="inv-num"
                         type="text"
-                        inputMode={numberParts ? "numeric" : "text"}
-                        placeholder={numberParts ? "" : `e.g. ${INVOICE_NUMBER_EXAMPLE}`}
-                        aria-label={numberParts ? `Invoice number after ${numberParts[1]}` : undefined}
-                        aria-invalid={showNumberFormat}
+                        inputMode="text"
+                        placeholder={`e.g. ${INVOICE_NUMBER_EXAMPLE}`}
+                        aria-invalid={showNumberFormat || invoiceNumberDuplicate}
                         autoComplete="off"
-                        maxLength={numberParts ? 6 : 20}
+                        maxLength={20}
                         className={styles.numberInput}
-                        value={numberParts ? numberParts[2] : invoiceNumber}
-                        onFocus={(e) => { if (numberParts && !invoiceNumberEdited) e.target.select(); }}
+                        value={invoiceNumber}
                         onChange={(e) => {
-                          const sanitized = numberParts
-                            ? numberParts[1] + e.target.value.replace(/\D/g, "").slice(0, 6)
-                            : e.target.value.replace(/#/g, "-").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
+                          const sanitized = e.target.value.replace(/#/g, "-").replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 20);
                           setInvoiceNumber(sanitized);
+                          setInvoiceNumberDuplicate(false);
                           setInvoiceNumberEdited(true);
                           showError("invoiceNumber");
                           setValue("invoiceNumber", sanitized, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
@@ -2298,6 +2314,8 @@ export default function CreateInvoiceDashboard() {
                     </div>
                     {showNumberFormat ? (
                       <span className={styles.fieldError} role="alert">{numberFormatProblem}</span>
+                    ) : invoiceNumberDuplicate ? (
+                      <span className={styles.fieldError} role="alert">This invoice number is already used.</span>
                     ) : shouldShowFormError("invoiceNumber") ? (
                       <span className={styles.fieldError} role="alert">{errors.invoiceNumber?.message}</span>
                     ) : null}
@@ -2829,6 +2847,7 @@ export default function CreateInvoiceDashboard() {
                   </div>
                 </div>
 
+                {!isFixedGalleryLayout(galleryParts.layout) && (
                 <div className={styles.fieldGroup}>
                   <span className={styles.fieldLabel}>Colour</span>
                   <div className={styles.themeSwatches} role="group" aria-label="Invoice colour">
@@ -2846,6 +2865,7 @@ export default function CreateInvoiceDashboard() {
                     ))}
                   </div>
                 </div>
+                )}
               </section>
               </div>
             </div>

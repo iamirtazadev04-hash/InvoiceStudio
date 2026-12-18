@@ -49,7 +49,7 @@ export default function AuthHighlight() {
   return (
     <section className="auth-highlight" aria-label="Customer testimonial and invoice features" aria-live="polite">
       <div className="auth-highlight-viewport">
-        <AnimatePresence initial={false} mode="wait">
+        <AnimatePresence initial={false} mode="sync">
           <motion.div
             key={activeIndex}
             className="auth-highlight-slide"

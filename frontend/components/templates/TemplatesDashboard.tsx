@@ -16,7 +16,7 @@ import styles from "./TemplatesDashboard.module.css";
 import {
   DEFAULT_GALLERY_TEMPLATE_ID,
   GALLERY_LAYOUTS,
-  GALLERY_THEMES,
+  LISTED_GALLERY_TEMPLATES,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
 import { readPreferences } from "../../lib/settings/preferences";
@@ -33,17 +33,15 @@ interface TemplateItem {
   font: string;
 }
 
-const TEMPLATES: TemplateItem[] = GALLERY_LAYOUTS.flatMap((layout) =>
-  GALLERY_THEMES.map((theme) => ({
-    id: `gallery-${layout.id}-${theme.slug}`,
-    name: theme.name,
-    layout: layout.id,
-    style: layout.style,
-    primary: theme.primary,
-    secondary: theme.secondary,
-    font: theme.font,
-  })),
-);
+const TEMPLATES: TemplateItem[] = LISTED_GALLERY_TEMPLATES.map((template) => ({
+  id: template.id,
+  name: template.name,
+  layout: template.layout,
+  style: template.style,
+  primary: template.primary,
+  secondary: template.secondary,
+  font: template.font,
+}));
 
 type Tab = "all" | GalleryLayout | "recent";
 

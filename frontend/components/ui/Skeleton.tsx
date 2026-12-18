@@ -83,15 +83,7 @@ export function DashboardRouteSkeleton() {
 
 export function CreateInvoiceSkeleton() {
   return (
-    <div className={`${styles.shell} skeleton-shell`} role="status" aria-label="Loading invoice editor">
-      <aside className={`${styles.sidebar} skeleton-sidebar`} aria-hidden="true">
-        <Skeleton width="82%" height={40} radius={10} />
-        <div className={styles.navList}>
-          {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} width="80%" height={36} radius={10} />
-          ))}
-        </div>
-      </aside>
+    <div className="skeleton-shell" role="status" aria-label="Loading invoice editor">
       <div className={styles.main}>
         <header className={styles.topbar} aria-hidden="true">
           <Skeleton width={190} height={26} />

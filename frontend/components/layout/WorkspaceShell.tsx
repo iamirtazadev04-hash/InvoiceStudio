@@ -127,7 +127,7 @@ export default function WorkspaceShell({ children }: PropsWithChildren) {
     [workspaceName, userName],
   );
 
-  if (!inWorkspace || !sessionReady) {
+  if (!inWorkspace) {
     return <WorkspaceRouteTransition>{children}</WorkspaceRouteTransition>;
   }
 

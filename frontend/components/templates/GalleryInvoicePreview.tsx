@@ -2,8 +2,9 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import type { GalleryLayout } from "../../lib/invoice/galleryTemplates";
+import { isFixedGalleryLayout, type GalleryLayout } from "../../lib/invoice/galleryTemplates";
 import { readableOn, type InvoiceAppearance } from "../../lib/invoice/appearance";
+import { ExtraLayoutContent } from "./GalleryExtraLayouts";
 import styles from "./GalleryInvoicePreview.module.css";
 
 export type { GalleryLayout };
@@ -32,6 +33,7 @@ interface GalleryInvoicePreviewProps {
   secondaryColor: string;
   fontFamily: string;
   decorative?: boolean;
+  data?: GalleryInvoiceData;
 }
 
 function money(amount: number): string {
@@ -131,22 +133,40 @@ function appearanceStyle(appearance: InvoiceAppearance | undefined): CSSProperti
 
 /** One A4 page. The themed header repeats on every page; parties only on the first, totals and footer only on the last. */
 function GalleryPage({
+  layout,
   data,
   items,
+  startIndex = 0,
   showParties,
   showSummary,
   className,
   style,
   pageRef,
 }: {
+  layout: GalleryLayout;
   data: GalleryInvoiceData;
   items: GalleryInvoiceData["items"];
+  startIndex?: number;
   showParties: boolean;
   showSummary: boolean;
   className: string;
   style: CSSProperties;
   pageRef?: (element: HTMLElement | null) => void;
 }) {
+  if (isFixedGalleryLayout(layout)) {
+    return (
+      <article ref={pageRef} className={className} style={style} data-pdf-page={pageRef ? undefined : "true"}>
+        <ExtraLayoutContent
+          layout={layout}
+          data={data}
+          items={items}
+          showParties={showParties}
+          showSummary={showSummary}
+          startIndex={startIndex}
+        />
+      </article>
+    );
+  }
   return (
     <article ref={pageRef} className={className} style={style} data-pdf-page={pageRef ? undefined : "true"}>
       <header className={styles.invoiceHeader}>
@@ -194,7 +214,7 @@ function GalleryPage({
               <th className={styles.number}>Amount</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody data-gallery-body="true">
             {items.map((item) => (
               <tr key={item.id} data-gallery-row="true">
                 <td>{item.description}{item.detail ? <small>{item.detail}</small> : null}</td>
@@ -240,6 +260,7 @@ export function GalleryInvoiceSheet({
 }: GalleryTheme & { data?: GalleryInvoiceData; style?: CSSProperties }) {
   return (
     <GalleryPage
+      layout={theme.layout}
       data={data}
       items={data.items}
       showParties
@@ -328,8 +349,8 @@ export function GalleryInvoicePages({
     const scale = firstRect.width / 794 || 1;
     const relative = (value: number, origin: number) => (value - origin) / scale;
 
-    const firstBody = first.querySelector("tbody");
-    const continuedBody = continued.querySelector("tbody");
+    const firstBody = first.querySelector("[data-gallery-body]");
+    const continuedBody = continued.querySelector("[data-gallery-body]");
     if (!firstBody || !continuedBody) return;
     const firstBodyRect = firstBody.getBoundingClientRect();
     const rows = Array.from(first.querySelectorAll<HTMLElement>("[data-gallery-row]"));
@@ -347,16 +368,19 @@ export function GalleryInvoicePages({
     setPages((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
   });
 
-  const extraClasses = appearanceClasses(appearance);
+  // Fixed-palette layouts keep their own colours, so per-invoice colour choices do not apply to them.
+  const fixedLayout = isFixedGalleryLayout(theme.layout);
+  const extraClasses = fixedLayout ? "" : appearanceClasses(appearance);
   const pageClass = `${styles.invoice} ${styles[theme.layout]} ${styles.page}${pdfMode ? "" : ` ${styles.screenPage}`}${extraClasses}`;
   const measureClass = `${styles.invoice} ${styles[theme.layout]} ${styles.measure}${extraClasses}`;
-  const style = themeStyle(theme, appearanceStyle(appearance));
+  const style = themeStyle(theme, fixedLayout ? undefined : appearanceStyle(appearance));
   void fontTick;
 
   return (
     <>
       <div className={styles.measureBox} aria-hidden="true">
         <GalleryPage
+          layout={theme.layout}
           data={data}
           items={data.items}
           showParties
@@ -368,6 +392,7 @@ export function GalleryInvoicePages({
           }}
         />
         <GalleryPage
+          layout={theme.layout}
           data={data}
           items={[]}
           showParties={false}
@@ -382,8 +407,10 @@ export function GalleryInvoicePages({
       {pages.map((indexes, pageIndex) => (
         <GalleryPage
           key={pageIndex}
+          layout={theme.layout}
           data={data}
           items={indexes.map((index) => data.items[index]).filter(Boolean)}
+          startIndex={indexes[0] ?? 0}
           showParties={pageIndex === 0}
           showSummary={pageIndex === pages.length - 1}
           className={pageClass}
@@ -400,6 +427,7 @@ export default function GalleryInvoicePreview({
   secondaryColor,
   fontFamily,
   decorative = false,
+  data,
 }: GalleryInvoicePreviewProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
@@ -426,6 +454,7 @@ export default function GalleryInvoicePreview({
         primaryColor={primaryColor}
         secondaryColor={secondaryColor}
         fontFamily={fontFamily}
+        data={data}
         style={{ transform: `scale(${scale})` }}
       />
     </div>

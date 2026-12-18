@@ -17,6 +17,23 @@ const GALLERY_COLORS = [
   'apricot',
 ] as const;
 
+const FIXED_GALLERY_TEMPLATE_IDS = [
+  'gallery-ochre-ledger',
+  'gallery-indigo-architect',
+  'gallery-blueprint-professional',
+  'gallery-rose-modern',
+  'gallery-lime-geometric',
+  'gallery-teal-horizon',
+  'gallery-violet-split',
+  'gallery-midnight-tech',
+  'gallery-sunset-editorial',
+  'gallery-beige-editorial',
+  'gallery-terracotta-creative',
+  'gallery-forest-corporate',
+  'gallery-charcoal-executive',
+  'gallery-blue-modern',
+] as const;
+
 export const SUPPORTED_INVOICE_TEMPLATE_IDS: readonly string[] = [
   'classic',
   'minimal',
@@ -38,6 +55,7 @@ export const SUPPORTED_INVOICE_TEMPLATE_IDS: readonly string[] = [
   'modern-teal',
   ...(['gallery-classic-', 'gallery-banner-', 'gallery-side-', 'gallery-min-'] as const)
     .flatMap((prefix) => GALLERY_COLORS.map((color) => `${prefix}${color}`)),
+  ...FIXED_GALLERY_TEMPLATE_IDS,
 ];
 const supportedTemplateIds = new Set(SUPPORTED_INVOICE_TEMPLATE_IDS);
 
@@ -130,6 +148,7 @@ export function getInvoiceTemplateSchemaId(value: unknown): InvoiceTemplateId | 
   if (Object.prototype.hasOwnProperty.call(INVOICE_TEMPLATE_FIELD_SCHEMAS, value)) {
     return value as InvoiceTemplateId;
   }
+  if ((FIXED_GALLERY_TEMPLATE_IDS as readonly string[]).includes(value)) return 'executive';
   if (value.startsWith('gallery-banner-')) return 'studio';
   if (value.startsWith('gallery-side-')) return 'minimal';
   if (value.startsWith('gallery-min-')) return 'executive';

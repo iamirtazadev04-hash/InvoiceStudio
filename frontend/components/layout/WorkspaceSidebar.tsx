@@ -76,12 +76,17 @@ export default function WorkspaceSidebar({
   const shownRole = useRemembered("role", userRole ?? "") || userRole;
   const shownPhoto = useRemembered("photo", userPhotoURL ?? "") || userPhotoURL;
   const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
-  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(() => readCachedAdminAccess());
+  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
   const canOpenAdmin = Boolean(adminAccess?.superAdmin || adminAccess?.workspaceAdmin);
   const settingsLinks = canOpenAdmin ? [adminLink, ...preferenceLinks] : preferenceLinks;
 
   useEffect(() => {
     let active = true;
+    const cached = readCachedAdminAccess();
+    if (cached) {
+      setAdminAccess(cached);
+      return;
+    }
     // An older API without admin pages simply leaves the link hidden.
     fetchAdminAccess()
       .then((access) => {

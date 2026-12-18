@@ -1,15 +1,18 @@
 /** Format rules for the Create Invoice fields. Each check returns a message, or nothing when valid. */
 
-export const INVOICE_NUMBER_EXAMPLE = "INV-2026-01";
-// Prefix, four-digit year, then a running number. The prefix comes from Settings.
-const INVOICE_NUMBER_PATTERN = /^[A-Za-z][A-Za-z0-9-]{0,9}-(19|20)\d{2}-\d{2,}$/;
+export const INVOICE_NUMBER_EXAMPLE = "INV-26-01";
+export function normalizeGeneratedInvoiceNumber(value: string): string {
+  return value.trim().replace(/^(INV-\d{2}-\d{2})-\d{4}-\d+$/i, "$1");
+}
+// Prefix, two-digit year, then a running number. The prefix comes from Settings.
+const INVOICE_NUMBER_PATTERN = /^[A-Za-z][A-Za-z0-9-]{0,9}-\d{2}-\d{2,}$/;
 // Letters, digits, spaces and everyday punctuation.
 const ITEM_NAME_PATTERN = /^[\p{L}\p{M}\p{N} &.,:;'’"()+/#%@!?_–—-]+$/u;
 
 export function invoiceNumberProblem(value: string): string | undefined {
   const number = value.trim();
   if (!number) return "Invoice number is required.";
-  if (/-(19|20)\d{2}-$/.test(number)) return "Enter your invoice number.";
+  if (/^-?[A-Za-z][A-Za-z0-9-]{0,9}-\d{2}-$/.test(number)) return "Enter your invoice number.";
   if (!INVOICE_NUMBER_PATTERN.test(number)) return `Use the format ${INVOICE_NUMBER_EXAMPLE}.`;
   return undefined;
 }

@@ -12,6 +12,29 @@ describe('invoice template schema aliases', () => {
     expect(isInvoiceTemplateId('classic-unknown')).toBe(false);
   });
 
+  it('accepts the fixed-palette gallery templates', () => {
+    for (const id of [
+      'gallery-ochre-ledger',
+      'gallery-indigo-architect',
+      'gallery-blueprint-professional',
+      'gallery-rose-modern',
+      'gallery-lime-geometric',
+      'gallery-teal-horizon',
+      'gallery-violet-split',
+      'gallery-midnight-tech',
+      'gallery-sunset-editorial',
+      'gallery-beige-editorial',
+      'gallery-terracotta-creative',
+      'gallery-forest-corporate',
+      'gallery-charcoal-executive',
+      'gallery-blue-modern',
+    ]) {
+      expect(isInvoiceTemplateId(id)).toBe(true);
+      expect(getInvoiceTemplateSchemaId(id)).toBe('executive');
+    }
+    expect(isInvoiceTemplateId('gallery-ochre-sky-blue')).toBe(false);
+  });
+
   it('allows the server to assign a missing invoice number during creation', () => {
     const invoice = {
       clientName: 'Taylor Client',

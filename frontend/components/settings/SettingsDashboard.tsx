@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import styles from "./SettingsDashboard.module.css";
 import ui from "./SettingsContent.module.css";
 import { COUNTRIES } from "../../lib/countries";
-import { GALLERY_LAYOUTS, GALLERY_THEMES, DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
+import { LISTED_GALLERY_TEMPLATES, DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
 import {
   DEFAULT_PREFERENCES,
   readPreferences,
@@ -79,9 +79,7 @@ const TIME_ZONES = [
   ["Asia/Tokyo", "Japan Time (UTC+09:00)"],
   ["Australia/Sydney", "Sydney (UTC+10:00)"],
 ] as const;
-const TEMPLATE_OPTIONS = GALLERY_LAYOUTS.flatMap((layout) =>
-  GALLERY_THEMES.map((theme) => ({ id: `gallery-${layout.id}-${theme.slug}`, label: `${layout.style} · ${theme.name}` })),
-);
+const TEMPLATE_OPTIONS = LISTED_GALLERY_TEMPLATES.map((template) => ({ id: template.id, label: template.style }));
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 /** The country whose calling code starts the number, preferring the one already chosen. */
