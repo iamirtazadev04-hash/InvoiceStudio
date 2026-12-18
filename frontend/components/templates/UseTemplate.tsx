@@ -8,7 +8,6 @@ import GalleryInvoicePreview, {
   type GalleryLayout,
 } from "./GalleryInvoicePreview";
 import {
-  createInvoicePdfBlob,
   downloadInvoiceElement,
   invoicePdfFilename,
 } from "../invoices/invoicePdfExport";
@@ -186,25 +185,6 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
     }
   }
 
-  async function reviewPdf() {
-    if (busy) return;
-    setBusy("review");
-    setError("");
-    // Open the tab straight from the click so the browser does not treat it as a blocked pop-up.
-    const tab = window.open("", "_blank");
-    try {
-      const blob = await preparePdf((target) => createInvoicePdfBlob(target, invoicePdfFilename(data.invoiceNumber)));
-      const url = URL.createObjectURL(blob);
-      if (tab) tab.location.href = url;
-      else window.location.assign(url);
-    } catch {
-      tab?.close();
-      setError("The PDF could not be created. Please try again.");
-    } finally {
-      setBusy("");
-    }
-  }
-
   return (
     <main className={styles.page}>
       <header className={styles.top}>
@@ -213,9 +193,6 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
           <p className={styles.subtitle}>Turn your work into a beautifully clear invoice · {name}</p>
         </div>
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={reviewPdf} disabled={Boolean(busy)}>
-            {busy === "review" ? "Opening…" : "Review PDF"}
-          </button>
           <button type="button" className={styles.primary} onClick={downloadPdf} disabled={Boolean(busy)}>
             {busy === "download" ? "Preparing PDF…" : "Download PDF"}
           </button>

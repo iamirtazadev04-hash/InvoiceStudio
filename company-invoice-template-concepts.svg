@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1510" viewBox="0 0 1800 1510" fill="none">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1800" y2="1510" gradientUnits="userSpaceOnUse"><stop stop-color="#211F1C"/><stop offset="1" stop-color="#141312"/></linearGradient>
+  <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1D3154"/><stop offset="1" stop-color="#10213E"/></linearGradient>
+  <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E99467"/><stop offset="1" stop-color="#C85846"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-15%" width="140%" height="140%"><feDropShadow dx="0" dy="9" stdDeviation="12" flood-color="#000" flood-opacity=".28"/></filter>
+  <style>.sans{font-family:Arial,Helvetica,sans-serif}.serif{font-family:Georgia,'Times New Roman',serif}.head{font:700 30px Arial,sans-serif;fill:#F5F1E9}.sub{font:14px Arial,sans-serif;fill:#B8AEA1}.label{font:700 10px Arial,sans-serif;letter-spacing:1.5px}.small{font:10px Arial,sans-serif}.body{font:11px Arial,sans-serif}.bold{font:700 11px Arial,sans-serif}.name{font:700 18px Arial,sans-serif}.inv{font:700 27px Arial,sans-serif;letter-spacing:1px}</style>
+ </defs>
+ <rect width="1800" height="1510" fill="url(#bg)"/>
+ <text x="70" y="70" class="head">Five Invoice Template Concepts</text>
+ <text x="70" y="101" class="sub">Northstar Studio · Distinct professional directions inspired by your current gallery</text>
+
+ <!-- Card 1: Modern blue -->
+ <g filter="url(#shadow)"><rect x="70" y="140" width="520" height="625" rx="18" fill="#292621" stroke="#413B32"/></g>
+ <text x="98" y="180" class="label" fill="#D6C5A7">01  /  MODERN BLUE</text>
+ <g transform="translate(137 202)">
+  <rect width="386" height="546" rx="3" fill="#FFFFFF"/>
+  <rect width="386" height="8" fill="#3478F6"/>
+  <text x="29" y="48" class="bold" fill="#1E2C43">NORTHSTAR STUDIO</text><text x="29" y="64" class="small" fill="#748094">Design &amp; Digital</text>
+  <text x="357" y="54" text-anchor="end" class="inv" fill="#182842">INVOICE</text>
+  <line x1="29" y1="82" x2="357" y2="82" stroke="#D8E0EA"/>
+  <text x="29" y="109" class="label" fill="#718096">BILL TO</text><text x="29" y="128" class="bold" fill="#27364D">Harbor &amp; Pine Ltd.</text><text x="29" y="144" class="small" fill="#687589">88 Market Road · Karachi</text>
+  <text x="357" y="109" text-anchor="end" class="label" fill="#718096">INVOICE DETAILS</text><text x="357" y="128" text-anchor="end" class="small" fill="#536176">No. INV-26-014</text><text x="357" y="144" text-anchor="end" class="small" fill="#536176">Issued  ·  17 Dec 2026</text><text x="357" y="159" text-anchor="end" class="small" fill="#536176">Due  ·  31 Dec 2026</text>
+  <rect x="29" y="184" width="328" height="29" rx="3" fill="#1B2D49"/><text x="40" y="203" class="label" fill="#FFFFFF">DESCRIPTION</text><text x="285" y="203" text-anchor="end" class="label" fill="#FFFFFF">QTY</text><text x="345" y="203" text-anchor="end" class="label" fill="#FFFFFF">AMOUNT</text>
+  <text x="40" y="240" class="body" fill="#344256">Brand identity design</text><text x="285" y="240" text-anchor="end" class="body" fill="#344256">1</text><text x="345" y="240" text-anchor="end" class="body" fill="#344256">$1,200.00</text><line x1="29" y1="254" x2="357" y2="254" stroke="#E8ECF1"/>
+  <text x="40" y="280" class="body" fill="#344256">Website design · 5 pages</text><text x="285" y="280" text-anchor="end" class="body" fill="#344256">1</text><text x="345" y="280" text-anchor="end" class="body" fill="#344256">$1,000.00</text><line x1="29" y1="294" x2="357" y2="294" stroke="#E8ECF1"/>
+  <text x="40" y="320" class="body" fill="#344256">Copywriting</text><text x="285" y="320" text-anchor="end" class="body" fill="#344256">5</text><text x="345" y="320" text-anchor="end" class="body" fill="#344256">$300.00</text>
+  <text x="240" y="392" class="body" fill="#647185">Subtotal</text><text x="357" y="392" text-anchor="end" class="body" fill="#344256">$2,500.00</text><text x="240" y="415" class="body" fill="#647185">Tax (5%)</text><text x="357" y="415" text-anchor="end" class="body" fill="#344256">$125.00</text><line x1="225" y1="429" x2="357" y2="429" stroke="#C9D4E2"/>
+  <text x="190" y="456" class="bold" fill="#263A5B">TOTAL DUE</text><text x="357" y="458" text-anchor="end" class="sans" font-size="19" font-weight="700" fill="#1B2D49">$2,625.00</text>
+  <rect x="29" y="492" width="328" height="31" rx="4" fill="#EDF3FC"/><text x="42" y="512" class="small" fill="#2D5EAD">Thank you for your business.</text>
+ </g>
+
+ <!-- Card 2: Executive charcoal -->
+ <g filter="url(#shadow)"><rect x="640" y="140" width="520" height="625" rx="18" fill="#292621" stroke="#413B32"/></g>
+ <text x="668" y="180" class="label" fill="#D6C5A7">02  /  EXECUTIVE CHARCOAL</text>
+ <g transform="translate(707 202)">
+  <rect width="386" height="546" rx="3" fill="#FCFCFB"/>
+  <rect width="386" height="155" fill="#121B2D"/>
+  <text x="29" y="40" class="bold" fill="#FFFFFF">NORTHSTAR CAPITAL</text><text x="29" y="58" class="small" fill="#AEB9C9">Strategic advisory</text>
+  <text x="29" y="109" class="inv" fill="#FFFFFF">INVOICE</text><text x="357" y="104" text-anchor="end" class="label" fill="#D6B976">NO. INV-26-014</text><text x="357" y="125" text-anchor="end" class="small" fill="#D9DFE8">17 Dec 2026  ·  Due 31 Dec</text>
+  <rect x="29" y="177" width="4" height="58" rx="2" fill="#D6B976"/><text x="45" y="191" class="label" fill="#8A929D">PREPARED FOR</text><text x="45" y="211" class="bold" fill="#222D3D">Harbor &amp; Pine Ltd.</text><text x="45" y="227" class="small" fill="#647080">Karachi, Pakistan</text>
+  <text x="29" y="271" class="label" fill="#616B79">SERVICE</text><text x="357" y="271" text-anchor="end" class="label" fill="#616B79">AMOUNT</text><line x1="29" y1="281" x2="357" y2="281" stroke="#D7DCE2"/>
+  <text x="29" y="309" class="bold" fill="#273246">Brand identity design</text><text x="29" y="326" class="small" fill="#7B8490">Strategy, logo and usage guide</text><text x="357" y="309" text-anchor="end" class="body" fill="#273246">$1,200.00</text><line x1="29" y1="342" x2="357" y2="342" stroke="#E6E8EB"/>
+  <text x="29" y="370" class="bold" fill="#273246">Website design</text><text x="29" y="387" class="small" fill="#7B8490">Five responsive pages</text><text x="357" y="370" text-anchor="end" class="body" fill="#273246">$1,000.00</text><line x1="29" y1="403" x2="357" y2="403" stroke="#E6E8EB"/>
+  <text x="29" y="431" class="bold" fill="#273246">Copywriting</text><text x="357" y="431" text-anchor="end" class="body" fill="#273246">$300.00</text>
+  <text x="235" y="468" class="small" fill="#737D89">Subtotal</text><text x="357" y="468" text-anchor="end" class="small" fill="#273246">$2,500.00</text><text x="235" y="488" class="small" fill="#737D89">Tax</text><text x="357" y="488" text-anchor="end" class="small" fill="#273246">$125.00</text>
+  <rect x="216" y="502" width="141" height="32" rx="3" fill="#121B2D"/><text x="228" y="522" class="label" fill="#D6B976">TOTAL</text><text x="345" y="523" text-anchor="end" class="bold" fill="#FFFFFF">$2,625.00</text>
+ </g>
+
+ <!-- Card 3: Forest sidebar -->
+ <g filter="url(#shadow)"><rect x="1210" y="140" width="520" height="625" rx="18" fill="#292621" stroke="#413B32"/></g>
+ <text x="1238" y="180" class="label" fill="#D6C5A7">03  /  FOREST CORPORATE</text>
+ <g transform="translate(1277 202)">
+  <rect width="386" height="546" rx="3" fill="#FFFFFF"/>
+  <rect width="112" height="546" fill="#174B38"/>
+  <circle cx="56" cy="58" r="27" fill="none" stroke="#BFD4C6" stroke-width="1.5"/><text x="56" y="63" text-anchor="middle" class="serif" font-size="16" fill="#FFFFFF">NS</text>
+  <text x="56" y="104" text-anchor="middle" class="label" fill="#FFFFFF">NORTHSTAR</text><text x="56" y="120" text-anchor="middle" class="small" fill="#C4D7CB">STUDIO</text>
+  <line x1="22" y1="143" x2="90" y2="143" stroke="#658775"/>
+  <text x="22" y="174" class="label" fill="#C4D7CB">FROM</text><text x="22" y="193" class="small" fill="#FFFFFF">Northstar</text><text x="22" y="207" class="small" fill="#FFFFFF">Studio</text><text x="22" y="232" class="small" fill="#C4D7CB">billing@northstar.co</text>
+  <text x="22" y="480" class="small" fill="#C4D7CB">northstar.co</text><text x="22" y="499" class="small" fill="#C4D7CB">Thank you!</text>
+  <text x="135" y="56" class="inv" fill="#20352A">INVOICE</text><text x="357" y="54" text-anchor="end" class="label" fill="#46765A">INV-26-014</text><text x="135" y="77" class="small" fill="#78857B">17 December 2026</text>
+  <rect x="135" y="103" width="222" height="80" rx="5" fill="#EFF5F0"/><text x="150" y="125" class="label" fill="#5D7866">BILLED TO</text><text x="150" y="146" class="bold" fill="#263C2E">Harbor &amp; Pine Ltd.</text><text x="150" y="163" class="small" fill="#637469">Karachi, Pakistan</text>
+  <text x="135" y="215" class="label" fill="#5D7866">DESCRIPTION</text><text x="357" y="215" text-anchor="end" class="label" fill="#5D7866">AMOUNT</text><line x1="135" y1="224" x2="357" y2="224" stroke="#C7D6CB"/>
+  <text x="135" y="250" class="body" fill="#33483A">Brand identity</text><text x="357" y="250" text-anchor="end" class="body" fill="#33483A">$1,200</text><line x1="135" y1="263" x2="357" y2="263" stroke="#E5ECE7"/>
+  <text x="135" y="289" class="body" fill="#33483A">Website design</text><text x="357" y="289" text-anchor="end" class="body" fill="#33483A">$1,000</text><line x1="135" y1="302" x2="357" y2="302" stroke="#E5ECE7"/>
+  <text x="135" y="328" class="body" fill="#33483A">Copywriting</text><text x="357" y="328" text-anchor="end" class="body" fill="#33483A">$300</text>
+  <text x="228" y="390" class="small" fill="#75847A">Subtotal</text><text x="357" y="390" text-anchor="end" class="small" fill="#33483A">$2,500</text><text x="228" y="411" class="small" fill="#75847A">Tax (5%)</text><text x="357" y="411" text-anchor="end" class="small" fill="#33483A">$125</text>
+  <rect x="135" y="431" width="222" height="52" rx="5" fill="#174B38"/><text x="149" y="452" class="label" fill="#CDE0D2">TOTAL DUE</text><text x="343" y="469" text-anchor="end" class="sans" font-size="17" font-weight="700" fill="#FFFFFF">$2,625.00</text>
+  <text x="135" y="516" class="small" fill="#7D8A80">Payment due within 14 days.</text>
+ </g>
+
+ <!-- Card 4: Creative terracotta -->
+ <g filter="url(#shadow)"><rect x="355" y="820" width="520" height="625" rx="18" fill="#292621" stroke="#413B32"/></g>
+ <text x="383" y="860" class="label" fill="#D6C5A7">04  /  CREATIVE TERRACOTTA</text>
+ <g transform="translate(422 882)">
+  <rect width="386" height="546" rx="3" fill="#FFFCF8"/>
+  <path d="M0 0H386V112C312 146 205 111 0 145V0Z" fill="#BC5A43"/>
+  <circle cx="337" cy="38" r="54" fill="#D77A58" opacity=".6"/>
+  <text x="28" y="39" class="bold" fill="#FFF8F1">NORTHSTAR STUDIO</text><text x="28" y="57" class="small" fill="#F7D9CC">Independent creative practice</text>
+  <text x="28" y="109" class="inv" fill="#FFFFFF">INVOICE</text><text x="357" y="105" text-anchor="end" class="label" fill="#FFFFFF">NO. 26-014</text>
+  <text x="28" y="176" class="label" fill="#A65843">BILL TO</text><text x="28" y="197" class="bold" fill="#3D302B">Harbor &amp; Pine Ltd.</text><text x="28" y="214" class="small" fill="#7B6B64">88 Market Road, Karachi</text>
+  <text x="357" y="176" text-anchor="end" class="label" fill="#A65843">ISSUED</text><text x="357" y="197" text-anchor="end" class="body" fill="#3D302B">17 Dec 2026</text><text x="357" y="214" text-anchor="end" class="small" fill="#7B6B64">Due 31 Dec 2026</text>
+  <rect x="28" y="241" width="329" height="28" rx="3" fill="#F5E9DF"/><text x="39" y="260" class="label" fill="#854B3A">PROJECT</text><text x="346" y="260" text-anchor="end" class="label" fill="#854B3A">FEE</text>
+  <text x="39" y="296" class="body" fill="#433731">Brand identity design</text><text x="346" y="296" text-anchor="end" class="body" fill="#433731">$1,200.00</text><line x1="28" y1="310" x2="357" y2="310" stroke="#E9DCD2"/>
+  <text x="39" y="337" class="body" fill="#433731">Website design</text><text x="346" y="337" text-anchor="end" class="body" fill="#433731">$1,000.00</text><line x1="28" y1="351" x2="357" y2="351" stroke="#E9DCD2"/>
+  <text x="39" y="378" class="body" fill="#433731">Copywriting</text><text x="346" y="378" text-anchor="end" class="body" fill="#433731">$300.00</text>
+  <text x="226" y="424" class="small" fill="#826E63">Subtotal</text><text x="357" y="424" text-anchor="end" class="small" fill="#433731">$2,500.00</text><text x="226" y="446" class="small" fill="#826E63">Tax</text><text x="357" y="446" text-anchor="end" class="small" fill="#433731">$125.00</text>
+  <rect x="193" y="463" width="164" height="51" rx="25" fill="url(#coral)"/><text x="210" y="484" class="label" fill="#FFF7F1">TOTAL DUE</text><text x="341" y="501" text-anchor="end" class="bold" fill="#FFFFFF">$2,625.00</text>
+  <text x="28" y="519" class="small" fill="#8C776C">Made with care. Thank you for choosing us.</text>
+ </g>
+
+ <!-- Card 5: Editorial beige -->
+ <g filter="url(#shadow)"><rect x="925" y="820" width="520" height="625" rx="18" fill="#292621" stroke="#413B32"/></g>
+ <text x="953" y="860" class="label" fill="#D6C5A7">05  /  EDITORIAL BEIGE</text>
+ <g transform="translate(992 882)">
+  <rect width="386" height="546" rx="3" fill="#FBF8F0" stroke="#E5D9C2"/>
+  <rect x="16" y="16" width="354" height="514" fill="none" stroke="#D5C19A"/>
+  <circle cx="193" cy="59" r="22" fill="none" stroke="#B79A68"/><text x="193" y="64" text-anchor="middle" class="serif" font-size="13" fill="#8C734D">NS</text>
+  <text x="193" y="101" text-anchor="middle" class="serif" font-size="14" fill="#4A4033">Northstar Studio</text>
+  <line x1="42" y1="118" x2="344" y2="118" stroke="#D8C8A8"/>
+  <text x="193" y="163" text-anchor="middle" class="serif" font-size="26" letter-spacing="4" fill="#30291F">INVOICE</text><text x="193" y="184" text-anchor="middle" class="serif" font-size="10" letter-spacing="2" fill="#987D52">NO. INV-26-014</text>
+  <text x="42" y="222" class="label" fill="#9A8159">BILLED TO</text><text x="42" y="241" class="serif" font-size="13" font-weight="700" fill="#3D352A">Harbor &amp; Pine Ltd.</text><text x="42" y="257" class="small" fill="#786E5E">Karachi, Pakistan</text>
+  <text x="344" y="222" text-anchor="end" class="label" fill="#9A8159">DATE</text><text x="344" y="241" text-anchor="end" class="small" fill="#4A4033">17 December 2026</text><text x="344" y="257" text-anchor="end" class="small" fill="#786E5E">Due 31 December</text>
+  <line x1="42" y1="278" x2="344" y2="278" stroke="#D8C8A8"/><text x="42" y="300" class="label" fill="#8D754E">DESCRIPTION</text><text x="344" y="300" text-anchor="end" class="label" fill="#8D754E">AMOUNT</text>
+  <text x="42" y="328" class="serif" font-size="11" fill="#4A4033">Brand identity design</text><text x="344" y="328" text-anchor="end" class="serif" font-size="11" fill="#4A4033">$1,200.00</text><line x1="42" y1="339" x2="344" y2="339" stroke="#E8DEC9"/>
+  <text x="42" y="362" class="serif" font-size="11" fill="#4A4033">Website design</text><text x="344" y="362" text-anchor="end" class="serif" font-size="11" fill="#4A4033">$1,000.00</text><line x1="42" y1="373" x2="344" y2="373" stroke="#E8DEC9"/>
+  <text x="42" y="396" class="serif" font-size="11" fill="#4A4033">Copywriting</text><text x="344" y="396" text-anchor="end" class="serif" font-size="11" fill="#4A4033">$300.00</text>
+  <text x="222" y="436" class="small" fill="#88795F">Subtotal</text><text x="344" y="436" text-anchor="end" class="small" fill="#4A4033">$2,500.00</text><text x="222" y="456" class="small" fill="#88795F">Tax (5%)</text><text x="344" y="456" text-anchor="end" class="small" fill="#4A4033">$125.00</text><line x1="214" y1="465" x2="344" y2="465" stroke="#BFA678"/>
+  <text x="166" y="489" class="label" fill="#725B37">TOTAL DUE</text><text x="344" y="491" text-anchor="end" class="serif" font-size="17" font-weight="700" fill="#30291F">$2,625.00</text>
+  <text x="193" y="516" text-anchor="middle" class="serif" font-size="10" font-style="italic" fill="#8B795C">Thank you for your business.</text>
+ </g>
+ <text x="70" y="1480" class="sans" font-size="11" letter-spacing="1.3" fill="#8D8377">INVOICE XD  ·  TEMPLATE DESIGN STUDIES</text>
+</svg>

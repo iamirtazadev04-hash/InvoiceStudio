@@ -6,7 +6,7 @@ import Link from "next/link"
 // Concave 3D cylindrical card stream matching the Case Studies hero motion:
 // cards glide continuously along a curved 3D arc (translate3d + rotateY),
 // support smooth pointer drag with momentum, pause/lift cleanly on hover,
-// and render without left/right edge fade or black shadow.
+// and fade softly at the left/right edges so cards are never sliced by a hard clip.
 
 export type LensSlide = {
   title: string
@@ -73,9 +73,12 @@ export function springStep(pos: number, vel: number, target: number, dt: number,
 }
 
 const A4_RATIO = 297 / 210
+/** Angle (radians) where a card starts dissolving, and where it is fully gone. */
+const EDGE_FADE_START = 0.5
+const EDGE_FADE_END = 0.82
 /** Cards are laid out this many times larger and scaled back down, so the browser paints them with enough
  *  pixels to stay sharp when the curve enlarges and tilts the side cards. */
-const RASTER = 2
+const RASTER = 3
 
 /** Complete-view A4 sheet size in px for a stage of w × h matching the curved arc headroom. */
 export function cardSize(w: number, h: number, _bend = 0.42): [number, number] {
@@ -98,6 +101,12 @@ const FONT =
 const CSS =
   FONT +
   ".clc-root{position:relative;width:100%;display:flex;flex-direction:column;overflow-x:clip;overflow-y:visible;isolation:isolate;outline:none;user-select:none;-webkit-user-select:none;font-family:ui-sans-serif,system-ui,sans-serif;--clc-ease:cubic-bezier(.22,1,.36,1)}" +
+  // Soft left/right fade drawn as overlays in the stage colour (not a mask, which only covers the root box and
+  // leaves the parts of tilted cards that overflow it un-faded). They extend above/below the stage.
+  ".clc-root::before,.clc-root::after{content:'';position:absolute;top:-100px;bottom:-100px;width:var(--clc-fade);z-index:20000;pointer-events:none}" +
+  ".clc-root{--clc-fade:clamp(16px,2vw,36px)}" +
+  ".clc-root::before{left:0;background:linear-gradient(90deg,var(--clc-bg) 0,var(--clc-bg) 12%,transparent 100%)}" +
+  ".clc-root::after{right:0;background:linear-gradient(270deg,var(--clc-bg) 0,var(--clc-bg) 12%,transparent 100%)}" +
   ".clc-root:focus-visible{box-shadow:inset 0 0 0 2px var(--clc-ink)}" +
   ".clc-top{position:relative;z-index:2;padding:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--clc-ink);opacity:.66;pointer-events:none}" +
   ".clc-top b{font-weight:500;letter-spacing:.14em}" +
@@ -106,6 +115,8 @@ const CSS =
   ".clc-rail{position:absolute;inset:0;pointer-events:none}" +
   ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;will-change:transform;transform-style:preserve-3d;backface-visibility:hidden}" +
   ".clc-card-face{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#0f1736;box-shadow:0 0 0 2px rgba(255,255,255,.1),0 40px 100px -40px rgba(0,0,0,.75);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
+  // Hairline in the accent colour so dark-header templates keep a visible silhouette against the dark stage.
+  ".clc-card-face::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(214,197,167,.42);pointer-events:none}" +
   ".clc-card-face img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}" +
   ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-28px) scale(1.05);box-shadow:0 0 0 4px #d6c5a7,0 56px 112px -36px rgba(0,0,0,.8)}" +
   ".clc-card-over{zoom:2;position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px;opacity:0;transition:opacity .35s var(--clc-ease);background:linear-gradient(180deg,transparent 42%,rgba(12,11,10,.88) 100%);pointer-events:none}" +
@@ -310,7 +321,13 @@ export default function CurvedLensCarousel({
         const introY = (1 - e) * 28
 
         el.style.transform = `translate3d(${x.toFixed(2)}px, ${introY.toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotY.toFixed(3)}deg) scale(${1 / RASTER})`
-        el.style.opacity = e >= 0.999 ? "1" : e.toFixed(3)
+        // Cards swinging toward edge-on would show as thin slivers at the edges, so dissolve them smoothly
+        // (full opacity up to EDGE_FADE_START, gone by EDGE_FADE_END) instead of letting them linger or pop.
+        const k = Math.max(0, Math.min(1, (EDGE_FADE_END - absTheta) / (EDGE_FADE_END - EDGE_FADE_START)))
+        const edge = k * k * (3 - 2 * k)
+        const alpha = e * edge
+        el.style.opacity = alpha >= 0.999 ? "1" : alpha.toFixed(3)
+        el.style.pointerEvents = edge < 0.4 ? "none" : ""
         el.style.zIndex = String(10000 + Math.round(z))
       }
     }
@@ -543,6 +560,7 @@ export default function CurvedLensCarousel({
   const vars = {
     background,
     "--clc-stage-h": height,
+    "--clc-bg": background,
     "--clc-ink": ink,
     "--clc-font": "CLC Serif, ui-serif, Georgia, serif",
   } as React.CSSProperties
