@@ -33,9 +33,9 @@ export type TemplateWallProps = {
 
 const A4_RATIO = 297 / 210
 /** Angle (radians) past which a card is fully dissolved. */
-const LIM = 2.05
+const LIM = 1.7
 /** Angle span over which a card dissolves before LIM. */
-const FADE = 0.3
+const FADE = 0.35
 
 // #region wall
 /** Lay cards of the given widths along a cylinder (radius R); returns each card's angle, wrapped to ±total/2R. */
@@ -111,7 +111,7 @@ export default function TemplateWall({
       W = Math.max(1, stage.clientWidth)
       H = Math.max(1, stage.clientHeight)
     }
-    const radius = () => Math.max(W * 0.5, 420)
+    const radius = () => Math.max(W * 0.32, 420)
 
     const frame = (now: number) => {
       raf = 0
@@ -132,7 +132,7 @@ export default function TemplateWall({
       const gap = cardH * 0.08
       const widths = slides.map(() => cardW)
       const angles = layout(widths, R, gap, spin)
-      const back = R * 0.35
+      const back = R * 0.12
       stage.style.perspective = `${Math.max(520, W * 0.62).toFixed(0)}px`
       const unfold = reduced ? 1 : Math.min(1, Math.max(0, (now - introStart - 150) / 1500))
 

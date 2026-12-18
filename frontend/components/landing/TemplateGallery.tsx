@@ -43,7 +43,7 @@ export default function TemplateGallery() {
     <section
       id="template-gallery"
       aria-labelledby="template-gallery-heading"
-      className="mt-[80px] w-full scroll-mt-[112px] overflow-x-clip pb-6"
+      className="mt-[80px] w-full scroll-mt-[112px] overflow-x-clip pb-0"
     >
       <div className="mx-auto w-[var(--page-width,calc(100%-48px))]">
         <h2
@@ -58,12 +58,12 @@ export default function TemplateGallery() {
           slides={TEMPLATE_SLIDES}
           label="A4 Template Gallery"
           background="#171615"
-          height="clamp(480px, 58svh, 600px)"
+          height="clamp(420px, 50svh, 520px)"
           drift={4}
         />
       </div>
 
-      <div className="mx-auto mt-1 flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
+      <div className="mx-auto mt-5 flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
         <Link
           href="/templates"
           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.28)] bg-[#211f1c] px-6 py-2.5 text-[14px] !font-semibold !text-[#f2ede4] !no-underline transition-colors hover:border-[#d6c5a7] hover:!text-[#d6c5a7]"
