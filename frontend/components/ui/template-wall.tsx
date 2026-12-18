@@ -111,7 +111,7 @@ export default function TemplateWall({
       W = Math.max(1, stage.clientWidth)
       H = Math.max(1, stage.clientHeight)
     }
-    const radius = () => Math.max(W * 0.32, 420)
+    const radius = () => Math.max(W * 0.4, 420)
 
     const frame = (now: number) => {
       raf = 0
