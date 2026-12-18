@@ -33,7 +33,7 @@ export type TemplateWallProps = {
 
 const A4_RATIO = 297 / 210
 /** Angle (radians) past which a card is fully dissolved. */
-const LIM = 1.7
+const LIM = 2.0
 /** Angle span over which a card dissolves before LIM. */
 const FADE = 0.35
 
