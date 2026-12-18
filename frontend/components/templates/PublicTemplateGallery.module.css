@@ -465,3 +465,13 @@
     transform: none;
   }
 }
+
+.groups { display: grid; gap: 40px; }
+.group { min-width: 0; }
+.groupTitle {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink, #f2ede4);
+}

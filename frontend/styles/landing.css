@@ -141,6 +141,7 @@ button:focus-visible {
 }
 
 .nav-links a:hover,
+.nav-links a.is-active,
 .nav-login:hover {
   color: var(--gold);
 }

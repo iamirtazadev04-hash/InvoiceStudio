@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AuthLoadingOverlay from "../ui/AuthLoadingOverlay";
 import {
   getPostLoginRedirect,
   postAuthAction,
@@ -31,6 +32,7 @@ export default function SignupForm({
   const [password, setPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const signedInRef = useRef(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -106,6 +108,7 @@ export default function SignupForm({
       try {
         await loginAuthUser(email.trim(), password);
         showToast("Your account has been created successfully.", { type: "success" });
+        signedInRef.current = true;
         router.push(getPostLoginRedirect());
         return;
       } catch {
@@ -120,7 +123,7 @@ export default function SignupForm({
       setError(message);
       showToast(message, { type: "error" });
     } finally {
-      setSubmitting(false);
+      if (!signedInRef.current) setSubmitting(false);
     }
   }
 
@@ -231,6 +234,7 @@ export default function SignupForm({
 
   return (
     <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
+      {submitting && <AuthLoadingOverlay label="Creating your account…" />}
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <div className="auth-form-row">
         <label className="auth-field" htmlFor="signup-name">

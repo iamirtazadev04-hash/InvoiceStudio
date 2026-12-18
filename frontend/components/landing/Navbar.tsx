@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { markSkipLoader } from "../ui/skipLoader";
 
 const links = [
   { label: "How It Works", href: "/#how-it-works" },
@@ -12,11 +15,38 @@ const links = [
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const [activeHref, setActiveHref] = useState("");
+
+  // Highlight the link of the section currently in view (landing) or the current page (/templates).
+  useEffect(() => {
+    if (pathname === "/templates" || pathname.startsWith("/templates/")) {
+      setActiveHref("/templates");
+      return;
+    }
+    if (pathname !== "/") {
+      setActiveHref("");
+      return;
+    }
+    const sectionLinks = links.filter((l) => l.href.startsWith("/#"));
+    const update = () => {
+      let current = "";
+      for (const l of sectionLinks) {
+        const el = document.getElementById(l.href.slice(2));
+        if (el && el.getBoundingClientRect().top <= 140) current = l.href;
+      }
+      setActiveHref(current);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [pathname]);
 
   return (
     <header className="landing-header">
       <nav className="landing-nav" aria-label="Main navigation">
-        <a className="nav-logo" href="/" aria-label="Invoice XD Home">
+        <Link className="nav-logo" href="/" aria-label="Invoice XD Home" onClick={markSkipLoader}
+        >
           <img
             src="/logo.png"
             alt="Invoice XD Logo"
@@ -25,7 +55,7 @@ export default function Navbar() {
             style={{ objectFit: "contain" }}
           />
           <span className="nav-logo-text">Invoice XD</span>
-        </a>
+        </Link>
         <button
           className="nav-toggle"
           type="button"
@@ -38,9 +68,19 @@ export default function Navbar() {
         </button>
         <div className={`nav-links${menuOpen ? " is-open" : ""}`}>
           {links.map((link) => (
-            <a href={link.href} key={link.label} onClick={() => setMenuOpen(false)}>
+            <Link
+              href={link.href}
+              key={link.label}
+              className={activeHref === link.href ? "is-active" : undefined}
+              aria-current={activeHref === link.href ? "page" : undefined}
+              onClick={() => {
+                markSkipLoader();
+                setActiveHref(link.href);
+                setMenuOpen(false);
+              }}
+            >
               {link.label}
-            </a>
+            </Link>
           ))}
           <div className="nav-mobile-actions">
             <a href="/login" onClick={() => setMenuOpen(false)}>

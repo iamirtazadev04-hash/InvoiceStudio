@@ -32,6 +32,8 @@ export type TemplateWallProps = {
 }
 
 const A4_RATIO = 297 / 210
+/** The wall is laid out for at most this width, so on very wide or zoomed-out screens it stays in the page column. */
+const MAX_W = 1520
 /** Angle (radians) past which a card is fully dissolved. */
 const LIM = 2.0
 /** Angle span over which a card dissolves before LIM. */
@@ -111,7 +113,7 @@ export default function TemplateWall({
       W = Math.max(1, stage.clientWidth)
       H = Math.max(1, stage.clientHeight)
     }
-    const radius = () => Math.max(W * 0.4, 420)
+    const radius = () => Math.max(Math.min(W, MAX_W) * 0.4, 420)
 
     const frame = (now: number) => {
       raf = 0
@@ -127,13 +129,13 @@ export default function TemplateWall({
       }
 
       const R = radius()
-      const cardH = H * 0.86
+      const cardH = H * 0.86 * Math.max(0.78, Math.min(1, Math.min(W, MAX_W) / 1500))
       const cardW = cardH / A4_RATIO
       const gap = cardH * 0.08
       const widths = slides.map(() => cardW)
       const angles = layout(widths, R, gap, spin)
       const back = R * 0.12
-      stage.style.perspective = `${Math.max(520, W * 0.62).toFixed(0)}px`
+      stage.style.perspective = `${Math.max(520, Math.min(W, MAX_W) * 0.62).toFixed(0)}px`
       const unfold = reduced ? 1 : Math.min(1, Math.max(0, (now - introStart - 150) / 1500))
 
       for (let i = 0; i < n; i++) {

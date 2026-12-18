@@ -20,6 +20,25 @@ export default function LandingMotion({ children }: LandingMotionProps) {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Arriving on a link like /#features: go straight to that section. Scrolling to the top first (or
+    // afterwards) is what made the page land on the section and then jump back up.
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) {
+      const goToSection = () => {
+        const target = document.getElementById(id);
+        if (!target) return;
+        const top = target.getBoundingClientRect().top + window.scrollY - 104;
+        if (Math.abs(top - window.scrollY) > 3) window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+      };
+      goToSection();
+      // Fonts, images and the loader change the layout while the page settles, so line up again.
+      const timers = [300, 1200].map((ms) => window.setTimeout(goToSection, ms));
+      window.addEventListener("load", goToSection, { once: true });
+      return () => {
+        timers.forEach(window.clearTimeout);
+        window.removeEventListener("load", goToSection);
+      };
+    }
     window.dispatchEvent(new Event("invoicestudio:scroll-to-top"));
   }, [pathname]);
 

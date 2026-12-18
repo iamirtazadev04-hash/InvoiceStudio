@@ -126,6 +126,40 @@ export default function PublicTemplateGallery() {
     dialogRef.current?.showModal();
   }
 
+  const renderCard = (template: (typeof TEMPLATES)[number]) => (
+<div key={template.id} className={styles.card}>
+        <div className={styles.thumbnail}>
+          <GalleryInvoicePreview
+            layout={template.layout}
+            primaryColor={brandColor || template.primary}
+            secondaryColor={template.secondary}
+            fontFamily={template.font}
+            decorative
+            data={previewData}
+          />
+          <button
+            type="button"
+            className={styles.cardHit}
+            aria-label={`Preview ${template.name}`}
+            onClick={(event) => openPreview(template, event.detail > 0)}
+          />
+          <div className={styles.cardOverlay}>
+            <Link href={`/templates/${template.id}`} className={styles.overlayPrimary}>
+              <span>Use This Template</span>
+              <span aria-hidden="true">&#8250;</span>
+            </Link>
+            <button type="button" className={styles.overlaySecondary} onClick={(event) => openPreview(template, event.detail > 0)}>
+              Preview
+            </button>
+          </div>
+        </div>
+        <span className={styles.meta}>
+          <span className={styles.name}>{template.name}</span>
+          <span className={styles.tag}>{template.color}</span>
+        </span>
+      </div>
+  );
+
   return (
     <main className={styles.page}>
       <div className={styles.galleryCard}>
@@ -184,41 +218,22 @@ export default function PublicTemplateGallery() {
 
         <section className={styles.templatesSection} aria-label="Invoice templates">
           {filteredTemplates.length > 0 ? (
-            <div className={styles.grid}>
-              {filteredTemplates.map((template) => (
-                <div key={template.id} className={styles.card}>
-                  <div className={styles.thumbnail}>
-                    <GalleryInvoicePreview
-                      layout={template.layout}
-                      primaryColor={brandColor || template.primary}
-                      secondaryColor={template.secondary}
-                      fontFamily={template.font}
-                      decorative
-                      data={previewData}
-                    />
-                    <button
-                      type="button"
-                      className={styles.cardHit}
-                      aria-label={`Preview ${template.name}`}
-                      onClick={(event) => openPreview(template, event.detail > 0)}
-                    />
-                    <div className={styles.cardOverlay}>
-                      <Link href={`/templates/${template.id}`} className={styles.overlayPrimary}>
-                        <span>Use This Template</span>
-                        <span aria-hidden="true">&#8250;</span>
-                      </Link>
-                      <button type="button" className={styles.overlaySecondary} onClick={(event) => openPreview(template, event.detail > 0)}>
-                        Preview
-                      </button>
-                    </div>
-                  </div>
-                  <span className={styles.meta}>
-                    <span className={styles.name}>{template.name}</span>
-                    <span className={styles.tag}>{template.color}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
+            style === "All" ? (
+              <div className={styles.groups}>
+                {GALLERY_CATEGORIES.map((category) => {
+                  const group = filteredTemplates.filter((template) => template.style === category);
+                  if (group.length === 0) return null;
+                  return (
+                    <section key={category} className={styles.group} aria-labelledby={`group-${category}`}>
+                      <h2 id={`group-${category}`} className={styles.groupTitle}>{category}</h2>
+                      <div className={styles.grid}>{group.map(renderCard)}</div>
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className={styles.grid}>{filteredTemplates.map(renderCard)}</div>
+            )
           ) : (
             <p className={styles.empty} role="status">
               No templates match these filters. Clear a filter to see more.

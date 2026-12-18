@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AuthLoadingOverlay from "../ui/AuthLoadingOverlay";
 import {
   getPostLoginRedirect,
   loginAuthUser,
@@ -21,6 +22,7 @@ export default function LoginForm() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const signedInRef = useRef(false);
   const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [signupHref, setSignupHref] = useState("/signup");
   const loginFormRef = useRef<HTMLFormElement>(null);
@@ -96,6 +98,7 @@ export default function LoginForm() {
         String(formData.get("email") ?? "").trim(),
         String(formData.get("password") ?? ""),
       );
+      signedInRef.current = true;
       await showLoginSuccessAndContinue("You have been signed in successfully.");
     } catch (submitError) {
       const message = submitError instanceof Error
@@ -104,7 +107,8 @@ export default function LoginForm() {
       setError(message);
       showToast(message, { type: "error" });
     } finally {
-      setSubmitting(false);
+      // After a successful sign-in keep the loader up until the next page replaces this one.
+      if (!signedInRef.current) setSubmitting(false);
     }
   }
 
@@ -152,6 +156,7 @@ export default function LoginForm() {
 
   return (
     <form ref={loginFormRef} className="auth-form" onSubmit={handleSubmit}>
+      {submitting && <AuthLoadingOverlay label="Signing you in…" />}
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
       <label className="auth-field" htmlFor="login-email">
         <span>Email Address</span>

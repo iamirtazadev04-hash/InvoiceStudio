@@ -57,6 +57,10 @@ function longDate(iso: string): string {
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** Free PDF downloads a visitor gets without an account (kept in this browser). */
+const FREE_DOWNLOADS = 2;
+const FREE_DOWNLOADS_KEY = "invoicexd_free_downloads";
+
 export default function UseTemplate({ name, layout, primary, secondary, font }: UseTemplateProps) {
   const pdfRef = useRef<HTMLDivElement>(null);
   const previewDialogRef = useRef<HTMLDialogElement>(null);
@@ -70,6 +74,18 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
     return () => { html.style.overflow = overflow; html.style.scrollbarGutter = scrollbarGutter; };
   }, [previewOpen]);
   const [busy, setBusy] = useState<"" | "download" | "review">("");
+  const [used, setUsed] = useState(0);
+  const limitDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    try {
+      setUsed(Math.max(0, Number(window.localStorage.getItem(FREE_DOWNLOADS_KEY)) || 0));
+    } catch {
+      /* storage blocked: the count just starts from zero */
+    }
+  }, []);
+
+  const left = Math.max(0, FREE_DOWNLOADS - used);
   const [error, setError] = useState("");
 
   const [logoUrl, setLogoUrl] = useState("");
@@ -174,10 +190,21 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
 
   async function downloadPdf() {
     if (busy) return;
+    if (left === 0) {
+      limitDialogRef.current?.showModal();
+      return;
+    }
     setBusy("download");
     setError("");
     try {
       await preparePdf((target) => downloadInvoiceElement(target, invoicePdfFilename(data.invoiceNumber)));
+      const next = used + 1;
+      setUsed(next);
+      try {
+        window.localStorage.setItem(FREE_DOWNLOADS_KEY, String(next));
+      } catch {
+        /* ignore */
+      }
     } catch {
       setError("The PDF could not be created. Please try again.");
     } finally {
@@ -192,10 +219,18 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
           <h1 className={styles.title}>Create Invoice</h1>
           <p className={styles.subtitle}>Turn your work into a beautifully clear invoice · {name}</p>
         </div>
-        <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={downloadPdf} disabled={Boolean(busy)}>
-            {busy === "download" ? "Preparing PDF…" : "Download PDF"}
-          </button>
+        <div className={styles.actionsColumn}>
+          <div className={styles.actions}>
+            <Link href="/signup" className={`${styles.secondary} ${styles.linkButton}`}>Save invoice</Link>
+            <button type="button" className={styles.primary} onClick={downloadPdf} disabled={Boolean(busy)}>
+              {busy === "download" ? "Preparing PDF…" : "Download PDF"}
+            </button>
+          </div>
+          <p className={`${styles.quota} ${left === 0 ? styles.quotaEmpty : ""}`} role="status">
+            {left > 0
+              ? `${left} of ${FREE_DOWNLOADS} free PDF downloads left. Sign up to create unlimited invoices.`
+              : `You have used your ${FREE_DOWNLOADS} free PDF downloads. Sign up to keep creating invoices.`}
+          </p>
         </div>
       </header>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
@@ -371,6 +406,26 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
           pdfMode
         />
       </div>
+      <dialog
+        ref={limitDialogRef}
+        className={styles.limitDialog}
+        aria-labelledby="limit-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) limitDialogRef.current?.close();
+        }}
+      >
+        <div className={styles.limitBody}>
+          <h2 id="limit-title">Sign up to keep creating invoices</h2>
+          <p>
+            You have used your {FREE_DOWNLOADS} free PDF downloads. Create a free account to make more invoices, save them and send them to your clients.
+          </p>
+          <div className={styles.limitActions}>
+            <Link href="/signup" className={styles.primary + " " + styles.linkButton}>Sign up free</Link>
+            <Link href="/login" className={styles.secondary + " " + styles.linkButton}>Log in</Link>
+            <button type="button" className={styles.limitClose} onClick={() => limitDialogRef.current?.close()}>Not now</button>
+          </div>
+        </div>
+      </dialog>
     </main>
   );
 }

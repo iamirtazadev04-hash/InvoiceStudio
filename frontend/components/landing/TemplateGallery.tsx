@@ -1,9 +1,9 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
-import TemplateWall, { type WallSlide } from "@/components/ui/template-wall";
+import GlassFolder, { type ArtPreset, type FolderFile } from "@/components/ui/glass-folder-cards";
 import GalleryInvoicePreview, { type GalleryInvoiceData } from "../templates/GalleryInvoicePreview";
-import { LISTED_GALLERY_TEMPLATES } from "../../lib/invoice/galleryTemplates";
+import { GALLERY_CATEGORIES, LISTED_GALLERY_TEMPLATES, type GalleryCategory } from "../../lib/invoice/galleryTemplates";
 
 // Same sample invoice the /templates gallery shows, so both places render identical sheets.
 const PREVIEW_DATA: GalleryInvoiceData = {
@@ -22,21 +22,32 @@ const PREVIEW_DATA: GalleryInvoiceData = {
   totalDue: "$2,835.00", terms: "Pay within 14 days by bank transfer.", notes: "We appreciate your business.",
 };
 
-const TEMPLATE_SLIDES: WallSlide[] = LISTED_GALLERY_TEMPLATES.map((tpl) => ({
-  title: tpl.name,
-  content: (
-    <GalleryInvoicePreview
-      layout={tpl.layout}
-      primaryColor={tpl.primary}
-      secondaryColor={tpl.secondary}
-      fontFamily={tpl.font}
-      decorative
-      data={PREVIEW_DATA}
-    />
-  ),
-  href: `/templates/${tpl.id}`,
-  ctaLabel: "Use template",
-}));
+const FOLDER_ART: Record<GalleryCategory, ArtPreset> = {
+  Classic: "dusk",
+  Modern: "ember",
+  Simple: "verdant",
+  Minimalist: "aurora",
+};
+
+const FOLDERS = GALLERY_CATEGORIES.map((category) => {
+  const templates = LISTED_GALLERY_TEMPLATES.filter((template) => template.category === category);
+  const files: FolderFile[] = templates.map((template) => ({
+    name: template.name,
+    meta: template.color,
+    href: `/templates/${template.id}`,
+    content: (
+      <GalleryInvoicePreview
+        layout={template.layout}
+        primaryColor={template.primary}
+        secondaryColor={template.secondary}
+        fontFamily={template.font}
+        decorative
+        data={PREVIEW_DATA}
+      />
+    ),
+  }));
+  return { category, files, meta: `${files.length} templates` };
+});
 
 export default function TemplateGallery() {
   return (
@@ -52,18 +63,29 @@ export default function TemplateGallery() {
         >
           Template Gallery <span className="!text-[#d6c5a7]">Showcase</span>
         </h2>
-      </div>
-      <div className="w-full">
-        <TemplateWall
-          slides={TEMPLATE_SLIDES}
-          label="A4 Template Gallery"
-          background="#171615"
-          height="clamp(420px, 50svh, 520px)"
-          drift={4}
-        />
+        <p className="mx-auto mb-20 max-w-[520px] text-center text-[15px] text-[#b8aea1]">
+          Open a folder, pick a template and start invoicing.
+        </p>
       </div>
 
-      <div className="mx-auto mt-5 flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
+      <div className="mx-auto grid w-[var(--page-width,calc(100%-48px))] grid-cols-1 items-end justify-items-center gap-x-6 gap-y-12 min-[700px]:grid-cols-2 min-[1200px]:grid-cols-4">
+        {FOLDERS.map((folder, index) => (
+          <GlassFolder
+            key={folder.category}
+            label={folder.category}
+            meta={folder.meta}
+            tone="dark"
+            art={FOLDER_ART[folder.category]}
+            seed={index * 4 + 3}
+            action="none"
+            files={folder.files}
+            width={300}
+            appearDelay={index * 140}
+          />
+        ))}
+      </div>
+
+      <div className="mx-auto mt-8 flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
         <Link
           href="/templates"
           className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.28)] bg-[#211f1c] px-6 py-2.5 text-[14px] !font-semibold !text-[#f2ede4] !no-underline transition-colors hover:border-[#d6c5a7] hover:!text-[#d6c5a7]"
