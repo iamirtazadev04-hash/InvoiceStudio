@@ -12,7 +12,9 @@ import Link from "next/link"
 
 export type WallSlide = {
   title: string
-  image: string
+  image?: string
+  /** Rendered in place of the image (e.g. a live invoice sheet). */
+  content?: React.ReactNode
   alt?: string
   href?: string
   ctaLabel?: string
@@ -60,6 +62,7 @@ const CSS =
   ".twc-world{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}" +
   ".twc-card{position:absolute;left:0;top:0;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform,opacity}" +
   ".twc-face{position:absolute;inset:0;display:block;border-radius:12px;overflow:hidden;background:#f6f3ec;box-shadow:0 0 0 1px rgba(214,197,167,.38),0 18px 40px -26px rgba(0,0,0,.7);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s cubic-bezier(.2,.7,.2,1);text-decoration:none;color:inherit;-webkit-user-drag:none}" +
+  ".twc-face>:not(.twc-over){pointer-events:none}" +
   ".twc-face img{display:block;width:100%;height:100%;object-fit:cover;max-width:none;pointer-events:none;-webkit-user-drag:none}" +
   ".twc-card:hover .twc-face,.twc-face:focus-visible{transform:translateZ(60px);box-shadow:0 0 0 3px #d6c5a7,0 30px 60px -28px rgba(0,0,0,.8);outline:none}" +
   ".twc-over{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 14px 12px;background:linear-gradient(180deg,transparent,rgba(12,11,10,.88));opacity:0;transition:opacity .35s ease;pointer-events:none}" +
@@ -258,7 +261,7 @@ export default function TemplateWall({
           {slides.map((s, i) => {
             const face = (
               <>
-                <img src={s.image} alt={s.alt ?? s.title} draggable={false} loading="eager" decoding="async" />
+                {s.content ?? <img src={s.image} alt={s.alt ?? s.title} draggable={false} loading="eager" decoding="async" />}
                 <span className="twc-over">
                   <span className="twc-name">{s.title}</span>
                   {s.href ? <span className="twc-cta">{s.ctaLabel ?? "Use template"} ↗</span> : null}

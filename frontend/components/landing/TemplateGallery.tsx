@@ -1,18 +1,42 @@
-﻿import Link from "next/link";
-import TemplateWall, { type WallSlide } from "@/components/ui/template-wall";
-import { SHOWCASE_TEMPLATES } from "../templates/a4TemplateMeta";
+﻿"use client";
 
-const TEMPLATE_SLIDES: WallSlide[] = SHOWCASE_TEMPLATES.map((tpl) => ({
+import Link from "next/link";
+import TemplateWall, { type WallSlide } from "@/components/ui/template-wall";
+import GalleryInvoicePreview, { type GalleryInvoiceData } from "../templates/GalleryInvoicePreview";
+import { LISTED_GALLERY_TEMPLATES } from "../../lib/invoice/galleryTemplates";
+
+// Same sample invoice the /templates gallery shows, so both places render identical sheets.
+const PREVIEW_DATA: GalleryInvoiceData = {
+  senderName: "Northline Studio",
+  senderLine: "billing@northline.example",
+  senderAddress: "14 Canal Street\nLahore, Pakistan",
+  logoInitial: "N",
+  invoiceNumber: "INV-0042", issued: "05 Dec 2026", due: "19 Dec 2026",
+  clientName: "Harbor & Pine Ltd.", clientAddress: "88 Market Road\nKarachi, Pakistan",
+  items: [
+    { id: "brand", description: "Brand identity design", detail: "Logo, palette, usage guide", quantity: "1", rate: "$1,200.00", amount: "$1,200.00" },
+    { id: "web", description: "Website layout", detail: "5 responsive pages", quantity: "5", rate: "$240.00", amount: "$1,200.00" },
+    { id: "copy", description: "Copywriting", detail: "Per page", quantity: "5", rate: "$60.00", amount: "$300.00" },
+  ],
+  totals: [{ label: "Subtotal", value: "$2,700.00" }, { label: "Tax (5%)", value: "$135.00" }],
+  totalDue: "$2,835.00", terms: "Pay within 14 days by bank transfer.", notes: "We appreciate your business.",
+};
+
+const TEMPLATE_SLIDES: WallSlide[] = LISTED_GALLERY_TEMPLATES.map((tpl) => ({
   title: tpl.name,
-  image: `/templates/a4/${tpl.id}.png`,
-  alt: `${tpl.name} A4 invoice template preview`,
-  href: "/signup",
+  content: (
+    <GalleryInvoicePreview
+      layout={tpl.layout}
+      primaryColor={tpl.primary}
+      secondaryColor={tpl.secondary}
+      fontFamily={tpl.font}
+      decorative
+      data={PREVIEW_DATA}
+    />
+  ),
+  href: `/templates/${tpl.id}`,
   ctaLabel: "Use template",
 }));
-
-// The wall loops around a cylinder; with only six templates the seam would show on wide screens, so the list
-// is tripled to keep the join beyond the dissolving edge.
-const LOOPED_SLIDES: WallSlide[] = [...TEMPLATE_SLIDES, ...TEMPLATE_SLIDES, ...TEMPLATE_SLIDES];
 
 export default function TemplateGallery() {
   return (
@@ -31,7 +55,7 @@ export default function TemplateGallery() {
       </div>
       <div className="w-full">
         <TemplateWall
-          slides={LOOPED_SLIDES}
+          slides={TEMPLATE_SLIDES}
           label="A4 Template Gallery"
           background="#171615"
           height="clamp(480px, 58svh, 600px)"
