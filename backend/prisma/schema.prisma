@@ -374,3 +374,17 @@ model WorkspaceSettings {
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
+
+/// Safepay checkout session for an invoice. Looked up by tracker when Safepay's webhook arrives.
+model SafepayPayment {
+  tracker        String    @id @db.VarChar(128)
+  invoiceId      String    @db.Uuid
+  organizationId String    @db.Uuid
+  amount         Decimal   @db.Decimal(19, 4)
+  currency       String    @db.VarChar(3)
+  status         String    @default("PENDING") @db.VarChar(16)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  paidAt         DateTime? @db.Timestamptz(3)
+
+  @@index([invoiceId])
+}

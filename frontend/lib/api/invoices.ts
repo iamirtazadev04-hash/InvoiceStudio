@@ -342,6 +342,24 @@ export async function getPublicInvoice(token: string): Promise<PublicInvoiceDeta
   return payload as unknown as PublicInvoiceDetail;
 }
 
+/** Starts a Safepay checkout for a public invoice link and returns the hosted checkout URL. */
+export async function createPublicPayment(token: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/public/invoices/${encodeURIComponent(token)}/pay`, {
+      method: "POST",
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Could not connect to the payment service.");
+  }
+  const payload = await readInvoiceResponse(response, "Payment could not be started");
+  if (!isRecord(payload) || typeof payload.checkoutUrl !== "string" || !payload.checkoutUrl.startsWith("https://")) {
+    throw new Error("The payment service returned an unexpected response.");
+  }
+  return payload.checkoutUrl;
+}
+
 export async function getPublicLink(id: string): Promise<PublicInvoiceLinkResult> {
   const token = await getValidAccessToken();
   if (!token) throw new Error("Your session has expired. Please sign in again.");

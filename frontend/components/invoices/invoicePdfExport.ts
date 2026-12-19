@@ -15,9 +15,26 @@ type Html2PdfOptions = {
   pagebreak: { mode: Array<"avoid-all" | "css" | "legacy">; avoid: string[] };
 };
 
+/** The parts of a jsPDF document used to add the Pay Now link. */
+type PdfDocument = {
+  internal: { pageSize: { getWidth(): number; getHeight(): number } };
+  getNumberOfPages(): number;
+  setPage(page: number): unknown;
+  setFillColor(r: number, g: number, b: number): unknown;
+  setTextColor(r: number, g: number, b: number): unknown;
+  setFont(name: string, style: string): unknown;
+  setFontSize(size: number): unknown;
+  roundedRect(x: number, y: number, w: number, h: number, rx: number, ry: number, style: string): unknown;
+  text(text: string, x: number, y: number, options?: { align?: "center"; baseline?: "middle" }): unknown;
+  link(x: number, y: number, w: number, h: number, options: { url: string }): unknown;
+  addImage(data: string, format: "PNG", x: number, y: number, w: number, h: number): unknown;
+};
+
 type Html2PdfWorker = {
   set(options: Html2PdfOptions): Html2PdfWorker;
   from(element: HTMLElement): Html2PdfWorker;
+  toPdf(): Html2PdfWorker;
+  get(key: "pdf"): Promise<PdfDocument>;
   outputPdf(type: "blob"): Promise<Blob>;
   save(filename?: string): Promise<unknown>;
 };
@@ -30,6 +47,8 @@ export type InvoicePdfExportOptions = {
   backgroundColor?: string;
   loader?: Html2PdfLoader;
   pageSize?: "a4" | "minimal" | "studio" | "essential" | "executive";
+  /** Adds a clickable Pay Now button to the foot of the last page. */
+  payUrl?: string;
 };
 
 type InvoicePdfExportArgument = Html2PdfLoader | InvoicePdfExportOptions;
@@ -43,6 +62,7 @@ function resolveExportArgument(argument?: InvoicePdfExportArgument): {
   backgroundColor: string;
   loader: Html2PdfLoader;
   pageSize: "a4" | "minimal" | "studio" | "essential" | "executive";
+  payUrl?: string;
 } {
   if (typeof argument === "function") {
     return { backgroundColor: DEFAULT_PDF_BACKGROUND, loader: argument, pageSize: "a4" };
@@ -51,7 +71,61 @@ function resolveExportArgument(argument?: InvoicePdfExportArgument): {
     backgroundColor: argument?.backgroundColor ?? DEFAULT_PDF_BACKGROUND,
     loader: argument?.loader ?? defaultHtml2PdfLoader,
     pageSize: argument?.pageSize ?? "a4",
+    payUrl: argument?.payUrl,
   };
+}
+
+/** QR code (PNG data URL) for the payment link, or undefined if it cannot be made. */
+export async function createPayQrDataUrl(payUrl: string): Promise<string | undefined> {
+  try {
+    const QRCode = (await import("qrcode")).default;
+    return await QRCode.toDataURL(payUrl, { errorCorrectionLevel: "M", margin: 1, width: 256 });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Draws a Pay Now button in the bottom margin of the last page, with a QR code of the same payment link
+ * beside it, and links the button to the payment page.
+ */
+export function addPayNowLink(pdf: PdfDocument, payUrl: string, qrDataUrl?: string): void {
+  const page = pdf.getNumberOfPages();
+  pdf.setPage(page);
+  const buttonWidth = 40;
+  const buttonHeight = 8;
+  const qrSize = 11;
+  const gap = 4;
+  const groupWidth = buttonWidth + (qrDataUrl ? gap + qrSize : 0);
+  const x = (pdf.internal.pageSize.getWidth() - groupWidth) / 2;
+  const rowHeight = qrDataUrl ? qrSize : buttonHeight;
+  const rowY = pdf.internal.pageSize.getHeight() - rowHeight - 2;
+  const buttonY = rowY + (rowHeight - buttonHeight) / 2;
+  pdf.setFillColor(23, 22, 21);
+  pdf.roundedRect(x, buttonY, buttonWidth, buttonHeight, 4, 4, "F");
+  pdf.setTextColor(241, 237, 230);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  pdf.text("Pay Now", x + buttonWidth / 2, buttonY + buttonHeight / 2, { align: "center", baseline: "middle" });
+  pdf.link(x, buttonY, buttonWidth, buttonHeight, { url: payUrl });
+  if (qrDataUrl) {
+    const qrX = x + buttonWidth + gap;
+    pdf.addImage(qrDataUrl, "PNG", qrX, rowY, qrSize, qrSize);
+    pdf.link(qrX, rowY, qrSize, qrSize, { url: payUrl });
+  }
+}
+
+async function html2pdfWorker(
+  html2pdf: Html2PdfFactory,
+  element: HTMLElement,
+  options: Html2PdfOptions,
+  payUrl?: string,
+): Promise<Html2PdfWorker> {
+  const worker = html2pdf().set(options).from(element);
+  if (!payUrl) return worker;
+  const withPdf = worker.toPdf();
+  addPayNowLink(await withPdf.get("pdf"), payUrl, await createPayQrDataUrl(payUrl));
+  return withPdf;
 }
 
 export function invoicePdfFilename(invoiceNumber: string): string {
@@ -127,7 +201,7 @@ function pagedSheets(element: HTMLElement): HTMLElement[] {
 }
 
 /** Capture each A4 sheet separately so every PDF page matches one preview page exactly. */
-async function createPagedPdf(pages: HTMLElement[], backgroundColor: string) {
+async function createPagedPdf(pages: HTMLElement[], backgroundColor: string, payUrl?: string) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import("html2canvas"),
     import("jspdf"),
@@ -148,6 +222,7 @@ async function createPagedPdf(pages: HTMLElement[], backgroundColor: string) {
     if (index > 0) pdf.addPage("a4", "portrait");
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.98), "JPEG", 0, 0, 210, 297);
   }
+  if (payUrl) addPayNowLink(pdf as unknown as PdfDocument, payUrl, await createPayQrDataUrl(payUrl));
   return pdf;
 }
 
@@ -157,16 +232,14 @@ export async function createInvoicePdfBlob(
   filename: string,
   argument?: InvoicePdfExportArgument,
 ): Promise<Blob> {
-  const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
+  const { backgroundColor, loader, pageSize, payUrl } = resolveExportArgument(argument);
   const pages = pagedSheets(element);
   if (pages.length > 0) {
-    return (await createPagedPdf(pages, "#ffffff")).output("blob");
+    return (await createPagedPdf(pages, "#ffffff", payUrl)).output("blob");
   }
   const html2pdf = await loadHtml2Pdf(loader);
-  return html2pdf()
-    .set(createPdfOptions(filename, backgroundColor, pageSize))
-    .from(element)
-    .outputPdf("blob");
+  const worker = await html2pdfWorker(html2pdf, element, createPdfOptions(filename, backgroundColor, pageSize), payUrl);
+  return worker.outputPdf("blob");
 }
 
 /**
@@ -178,15 +251,13 @@ export async function downloadInvoiceElement(
   filename: string,
   argument?: InvoicePdfExportArgument,
 ): Promise<void> {
-  const { backgroundColor, loader, pageSize } = resolveExportArgument(argument);
+  const { backgroundColor, loader, pageSize, payUrl } = resolveExportArgument(argument);
   const pages = pagedSheets(element);
   if (pages.length > 0) {
-    (await createPagedPdf(pages, "#ffffff")).save(filename);
+    (await createPagedPdf(pages, "#ffffff", payUrl)).save(filename);
     return;
   }
   const html2pdf = await loadHtml2Pdf(loader);
-  await html2pdf()
-    .set(createPdfOptions(filename, backgroundColor, pageSize))
-    .from(element)
-    .save(filename);
+  const worker = await html2pdfWorker(html2pdf, element, createPdfOptions(filename, backgroundColor, pageSize), payUrl);
+  await worker.save(filename);
 }

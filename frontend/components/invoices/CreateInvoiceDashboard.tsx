@@ -3196,6 +3196,11 @@ export default function CreateInvoiceDashboard() {
               invoice={previewInvoice}
               calculation={previewCalculation}
               autoDownload={autoDownloadPdf}
+              getPayUrl={
+                invoiceId && ["SENT", "VIEWED", "OVERDUE"].includes(invoiceStatus)
+                  ? async () => `${(await getPublicLink(invoiceId)).publicUrl}?pay=1`
+                  : undefined
+              }
               taxLabel={taxLabel}
               workspaceInitials={workspaceInfo.initials}
               bankDetails={bankDetails}

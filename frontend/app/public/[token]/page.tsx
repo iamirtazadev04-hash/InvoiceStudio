@@ -41,5 +41,12 @@ export default async function PublicInvoicePage({
 }) {
   const [{ token }, query] = await Promise.all([params, searchParams]);
   // Links sent by WhatsApp, SMS and email end in ?pdf=1 and open straight to the PDF.
-  return <PublicInvoiceView token={token} openPdf={query.pdf === "1"} />;
+  return (
+    <PublicInvoiceView
+      token={token}
+      openPdf={query.pdf === "1"}
+      startPayment={query.pay === "1"}
+      paymentResult={typeof query.payment === "string" ? query.payment : undefined}
+    />
+  );
 }

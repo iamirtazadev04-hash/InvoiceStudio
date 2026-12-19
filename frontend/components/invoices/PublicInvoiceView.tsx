@@ -1,8 +1,9 @@
 "use client";
 
 import { parseAppearance } from "../../lib/invoice/appearance";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  createPublicPayment,
   getPublicInvoice,
   type PublicInvoiceDetail,
 } from "../../lib/api/invoices";
@@ -17,6 +18,10 @@ type PublicInvoiceViewProps = {
   token: string;
   /** Open the invoice straight as a PDF (links ending in ?pdf=1). */
   openPdf?: boolean;
+  /** ?pay=1 (the PDF Pay Now link): start checkout as soon as the invoice loads. */
+  startPayment?: boolean;
+  /** ?payment=success|cancelled, set by Safepay when the payer comes back. */
+  paymentResult?: string;
 };
 
 function toNumber(value: string | number | null | undefined): number {
@@ -143,13 +148,48 @@ function buildPreview(data: PublicInvoiceDetail): {
   return { invoice, calculation, model };
 }
 
-export default function PublicInvoiceView({ token, openPdf = false }: PublicInvoiceViewProps) {
+export default function PublicInvoiceView({ token, openPdf = false, startPayment = false, paymentResult }: PublicInvoiceViewProps) {
   const [data, setData] = useState<PublicInvoiceDetail | null>(null);
   const [error, setError] = useState("");
   // While the PDF is being made, a loading screen covers the page, so the
   // invoice page never flashes before the PDF opens.
   const [pdfFailed, setPdfFailed] = useState(false);
   const showPdfLoader = openPdf && !pdfFailed && !error;
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const autoPayStarted = useRef(false);
+  const payable = Boolean(
+    data && data.status !== "PAID" && data.status !== "CANCELLED" && Number(data.balanceDue) > 0,
+  );
+
+  async function payNow() {
+    if (paying) return;
+    setPaying(true);
+    setPayError("");
+    try {
+      window.location.assign(await createPublicPayment(token));
+    } catch (payFailure) {
+      setPayError(payFailure instanceof Error ? payFailure.message : "Payment could not be started.");
+      setPaying(false);
+    }
+  }
+
+  useEffect(() => {
+    if (startPayment && payable && !autoPayStarted.current) {
+      autoPayStarted.current = true;
+      void payNow();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startPayment, payable]);
+
+  // Back from Safepay: the webhook marks the invoice paid moments later, so look again shortly.
+  useEffect(() => {
+    if (paymentResult !== "success") return;
+    const timer = window.setTimeout(() => {
+      getPublicInvoice(token).then(setData).catch(() => undefined);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [paymentResult, token]);
 
   useEffect(() => {
     let active = true;
@@ -217,6 +257,18 @@ export default function PublicInvoiceView({ token, openPdf = false }: PublicInvo
         ) : null}
         {data.status === "PAID" ? (
           <p className={styles.notice}>This invoice has been paid.</p>
+        ) : paymentResult === "success" ? (
+          <p className={styles.notice} role="status">Payment received. Confirming it with the bank…</p>
+        ) : paymentResult === "cancelled" ? (
+          <p className={styles.notice} role="status">Payment was cancelled. You can try again.</p>
+        ) : null}
+        {payable && paymentResult !== "success" ? (
+          <div className={styles.payRow}>
+            <button type="button" className={styles.payButton} onClick={() => void payNow()} disabled={paying}>
+              {paying ? "Opening secure checkout…" : "Pay Now"}
+            </button>
+            {payError ? <p className={styles.payError} role="alert">{payError}</p> : null}
+          </div>
         ) : null}
       </div>
       <InvoicePreview
@@ -226,6 +278,7 @@ export default function PublicInvoiceView({ token, openPdf = false }: PublicInvo
         autoOpenPdf={openPdf}
         onAutoOpenPdfError={() => setPdfFailed(true)}
         bankDetails={data.bankDetails}
+        getPayUrl={payable ? async () => `${window.location.origin}/public/${encodeURIComponent(token)}?pay=1` : undefined}
         showShareActions={false}
         taxLabel="Tax"
         workspaceInitials={data.organization.name

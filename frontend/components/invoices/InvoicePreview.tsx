@@ -40,6 +40,8 @@ type InvoicePreviewProps = {
   workspaceInitials?: string;
   onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
   onGetPublicLink?: () => Promise<{ publicUrl: string }>;
+  /** Where the PDF Pay Now button sends the client; leave out for invoices that cannot be paid online. */
+  getPayUrl?: () => Promise<string | undefined>;
   bankDetails?: Record<string, string> | null;
   previewModel?: InvoicePreviewModel;
 };
@@ -155,6 +157,7 @@ export default function InvoicePreview({
   workspaceInitials,
   onSendEmail,
   onGetPublicLink,
+  getPayUrl,
   bankDetails,
   previewModel,
 }: InvoicePreviewProps) {
@@ -299,10 +302,19 @@ export default function InvoicePreview({
     }
   }
 
+  async function resolvePayUrl(): Promise<string | undefined> {
+    try {
+      return await getPayUrl?.();
+    } catch {
+      return undefined;
+    }
+  }
+
   async function handleOpenPdf() {
     try {
+      const payUrl = await resolvePayUrl();
       const blob = await withPreparedPdf((target) =>
-        createInvoicePdfBlob(target, invoicePdfFilename(invoice.invoiceNumber)),
+        createInvoicePdfBlob(target, invoicePdfFilename(invoice.invoiceNumber), { payUrl }),
       );
       window.location.replace(URL.createObjectURL(blob));
     } catch (error) {
@@ -316,11 +328,13 @@ export default function InvoicePreview({
     setPdfExportError("");
     setPdfExportState("preparing");
     try {
+      const payUrl = await resolvePayUrl();
       await withPreparedPdf(async (target) => {
         setPdfExportState("exporting");
         await downloadInvoiceElement(
           target,
           invoicePdfFilename(invoice.invoiceNumber),
+          { payUrl },
         );
       });
       setPdfExportState("success");
@@ -340,8 +354,9 @@ export default function InvoicePreview({
       throw new Error("This browser cannot create a shareable PDF file.");
     }
     const filename = invoicePdfFilename(invoice.invoiceNumber);
+    const payUrl = await resolvePayUrl();
     return withPreparedPdf(async (target) => {
-      const blob = await createInvoicePdfBlob(target, filename);
+      const blob = await createInvoicePdfBlob(target, filename, { payUrl });
       return new File([blob], filename, { type: "application/pdf" });
     });
   }

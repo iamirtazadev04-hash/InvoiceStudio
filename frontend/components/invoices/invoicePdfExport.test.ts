@@ -1,6 +1,8 @@
 import { expect, test } from "playwright/test";
 import {
+  addPayNowLink,
   createInvoicePdfBlob,
+  createPayQrDataUrl,
   downloadInvoiceElement,
   invoicePdfFilename,
   type Html2PdfLoader,
@@ -131,4 +133,67 @@ test("uses the resolved invoice page colour as the PDF capture background", asyn
   expect(options).toMatchObject({
     html2canvas: { backgroundColor: "#EDE7DC" },
   });
+});
+
+test("adds a Pay Now button with a linked QR code beside it on the last page", () => {
+  const calls: Array<[string, unknown[]]> = [];
+  const record = (name: string) => (...args: unknown[]) => {
+    calls.push([name, args]);
+  };
+  const pdf = {
+    internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
+    getNumberOfPages: () => 2,
+    setPage: record("setPage"),
+    setFillColor: record("setFillColor"),
+    setTextColor: record("setTextColor"),
+    setFont: record("setFont"),
+    setFontSize: record("setFontSize"),
+    roundedRect: record("roundedRect"),
+    text: record("text"),
+    link: record("link"),
+    addImage: record("addImage"),
+  };
+  addPayNowLink(pdf, "https://invoicexd.com/public/token?pay=1", "data:image/png;base64,AAA");
+
+  expect(calls[0]).toEqual(["setPage", [2]]);
+  const button = calls.find(([name]) => name === "roundedRect")![1] as number[];
+  const image = calls.find(([name]) => name === "addImage")![1] as [string, string, number, number, number, number];
+  expect(image[0]).toBe("data:image/png;base64,AAA");
+  // QR sits to the right of the button, inside the page, and the pair is centred.
+  expect(image[2]).toBeGreaterThan(button[0] + button[2]);
+  expect(image[2] + image[4]).toBeLessThanOrEqual(210);
+  expect(image[3] + image[5]).toBeLessThanOrEqual(297);
+  expect(button[0] + (image[2] + image[4] - button[0]) / 2).toBeCloseTo(105, 5);
+  const links = calls.filter(([name]) => name === "link").map(([, args]) => (args[4] as { url: string }).url);
+  expect(links).toEqual(["https://invoicexd.com/public/token?pay=1", "https://invoicexd.com/public/token?pay=1"]);
+});
+
+test("draws only the button when no QR code is available", () => {
+  const names: string[] = [];
+  const noop = (name: string) => () => {
+    names.push(name);
+  };
+  addPayNowLink(
+    {
+      internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
+      getNumberOfPages: () => 1,
+      setPage: noop("setPage"),
+      setFillColor: noop("setFillColor"),
+      setTextColor: noop("setTextColor"),
+      setFont: noop("setFont"),
+      setFontSize: noop("setFontSize"),
+      roundedRect: noop("roundedRect"),
+      text: noop("text"),
+      link: noop("link"),
+      addImage: noop("addImage"),
+    },
+    "https://invoicexd.com/public/token?pay=1",
+  );
+  expect(names).not.toContain("addImage");
+  expect(names.filter((name) => name === "link")).toHaveLength(1);
+});
+
+test("creates a PNG QR data URL for a payment link", async () => {
+  const dataUrl = await createPayQrDataUrl("https://invoicexd.com/public/token?pay=1");
+  expect(dataUrl?.startsWith("data:image/png;base64,")).toBe(true);
 });

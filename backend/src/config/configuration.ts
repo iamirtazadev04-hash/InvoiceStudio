@@ -88,6 +88,27 @@ export class AppConfig {
     return this.config.get<string>('APP_PUBLIC_URL', 'http://localhost:3000');
   }
 
+  /** Safepay: "sandbox" (test mode, the default) or "production". */
+  get safepayEnvironment(): 'sandbox' | 'production' {
+    return this.config.get<string>('SAFEPAY_ENVIRONMENT')?.trim().toLowerCase() === 'production'
+      ? 'production'
+      : 'sandbox';
+  }
+
+  /** Public API key ("sec_..."), sent as merchant_api_key. */
+  get safepayPublicKey(): string {
+    return this.config.get<string>('SAFEPAY_PUBLIC_KEY')?.trim() ?? '';
+  }
+
+  /** Private API secret key; only ever sent in the X-SFPY-MERCHANT-SECRET header. */
+  get safepaySecretKey(): string {
+    return this.config.get<string>('SAFEPAY_SECRET_KEY')?.trim() ?? '';
+  }
+
+  get safepayWebhookSecret(): string {
+    return this.config.get<string>('SAFEPAY_WEBHOOK_SECRET')?.trim() ?? '';
+  }
+
   /** Off unless set to "true", so local and test servers never email real clients. */
   get invoiceRemindersEnabled(): boolean {
     return String(this.config.get('INVOICE_REMINDERS_ENABLED') ?? '').toLowerCase() === 'true';
