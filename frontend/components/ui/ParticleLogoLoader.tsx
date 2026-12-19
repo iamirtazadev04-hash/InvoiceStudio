@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 const LOGO_SRC = "/logo.png";
 const LOGO_RATIO = 170 / 260;
 /** Phase lengths in ms: scatter, assemble, hold, disperse. */
-const PHASES = [700, 1700, 1300, 1100] as const;
+const PHASES = [500, 1400, 1000, 900] as const;
 /** Padding around the logo, as a share of its width. */
 const PAD = 0.3;
 const CYCLE = PHASES.reduce((sum, ms) => sum + ms, 0);
@@ -25,15 +25,20 @@ export default function ParticleLogoLoader({
   size = 220,
   label,
   showWord = true,
+  onSettled,
 }: {
   /** Width of the logo area in CSS pixels. */
   size?: number;
   /** Text shown under the logo (also the accessible name). */
   label?: string;
   showWord?: boolean;
+  /** Called once per loop when the logo has fully formed and is about to disperse: a clean moment to leave. */
+  onSettled?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
+  const settledRef = useRef(onSettled);
+  settledRef.current = onSettled;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -67,6 +72,7 @@ export default function ParticleLogoLoader({
       if (reduced) {
         ctx.drawImage(image, P, P, W, H);
         if (wordRef.current) wordRef.current.style.opacity = "1";
+        window.setTimeout(() => { if (!cancelled) settledRef.current?.(); }, 900);
         return;
       }
 
@@ -99,6 +105,7 @@ export default function ParticleLogoLoader({
 
       const start = performance.now();
       let lastPhase = -1;
+      let settledCycle = -1;
       const frame = (now: number) => {
         const elapsed = now - start;
         const cycle = elapsed % CYCLE;
@@ -109,6 +116,11 @@ export default function ParticleLogoLoader({
           acc += PHASES[i];
         }
         const local = (cycle - acc) / PHASES[phase];
+        const cycleNo = Math.floor(elapsed / CYCLE);
+        if (phase === 2 && local >= 0.7 && settledCycle !== cycleNo) {
+          settledCycle = cycleNo;
+          settledRef.current?.();
+        }
 
         if (phase !== lastPhase) {
           lastPhase = phase;
@@ -168,7 +180,10 @@ export default function ParticleLogoLoader({
 
   return (
     <div role="status" aria-label={label ?? "Loading"} className="flex flex-col items-center gap-4">
-      <div style={{ width: size, height: size * LOGO_RATIO }} className="relative">
+      <div
+        style={{ width: size, height: size * LOGO_RATIO, marginBlock: size * PAD * 0.6 }}
+        className="relative"
+      >
         <canvas
           ref={canvasRef}
           aria-hidden

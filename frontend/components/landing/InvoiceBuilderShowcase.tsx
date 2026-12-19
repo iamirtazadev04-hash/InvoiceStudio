@@ -1,22 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { motion } from "motion/react";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 import {
   revealItemVariants,
   staggerVariants,
 } from "../../animations/variants/landing";
+import { DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
 
-type ActiveField = "client" | "service" | "amount" | "color" | "export" | null;
+type ActiveField =
+  | "client"
+  | "service"
+  | "amount"
+  | "color"
+  | "export"
+  | "font"
+  | "send"
+  | "sendTab"
+  | "sendBtn"
+  | null;
+
+type SendChannel = "email" | "whatsapp";
 
 interface DemoPreset {
-  templateIndex: number;
   client: string;
   service: string;
   amount: number;
-  initialColorIndex: number;
-  nextColorIndex: number;
+  // Each loop changes a different thing; null means "leave it alone".
+  nextColorIndex: number | null;
+  nextFontIndex: number | null;
   invoiceNo: string;
 }
 
@@ -28,34 +42,40 @@ const ACCENT_COLORS = [
   { name: "Terracotta", hex: "#c2410c", soft: "rgba(194, 65, 12, 0.12)" },
 ] as const;
 
+const FONT_OPTIONS = [
+  { name: "Modern", family: "Arial, Helvetica, sans-serif" },
+  { name: "Classic", family: "Georgia, 'Times New Roman', serif" },
+  { name: "Mono", family: "'Courier New', Consolas, monospace" },
+] as const;
+
 const DEMO_PRESETS: DemoPreset[] = [
   {
-    templateIndex: 0,
     client: "Acme Studio LLC",
     service: "Brand Identity & UI",
     amount: 1250,
-    initialColorIndex: 0,
-    nextColorIndex: 0,
+    nextColorIndex: 1,
+    nextFontIndex: null,
     invoiceNo: "INV-042",
   },
   {
-    templateIndex: 0,
     client: "Northstar Labs",
     service: "Product Design Sprint",
     amount: 1800,
-    initialColorIndex: 0,
-    nextColorIndex: 0,
+    nextColorIndex: null,
+    nextFontIndex: 1,
     invoiceNo: "INV-043",
+  },
+  {
+    client: "Willow & Co",
+    service: "Website Redesign",
+    amount: 2400,
+    nextColorIndex: 4,
+    nextFontIndex: 2,
+    invoiceNo: "INV-044",
   },
 ];
 
-const CURSOR_POSITIONS: Record<Exclude<ActiveField, null>, { x: number; y: number }> = {
-  client: { x: 52, y: 39 },
-  service: { x: 48, y: 52 },
-  amount: { x: 44, y: 65 },
-  color: { x: 42, y: 80 },
-  export: { x: 50, y: 91 },
-};
+type CursorTarget = Exclude<ActiveField, null>;
 
 function formatUsd(value: number) {
   return `$${value.toLocaleString("en-US", {
@@ -70,7 +90,7 @@ export default function InvoiceBuilderShowcase() {
   const [inView, setInView] = useState(false);
 
   // Deterministic initial state so SSR and initial hydration always match.
-  const [templateIndex, setTemplateIndex] = useState(0);
+  const [fontIndex, setFontIndex] = useState(0);
   const [colorIndex, setColorIndex] = useState(0);
   const [clientText, setClientText] = useState(DEMO_PRESETS[0].client);
   const [serviceText, setServiceText] = useState(DEMO_PRESETS[0].service);
@@ -78,7 +98,27 @@ export default function InvoiceBuilderShowcase() {
   const [invoiceNo, setInvoiceNo] = useState(DEMO_PRESETS[0].invoiceNo);
   const [activeField, setActiveField] = useState<ActiveField>("client");
   const [cursorClicking, setCursorClicking] = useState(false);
+  const [cursorTarget, setCursorTarget] = useState<CursorTarget>("client");
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const targetRefs = useRef<Partial<Record<CursorTarget, HTMLElement | null>>>(
+    {},
+  );
+  const setTargetRef = (key: CursorTarget) => (el: HTMLElement | null) => {
+    targetRefs.current[key] = el;
+  };
   const [exportSuccess, setExportSuccess] = useState(false);
+  const [sendChannel, setSendChannel] = useState<SendChannel | null>(null);
+  const [sendDone, setSendDone] = useState(false);
+  const [demoNext, setDemoNext] = useState<{
+    color: number | null;
+    font: number | null;
+  }>({
+    color: DEMO_PRESETS[0].nextColorIndex,
+    font: DEMO_PRESETS[0].nextFontIndex,
+  });
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -95,10 +135,34 @@ export default function InvoiceBuilderShowcase() {
   }, []);
 
   useEffect(() => {
+    const update = () => {
+      const sidebar = sidebarRef.current;
+      const el = targetRefs.current[cursorTarget];
+      if (!sidebar || !el) return;
+      const s = sidebar.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const isInput =
+        cursorTarget === "client" ||
+        cursorTarget === "service" ||
+        cursorTarget === "amount";
+      setCursorPos({
+        x:
+          r.left -
+          s.left +
+          (isInput ? Math.min(r.width * 0.6, 120) : r.width / 2),
+        y: r.top - s.top + r.height / 2,
+      });
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [cursorTarget, reduceMotion]);
+
+  useEffect(() => {
     if (reduceMotion) {
       const preset = DEMO_PRESETS[0];
-      setTemplateIndex(preset.templateIndex);
-      setColorIndex(preset.initialColorIndex);
+      setFontIndex(0);
+      setColorIndex(0);
       setClientText(preset.client);
       setServiceText(preset.service);
       setAmountText(String(preset.amount));
@@ -106,6 +170,7 @@ export default function InvoiceBuilderShowcase() {
       setActiveField(null);
       setCursorClicking(false);
       setExportSuccess(false);
+      setSendChannel(null);
       return;
     }
 
@@ -140,61 +205,120 @@ export default function InvoiceBuilderShowcase() {
         presetIdx++;
 
         setExportSuccess(false);
-        setTemplateIndex(preset.templateIndex);
-        setColorIndex(preset.initialColorIndex);
+        setSendChannel(null);
+        setSendDone(false);
+        setDemoNext({
+          color: preset.nextColorIndex,
+          font: preset.nextFontIndex,
+        });
+        setFontIndex(0);
+        setColorIndex(0);
         setInvoiceNo(preset.invoiceNo);
         setClientText("");
         setServiceText("");
         setAmountText("");
 
-        setActiveField("client");
-        await wait(420);
+        setActiveField(null);
+        setCursorTarget("client");
+        await wait(700);
         if (cancelled) return;
         setCursorClicking(true);
         await wait(160);
+        setActiveField("client");
         setCursorClicking(false);
         await typeString(preset.client, setClientText, 50);
         if (cancelled) return;
 
         await wait(240);
-        setActiveField("service");
-        await wait(340);
+        setActiveField(null);
+        setCursorTarget("service");
+        await wait(560);
         if (cancelled) return;
         setCursorClicking(true);
         await wait(160);
+        setActiveField("service");
         setCursorClicking(false);
         await typeString(preset.service, setServiceText, 44);
         if (cancelled) return;
 
         await wait(240);
-        setActiveField("amount");
-        await wait(340);
+        setActiveField(null);
+        setCursorTarget("amount");
+        await wait(560);
         if (cancelled) return;
         setCursorClicking(true);
         await wait(160);
+        setActiveField("amount");
         setCursorClicking(false);
         await typeString(String(preset.amount), setAmountText, 75);
         if (cancelled) return;
 
         await wait(320);
-        setActiveField("color");
-        await wait(420);
-        if (cancelled) return;
-        setCursorClicking(true);
-        await wait(160);
-        setColorIndex(preset.nextColorIndex);
-        setCursorClicking(false);
+        setActiveField(null);
 
-        await wait(420);
-        setActiveField("export");
-        await wait(420);
+        if (preset.nextFontIndex !== null) {
+          setCursorTarget("font");
+          await wait(560);
+          if (cancelled) return;
+          setCursorClicking(true);
+          setFontIndex(preset.nextFontIndex);
+          await wait(160);
+          setCursorClicking(false);
+          await wait(420);
+        }
+
+        if (preset.nextColorIndex !== null) {
+          setCursorTarget("color");
+          await wait(560);
+          if (cancelled) return;
+          setCursorClicking(true);
+          setColorIndex(preset.nextColorIndex);
+          await wait(160);
+          setCursorClicking(false);
+          await wait(420);
+        }
+
+        setCursorTarget("export");
+        await wait(560);
         if (cancelled) return;
         setCursorClicking(true);
         await wait(160);
         setCursorClicking(false);
+        setActiveField("export");
         setExportSuccess(true);
 
-        await wait(2400);
+        // Send flow: open the modal on Email, switch to WhatsApp, send.
+        await wait(900);
+        setActiveField(null);
+        setCursorTarget("send");
+        await wait(560);
+        if (cancelled) return;
+        setCursorClicking(true);
+        await wait(160);
+        setCursorClicking(false);
+        setSendChannel("email");
+
+        await wait(1500);
+        setCursorTarget("sendTab");
+        await wait(560);
+        if (cancelled) return;
+        setCursorClicking(true);
+        await wait(160);
+        setCursorClicking(false);
+        setSendChannel("whatsapp");
+
+        await wait(1400);
+        setCursorTarget("sendBtn");
+        await wait(560);
+        if (cancelled) return;
+        setCursorClicking(true);
+        await wait(160);
+        setCursorClicking(false);
+        setSendDone(true);
+
+        await wait(1300);
+        setSendChannel(null);
+        await wait(1400);
       }
     };
 
@@ -209,11 +333,7 @@ export default function InvoiceBuilderShowcase() {
   const parsedAmount = Number(amountText.replace(/[^0-9.]/g, "")) || 0;
   const taxAmount = parsedAmount * 0.1;
   const totalAmount = parsedAmount + taxAmount;
-  const activeColor = ACCENT_COLORS[0];
-  const cursorPos =
-    activeField && activeField !== null
-      ? CURSOR_POSITIONS[activeField]
-      : CURSOR_POSITIONS.client;
+  const activeColor = ACCENT_COLORS[colorIndex];
 
   return (
     <section
@@ -247,7 +367,7 @@ export default function InvoiceBuilderShowcase() {
         <motion.div variants={revealItemVariants}>
           <a
             className="button-gold builder-cta button-arrow"
-            href="/signup"
+            href={`/templates/${DEFAULT_GALLERY_TEMPLATE_ID}`}
           >
             <span>Create Your Free Invoice</span>
             <img
@@ -298,25 +418,11 @@ export default function InvoiceBuilderShowcase() {
           </div>
 
           <div className="builder-workspace">
-            <div className="builder-sidebar">
-              <div className="builder-template-row">
-                {[0, 1, 2].map((idx) => (
-                  <div
-                    key={idx}
-                    className={`builder-mini-tpl${
-                      templateIndex === idx ? " is-active" : ""
-                    }`}
-                  >
-                    <span className="builder-mini-line is-head" />
-                    <span className="builder-mini-line" />
-                    <span className="builder-mini-line is-short" />
-                  </div>
-                ))}
-              </div>
-
+            <div className="builder-sidebar" ref={sidebarRef}>
               <span className="builder-field-group-label">INVOICE DETAILS</span>
 
               <div
+                ref={setTargetRef("client")}
                 className={`builder-input-box${
                   activeField === "client" ? " is-focused" : ""
                 }`}
@@ -330,6 +436,7 @@ export default function InvoiceBuilderShowcase() {
               </div>
 
               <div
+                ref={setTargetRef("service")}
                 className={`builder-input-box${
                   activeField === "service" ? " is-focused" : ""
                 }`}
@@ -343,16 +450,33 @@ export default function InvoiceBuilderShowcase() {
               </div>
 
               <div
+                ref={setTargetRef("amount")}
                 className={`builder-input-box${
                   activeField === "amount" ? " is-focused" : ""
                 }`}
               >
                 <span className="builder-input-text">
-                  {amountText ? `$${amountText} · 10% Tax` : "Amount"}
+                  {amountText ? `$${amountText}` : "Amount"}
                 </span>
                 {activeField === "amount" && !reduceMotion && (
                   <span className="builder-caret" />
                 )}
+              </div>
+
+              <span className="builder-field-group-label">FONT</span>
+              <div className="builder-font-row">
+                {FONT_OPTIONS.map((font, idx) => (
+                  <span
+                    key={font.name}
+                    ref={idx === demoNext.font ? setTargetRef("font") : undefined}
+                    className={`builder-font-chip${
+                      fontIndex === idx ? " is-selected" : ""
+                    }`}
+                    style={{ fontFamily: font.family }}
+                  >
+                    Aa
+                  </span>
+                ))}
               </div>
 
               <span className="builder-field-group-label">BRAND COLOR</span>
@@ -360,6 +484,11 @@ export default function InvoiceBuilderShowcase() {
                 {ACCENT_COLORS.map((swatch, idx) => (
                   <span
                     key={swatch.name}
+                    ref={
+                      idx === demoNext.color
+                        ? setTargetRef("color")
+                        : undefined
+                    }
                     className={`builder-swatch${
                       colorIndex === idx ? " is-selected" : ""
                     }`}
@@ -369,19 +498,20 @@ export default function InvoiceBuilderShowcase() {
               </div>
 
               <div
+                ref={setTargetRef("export")}
                 className={`builder-export-btn${
                   exportSuccess ? " is-exported" : ""
                 }`}
               >
-                <span>{exportSuccess ? "✓ PDF Exported" : "Export PDF ›"}</span>
+                <span>{exportSuccess ? "✓ Draft saved" : "Save draft"}</span>
               </div>
 
-              {!reduceMotion && (
+              {!reduceMotion && cursorPos && (
                 <div
                   className={`builder-cursor${cursorClicking ? " is-clicking" : ""}`}
                   style={{
-                    left: `${cursorPos.x}%`,
-                    top: `${cursorPos.y}%`,
+                    left: `${cursorPos.x}px`,
+                    top: `${cursorPos.y}px`,
                   }}
                 >
                   <svg viewBox="0 0 20 20" fill="none">
@@ -404,7 +534,14 @@ export default function InvoiceBuilderShowcase() {
               </div>
 
               <div
-                className={`builder-invoice-paper builder-paper-tpl-${templateIndex}`}
+                className="builder-invoice-paper"
+                style={
+                  {
+                    "--builder-accent": activeColor.hex,
+                    fontFamily: FONT_OPTIONS[fontIndex].family,
+                    "--builder-accent-soft": activeColor.soft,
+                  } as CSSProperties
+                }
               >
                 <div className="builder-paper-hero">
                   <div>
@@ -435,10 +572,58 @@ export default function InvoiceBuilderShowcase() {
 
               <div className="builder-preview-foot">
                 <span>Ready for PDF download, Email &amp; WhatsApp</span>
-                <span className="builder-send-pill">Send ›</span>
+                <span className="builder-send-pill" ref={setTargetRef("send")}>
+                  Send ›
+                </span>
               </div>
             </div>
           </div>
+
+          {sendChannel && (
+            <div className="builder-send-overlay">
+              <div className="builder-send-modal">
+                <strong className="builder-send-title">Send invoice</strong>
+                <small>
+                  {invoiceNo} · Acme Studio LLC · {formatUsd(totalAmount)}
+                </small>
+                <div className="builder-send-tabs">
+                  <span className={sendChannel === "email" ? "is-active" : ""}>
+                    Email
+                  </span>
+                  <span
+                    ref={setTargetRef("sendTab")}
+                    className={sendChannel === "whatsapp" ? "is-active" : ""}
+                  >
+                    WhatsApp
+                  </span>
+                </div>
+                {sendChannel === "email" ? (
+                  <>
+                    <div className="builder-send-field is-focused">
+                      billing@acmestudio.com
+                    </div>
+                    <div className="builder-send-field">
+                      Invoice {invoiceNo} from Jackson Studio
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="builder-send-field">+1 415 555 0182</div>
+                    <div className="builder-send-bubble">
+                      Hi, your invoice <b>{invoiceNo}</b> for{" "}
+                      <b>{formatUsd(totalAmount)}</b> is ready.
+                    </div>
+                  </>
+                )}
+                <span
+                  ref={setTargetRef("sendBtn")}
+                  className={`builder-send-btn${sendDone ? " is-sent" : ""}`}
+                >
+                  {sendDone ? "✓ Sent" : "Send invoice"}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="builder-badge builder-badge-bottom">

@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import { revealVariants } from "../../animations/variants/landing";
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
+import { DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
 
 export default function CtaBanner() {
   const reduceMotion = useReducedMotionPreference();
@@ -30,7 +31,7 @@ export default function CtaBanner() {
       </div>
       <a
         className="button-gold cta-button button-arrow"
-        href="/signup"
+        href={`/templates/${DEFAULT_GALLERY_TEMPLATE_ID}`}
       >
         <span>Get Started Free - No Credit Card Required</span>
         <img

@@ -118,9 +118,12 @@ export default function LandingMotion({ children }: LandingMotionProps) {
             0,
             document.documentElement.scrollHeight - window.innerHeight
           );
-          lenis.scrollTo(Math.min(Math.max(top, 0), maxTop), {
-            duration: 1.1,
-            easing: (t: number) => 1 - Math.pow(1 - t, 3),
+          const destination = Math.min(Math.max(top, 0), maxTop);
+          // Longer trips take longer, and the ease-in-out starts and lands gently instead of rushing off the line.
+          const distance = Math.abs(destination - window.scrollY);
+          lenis.scrollTo(destination, {
+            duration: Math.min(2.2, Math.max(0.9, 0.7 + distance / 2600)),
+            easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
             onComplete: () => {
               const correction = targetEl.getBoundingClientRect().top - headerOffset;
               if (Math.abs(correction) > 2) {

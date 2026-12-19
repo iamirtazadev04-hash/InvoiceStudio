@@ -4,7 +4,6 @@ import Stats from "../components/landing/Stats";
 import InvoiceBuilderShowcase from "../components/landing/InvoiceBuilderShowcase";
 import CorePillars from "../components/landing/CorePillars";
 import OneInvoice from "../components/landing/OneInvoice";
-import MoneyInOut from "../components/landing/MoneyInOut";
 import TemplateGallery from "../components/landing/TemplateGallery";
 import Faq from "../components/landing/Faq";
 import CtaBanner from "../components/landing/CtaBanner";
@@ -24,7 +23,6 @@ export default function HomePage() {
           <InvoiceBuilderShowcase />
           <CorePillars />
           <OneInvoice />
-          <MoneyInOut />
           <TemplateGallery />
           <Faq />
           <CtaBanner />

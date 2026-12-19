@@ -8,7 +8,7 @@ import { markSkipLoader } from "../ui/skipLoader";
 const links = [
   { label: "How It Works", href: "/#how-it-works" },
   { label: "Features", href: "/#features" },
-  { label: "Templates", href: "/templates" },
+  { label: "Templates", href: "/#template-gallery" },
   { label: "Why Us", href: "/#why-us" },
   { label: "FAQS", href: "/#faqs" },
 ];
@@ -21,7 +21,7 @@ export default function Navbar() {
   // Highlight the link of the section currently in view (landing) or the current page (/templates).
   useEffect(() => {
     if (pathname === "/templates" || pathname.startsWith("/templates/")) {
-      setActiveHref("/templates");
+      setActiveHref("/#template-gallery");
       return;
     }
     if (pathname !== "/") {

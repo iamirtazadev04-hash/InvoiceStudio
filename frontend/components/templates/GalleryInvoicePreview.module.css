@@ -1702,3 +1702,76 @@
 .bmTerms { margin-top: 24px; color: #6b7280; font-size: 12px; }
 .bmThanks { margin-top: 40px; padding: 14px 18px; border-radius: 6px; background: #eef4ff; color: #1e2d4d; font-size: 12px; }
 .bmTerms + .bmThanks { margin-top: 16px; }
+
+/* Live preview showing every page at its natural height. */
+.pagedViewport {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.pagedFrame {
+  position: relative;
+  margin: 0 auto;
+  background: #2a2723;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.4);
+}
+
+.pagedInner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 794px;
+  transform-origin: top left;
+}
+
+/* Payment terms and notes sit at the foot of the page. Side insets match each layout margins. */
+.pinFoot {
+  position: absolute;
+  right: var(--pin-r, 57.6px);
+  bottom: var(--pin-b, 48px);
+  left: var(--pin-l, 57.6px);
+}
+.pinFoot > div { margin-top: 0; }
+.invoice.ochre { --pin-l: 49px; --pin-r: 48px; }
+.invoice.indigo, .invoice.blueprint, .invoice.rose, .invoice.lime, .invoice.blue { --pin-l: 56px; --pin-r: 56px; }
+.invoice.violet { --pin-l: 77.5px; --pin-r: 53.5px; }
+.invoice.beige { --pin-l: 80.2px; --pin-r: 80.2px; }
+.invoice.forest { --pin-l: 275.6px; --pin-r: 45.2px; }
+
+/* Terms on the left, notes on the right, sharing the footer line. */
+.pinRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; }
+.pinRow > div { display: contents; }
+.pinRow > div > div { max-width: 48%; overflow-wrap: break-word; }
+.pinRow > div > div:last-child:not(:first-child) { text-align: right; }
+.invoice.forest .pinRow { flex-direction: column; gap: 4px; }
+.invoice.forest .pinRow > div > div { max-width: 100%; }
+.invoice.forest .pinRow > div > div:last-child:not(:first-child) { text-align: left; }
+
+/* Placeholder shown in the middle of the preview frame while the invoice loads. */
+.pagedSkeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.pagedSkeleton span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #36322c 0%, #4a443b 50%, #36322c 100%);
+  background-size: 200% 100%;
+  animation: pagedShimmer 1.2s ease-in-out infinite;
+}
+@keyframes pagedShimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pagedSkeleton span { animation: none; }
+}

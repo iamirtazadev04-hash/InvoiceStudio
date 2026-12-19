@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import InvoiceDatePicker from "../invoices/InvoiceDatePicker";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import GalleryInvoicePreview, {
   GalleryInvoicePages,
@@ -60,6 +61,100 @@ function longDate(iso: string): string {
 /** Free PDF downloads a visitor gets without an account (kept in this browser). */
 const FREE_DOWNLOADS = 2;
 const FREE_DOWNLOADS_KEY = "invoicexd_free_downloads";
+
+/** Longest brand tagline and notes, in characters, so the invoice footer always fits the page. */
+const TAGLINE_LIMIT = 150;
+const NOTES_LIMIT = 200;
+
+interface SelectOption { id: string; label: string; family?: string }
+
+/** Themed dropdown that opens under its field and shows four options at a time; the rest scroll. */
+function ThemedSelect({ id, label, value, onChange, options }: { id: string; label: string; value: string; onChange: (id: string) => void; options: SelectOption[] }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const current = options.find((option) => option.id === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+
+  // Keep the whole list on screen when the field sits near the bottom of the window.
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open]);
+
+  function toggle() {
+    setActive(Math.max(0, options.findIndex((option) => option.id === value)));
+    setOpen((state) => !state);
+  }
+
+  function choose(id: string) {
+    onChange(id);
+    setOpen(false);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Escape") { setOpen(false); return; }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) { toggle(); return; }
+      setActive((index) => Math.min(options.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1))));
+    } else if ((event.key === "Enter" || event.key === " ") && open) {
+      event.preventDefault();
+      choose(options[active].id);
+    }
+  }
+
+  return (
+    <div className={styles.field} ref={rootRef} onKeyDown={onKeyDown}>
+      <span id={`${id}-label`}>{label}</span>
+      <div className={styles.pickerWrap}>
+        <button
+          type="button"
+          className={styles.pickerButton}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-labelledby={`${id}-label`}
+          onClick={toggle}
+        >
+          <span>{current.label}</span>
+          <svg className={styles.pickerChevron} data-open={open} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+        </button>
+        {open ? (
+          <ul ref={listRef} className={styles.pickerList} role="listbox" aria-labelledby={`${id}-label`} data-lenis-prevent>
+            {options.map((option, index) => (
+              <li
+                key={option.id}
+                role="option"
+                aria-selected={option.id === value}
+                data-active={index === active}
+                className={styles.pickerOption}
+                style={{ fontFamily: option.family }}
+                onPointerEnter={() => setActive(index)}
+                onClick={() => choose(option.id)}
+              >
+                <span>{option.label}</span>
+                {option.id === value ? <span aria-hidden="true">&#10003;</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 export default function UseTemplate({ name, layout, primary, secondary, font }: UseTemplateProps) {
   const pdfRef = useRef<HTMLDivElement>(null);
@@ -227,9 +322,15 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
             </button>
           </div>
           <p className={`${styles.quota} ${left === 0 ? styles.quotaEmpty : ""}`} role="status">
-            {left > 0
-              ? `${left} of ${FREE_DOWNLOADS} free PDF downloads left. Sign up to create unlimited invoices.`
-              : `You have used your ${FREE_DOWNLOADS} free PDF downloads. Sign up to keep creating invoices.`}
+            <span className={styles.quotaMain}>
+              {left > 0
+                ? `${left} of ${FREE_DOWNLOADS} free downloads left`
+                : "Free downloads used"}
+            </span>
+            <span className={styles.quotaSub}>
+              <Link href="/signup">{left > 0 ? "Sign up" : "Create a free account"}</Link>
+              {left > 0 ? " for unlimited invoices" : " to keep downloading"}
+            </span>
           </p>
         </div>
       </header>
@@ -268,12 +369,34 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
               <label className={styles.field}>Invoice number
                 <input value={number} maxLength={24} onChange={(e) => setNumber(e.target.value)} />
               </label>
-              <label className={styles.field}>Issue date
-                <input type="date" value={issued} onChange={(e) => setIssued(e.target.value)} />
-              </label>
-              <label className={styles.field}>Due date
-                <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-              </label>
+              <div className="mt-2 min-w-0">
+                <InvoiceDatePicker
+                  id="tpl-issue-date"
+                  label="Issue date"
+                  value={issued}
+                  onChange={(val) => {
+                    setIssued(val);
+                    // The due date can never fall before the issue date: move it along if it would.
+                    if (val && due && due < val) setDue(val);
+                  }}
+                  triggerClassName="flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-solid border-[var(--line)] bg-[var(--input)] px-3 py-[9px] text-left text-[14px]! font-normal! text-[var(--ink)]! transition-colors hover:border-[var(--gold)] focus-visible:border-[var(--gold)] focus-visible:outline-none aria-expanded:border-[var(--gold)]"
+                  labelClassName={styles.fieldLabel}
+                  iconClassName="h-4 w-4 shrink-0 opacity-80"
+                />
+              </div>
+              <div className="mt-2 min-w-0">
+                <InvoiceDatePicker
+                  id="tpl-due-date"
+                  label="Due date"
+                  value={due}
+                  minIso={issued || undefined}
+                  quickDays={[7, 14, 30]}
+                  onChange={setDue}
+                  triggerClassName="flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-solid border-[var(--line)] bg-[var(--input)] px-3 py-[9px] text-left text-[14px]! font-normal! text-[var(--ink)]! transition-colors hover:border-[var(--gold)] focus-visible:border-[var(--gold)] focus-visible:outline-none aria-expanded:border-[var(--gold)]"
+                  labelClassName={styles.fieldLabel}
+                  iconClassName="h-4 w-4 shrink-0 opacity-80"
+                />
+              </div>
             </div>
           </section>
 
@@ -299,39 +422,24 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
             })}
             <button type="button" className={styles.link} onClick={addItem}>+ Add another item</button>
             <div className={styles.grid2}>
-              <label className={styles.field}>Discount
-                <select value={discount} onChange={(e) => setDiscount(e.target.value)}>
-                  {["0", "5", "10", "15", "20"].map((value) => <option key={value} value={value}>{value}%</option>)}
-                </select>
-              </label>
-              <label className={styles.field}>Tax
-                <select value={tax} onChange={(e) => setTax(e.target.value)}>
-                  <option value="0">No tax (0%)</option>
-                  {["5", "10", "15", "18", "20"].map((value) => <option key={value} value={value}>{value}%</option>)}
-                </select>
-              </label>
+              <ThemedSelect id="discount" label="Discount" value={discount} onChange={setDiscount} options={["0", "5", "10", "15", "20"].map((value) => ({ id: value, label: `${value}%` }))} />
+              <ThemedSelect id="tax" label="Tax" value={tax} onChange={setTax} options={[{ id: "0", label: "No tax (0%)" }, ...["5", "10", "15", "18", "20"].map((value) => ({ id: value, label: `${value}%` }))]} />
             </div>
           </section>
 
           <section className={styles.card} aria-labelledby="payment-heading">
             <h2 id="payment-heading">Payment &amp; notes</h2>
             <div className={styles.grid2}>
-              <label className={styles.field}>Payment terms
-                <select value={terms} onChange={(e) => changeTerms(e.target.value)}>
-                  {TERMS.map((entry) => <option key={entry.label} value={entry.label}>{entry.label}</option>)}
-                </select>
-              </label>
-              <label className={styles.field}>Payment method
-                <select value={method} onChange={(e) => setMethod(e.target.value)}>
-                  {METHODS.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
-                </select>
-              </label>
+              <ThemedSelect id="terms" label="Payment terms" value={terms} onChange={changeTerms} options={TERMS.map((entry) => ({ id: entry.label, label: entry.label }))} />
+              <ThemedSelect id="method" label="Payment method" value={method} onChange={setMethod} options={METHODS.map((entry) => ({ id: entry, label: entry }))} />
             </div>
-            <label className={styles.field}>Brand tagline
-              <input value={tagline} maxLength={255} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Design with purpose" />
+            <label className={styles.field}>
+              <span className={styles.limitRow}>Brand tagline <span className={styles.limitCount} data-full={tagline.length >= TAGLINE_LIMIT}>{tagline.length}/{TAGLINE_LIMIT}</span></span>
+              <input value={tagline} maxLength={TAGLINE_LIMIT} onChange={(e) => setTagline(e.target.value.slice(0, TAGLINE_LIMIT))} placeholder="e.g. Design with purpose" />
             </label>
-            <label className={styles.field}>Notes
-              <textarea value={notes} maxLength={600} rows={3} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Thank you for your business! Payment is due within 14 days." />
+            <label className={styles.field}>
+              <span className={styles.limitRow}>Notes <span className={styles.limitCount} data-full={notes.length >= NOTES_LIMIT}>{notes.length}/{NOTES_LIMIT}</span></span>
+              <textarea value={notes} maxLength={NOTES_LIMIT} rows={3} onChange={(e) => setNotes(e.target.value.slice(0, NOTES_LIMIT))} placeholder="e.g. Thank you for your business! Payment is due within 14 days." />
             </label>
           </section>
         </div>
@@ -345,7 +453,7 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
                 primaryColor={primaryColour}
                 secondaryColor={secondary}
                 fontFamily={fontFamily}
-                data={data}
+                paged fit data={data}
               />
             <div className={styles.sheetOverlay}>
                 <button type="button" className={styles.overlayPrimary} onClick={() => { setPreviewOpen(true); previewDialogRef.current?.showModal(); }}>Preview</button>
@@ -366,25 +474,28 @@ export default function UseTemplate({ name, layout, primary, secondary, font }: 
                   <button type="button" className={styles.modalClose} onClick={() => previewDialogRef.current?.close()}>Close</button>
                 </div>
                 <div className={styles.modalSheet}>
-                  <GalleryInvoicePreview layout={layout} primaryColor={primaryColour} secondaryColor={secondary} fontFamily={fontFamily} data={data} />
+                  <GalleryInvoicePreview layout={layout} primaryColor={primaryColour} secondaryColor={secondary} fontFamily={fontFamily} paged data={data} />
                 </div>
               </div>
             </dialog>
           </section>
           <section className={styles.card} aria-labelledby="customize-heading">
             <h2 id="customize-heading">Customize invoice</h2>
-            <label className={styles.field}>Font
-              <select value={fontId} onChange={(e) => setFontId(e.target.value)}>
-                <option value="template">Template default</option>
-                {INVOICE_FONT_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-              </select>
-            </label>
+            <ThemedSelect
+              id="font-picker"
+              label="Font"
+              value={fontId}
+              onChange={setFontId}
+              options={[
+                { id: "template", label: "Template default", family: font },
+                ...INVOICE_FONT_PRESETS.map((preset) => ({ id: preset.id, label: preset.label, family: preset.fonts.display })),
+              ]}
+            />
             {/* Fixed-palette templates keep their own colours, so the picker only applies to the others. */}
             {isFixedGalleryLayout(layout) ? null : (
               <>
               <span className={styles.fieldLabel}>Colour</span>
               <div className={styles.swatches} role="group" aria-label="Invoice colour">
-                <button type="button" className={`${styles.swatch} ${styles.swatchReset}`} aria-pressed={!colour} aria-label="Template colour" onClick={() => setColour("")} style={{ background: primary }} />
                 {COLOURS.map((hex) => (
                   <button key={hex} type="button" className={styles.swatch} aria-pressed={colour === hex} aria-label={`Use colour ${hex}`} onClick={() => setColour(hex)} style={{ background: hex }} />
                 ))}

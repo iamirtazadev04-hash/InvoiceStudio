@@ -13,6 +13,7 @@ import {
   heroStaggerVariants,
   revealItemVariants,
 } from "../../animations/variants/landing";
+import { DEFAULT_GALLERY_TEMPLATE_ID } from "../../lib/invoice/galleryTemplates";
 
 function InvoiceCard({
   variant,
@@ -205,7 +206,7 @@ export default function Hero() {
           <motion.div className="hero-buttons" variants={revealItemVariants}>
             <a
               className="button-gold hero-primary button-arrow"
-              href="/signup"
+              href={`/templates/${DEFAULT_GALLERY_TEMPLATE_ID}`}
             >
               <span>Create Your First Invoice Free</span>
               <img

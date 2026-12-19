@@ -32,7 +32,12 @@ function Logo({ data }: { data: GalleryInvoiceData }) {
 function Closing({ data, className }: { data: GalleryInvoiceData; className: string }) {
   const lines = [data.terms, data.notes].filter((line) => line && line.trim());
   if (lines.length === 0) return null;
-  return <div className={className}>{lines.map((line) => <div key={line}>{line}</div>)}</div>;
+  // Pinned to the bottom of the page, whatever the length of the invoice above it.
+  return (
+    <div className={`${styles.pinFoot} ${styles.pinRow}`}>
+      <div className={className}>{lines.map((line) => <div key={line}>{line}</div>)}</div>
+    </div>
+  );
 }
 
 function Totals({ data, totalsClass, dueClass, dueLabel }: {
@@ -561,8 +566,10 @@ function Beige({ data, items, showParties, showSummary }: ExtraLayoutProps) {
             <span className={styles.begLbl}>TOTAL</span>
             <b>{data.totalDue}</b>
           </div>
-          <div className={styles.begThanks}>
-            {(closing.length > 0 ? closing : ["Thank you for your business."]).map((line) => <div key={line}>{line}</div>)}
+          <div className={styles.pinFoot}>
+            <div className={styles.begThanks}>
+              {(closing.length > 0 ? closing : ["Thank you for your business."]).map((line) => <div key={line}>{line}</div>)}
+            </div>
           </div>
         </>
       ) : null}
@@ -798,8 +805,10 @@ function Blue({ data, items, showParties, showSummary }: ExtraLayoutProps) {
             ))}
             <div className={styles.bmGrand}><span>TOTAL</span><span>{data.totalDue}</span></div>
           </div>
-          {data.terms ? <div className={styles.bmTerms}>{data.terms}</div> : null}
-          <div className={styles.bmThanks}>{data.notes || "Thank you for your business."}</div>
+          <div className={styles.pinFoot}>
+            {data.terms ? <div className={styles.bmTerms}>{data.terms}</div> : null}
+            <div className={styles.bmThanks}>{data.notes || "Thank you for your business."}</div>
+          </div>
         </>
       ) : null}
     </div>

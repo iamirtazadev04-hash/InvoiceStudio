@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import GlassFolder, { type ArtPreset, type FolderFile } from "@/components/ui/glass-folder-cards";
+import { useRouter } from "next/navigation";
+import CylinderCarousel, { type CylinderItem } from "@/components/ui/3d-cylinder-carousel";
 import GalleryInvoicePreview, { type GalleryInvoiceData } from "../templates/GalleryInvoicePreview";
-import { GALLERY_CATEGORIES, LISTED_GALLERY_TEMPLATES, type GalleryCategory } from "../../lib/invoice/galleryTemplates";
+import { GALLERY_CATEGORIES, LISTED_GALLERY_TEMPLATES } from "../../lib/invoice/galleryTemplates";
 
 // Same sample invoice the /templates gallery shows, so both places render identical sheets.
 const PREVIEW_DATA: GalleryInvoiceData = {
@@ -22,34 +23,29 @@ const PREVIEW_DATA: GalleryInvoiceData = {
   totalDue: "$2,835.00", terms: "Pay within 14 days by bank transfer.", notes: "We appreciate your business.",
 };
 
-const FOLDER_ART: Record<GalleryCategory, ArtPreset> = {
-  Classic: "dusk",
-  Modern: "ember",
-  Simple: "verdant",
-  Minimalist: "aurora",
-};
-
-const FOLDERS = GALLERY_CATEGORIES.map((category) => {
-  const templates = LISTED_GALLERY_TEMPLATES.filter((template) => template.category === category);
-  const files: FolderFile[] = templates.map((template) => ({
-    name: template.name,
-    meta: template.color,
-    href: `/templates/${template.id}`,
-    content: (
-      <GalleryInvoicePreview
-        layout={template.layout}
-        primaryColor={template.primary}
-        secondaryColor={template.secondary}
-        fontFamily={template.font}
-        decorative
-        data={PREVIEW_DATA}
-      />
-    ),
-  }));
-  return { category, files, meta: `${files.length} templates` };
-});
+// Every listed template, grouped by category in gallery order.
+const ITEMS: CylinderItem[] = GALLERY_CATEGORIES.flatMap((category) =>
+  LISTED_GALLERY_TEMPLATES.filter((template) => template.category === category),
+).map((template) => ({
+  id: template.id,
+  alt: template.name,
+  title: template.name,
+  caption: template.category,
+  href: `/templates/${template.id}`,
+  content: (
+    <GalleryInvoicePreview
+      layout={template.layout}
+      primaryColor={template.primary}
+      secondaryColor={template.secondary}
+      fontFamily={template.font}
+      decorative
+      data={PREVIEW_DATA}
+    />
+  ),
+}));
 
 export default function TemplateGallery() {
+  const router = useRouter();
   return (
     <section
       id="template-gallery"
@@ -63,32 +59,27 @@ export default function TemplateGallery() {
         >
           Template Gallery <span className="!text-[#d6c5a7]">Showcase</span>
         </h2>
-        <p className="mx-auto mb-20 max-w-[520px] text-center text-[15px] text-[#b8aea1]">
+        <p className="mx-auto mb-0 max-w-[520px] text-center text-[15px] text-[#b8aea1]">
           Open a folder, pick a template and start invoicing.
         </p>
       </div>
 
-      <div className="mx-auto grid w-[var(--page-width,calc(100%-48px))] grid-cols-1 items-end justify-items-center gap-x-6 gap-y-12 min-[700px]:grid-cols-2 min-[1200px]:grid-cols-4">
-        {FOLDERS.map((folder, index) => (
-          <GlassFolder
-            key={folder.category}
-            label={folder.category}
-            meta={folder.meta}
-            tone="dark"
-            art={FOLDER_ART[folder.category]}
-            seed={index * 4 + 3}
-            action="none"
-            files={folder.files}
-            width={300}
-            appearDelay={index * 140}
-          />
-        ))}
+      <div className="-mt-16 mx-auto w-[var(--page-width,calc(100%-48px))]">
+        <CylinderCarousel
+          items={ITEMS}
+          aspect={794 / 1123}
+          interval={4}
+          tilt={-6}
+          gap={72}
+          onSelect={(i) => router.push(ITEMS[i].href ?? "/templates")}
+          className="h-[clamp(420px,34vw,540px)]"
+        />
       </div>
 
-      <div className="mx-auto mt-8 flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
+      <div className="mx-auto mt-[124px] flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
         <Link
           href="/templates"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.28)] bg-[#211f1c] px-6 py-2.5 text-[14px] !font-semibold !text-[#f2ede4] !no-underline transition-colors hover:border-[#d6c5a7] hover:!text-[#d6c5a7]"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.4)] bg-[#1b1917] px-6 py-2.5 text-[14px] !font-semibold !text-[#d6c5a7] !no-underline transition-colors hover:border-[#d6c5a7] hover:bg-[#24211e]"
         >
           <span>Browse all templates</span>
           <span aria-hidden="true">&#8594;</span>

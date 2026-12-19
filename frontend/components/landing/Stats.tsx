@@ -8,9 +8,9 @@ import {
 import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
 const stats = [
-  { title: "Live preview", label: "See your invoice as you edit" },
-  { title: "PDF download", label: "Save a polished invoice" },
-  { title: "Flexible delivery", label: "Share by email or WhatsApp" },
+  { title: "10M+", label: "Invoices generated" },
+  { title: "99.8%", label: "Deliverability" },
+  { title: "0s", label: "Account lock to get started" },
 ];
 
 export default function Stats() {

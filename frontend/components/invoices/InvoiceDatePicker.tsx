@@ -39,7 +39,7 @@ function formatDisplayDate(date: Date | undefined): string {
 
 // The global `button` rule is unlayered, so text size and colour utilities on buttons need `!`.
 const navButton =
-  "pointer-events-auto grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-solid border-white/10 bg-transparent p-0 text-[#b8aea1]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 hover:text-[#d6c5a7]! aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+  "pointer-events-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-solid border-white/10 bg-white/[0.04] p-0 text-[#d6c5a7]! transition-all hover:scale-105 hover:border-[#d6c5a7]/70 hover:bg-[#d6c5a7]/15 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
 
 const calendarClassNames = {
   root: "w-full select-none",
@@ -48,16 +48,16 @@ const calendarClassNames = {
   nav: "pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between",
   button_previous: navButton,
   button_next: navButton,
-  chevron: "h-4 w-4 fill-current",
-  month_caption: "flex h-8 items-center justify-center",
-  caption_label: "text-sm font-semibold tracking-wide text-[#f2ede4]",
-  month_grid: "mt-3 w-full table-fixed border-collapse",
+  chevron: "h-3.5 w-3.5 fill-current",
+  month_caption: "flex h-7 items-center justify-center",
+  caption_label: "text-[13px] font-semibold tracking-wide text-[#f2ede4]",
+  month_grid: "mt-2 w-full table-fixed border-collapse",
   weekdays: "",
-  weekday: "h-7 p-0 text-center text-[10px] font-semibold uppercase tracking-wider text-[#8b8379]",
+  weekday: "h-6 p-0 text-center text-[9px] font-semibold uppercase tracking-wider text-[#8b8379]",
   week: "",
   day: "p-0 text-center",
   day_button:
-    "mx-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[13px]! text-[#f2ede4]! transition-colors hover:bg-[#d6c5a7]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6c5a7] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#5c554e]!",
+    "mx-auto grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[12px]! text-[#f2ede4]! transition-colors hover:bg-[#d6c5a7]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6c5a7] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#5c554e]!",
   outside: "[&>button]:text-[#6f685f]!",
   today: "[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-[#d6c5a7]/60",
   selected:
@@ -65,7 +65,7 @@ const calendarClassNames = {
 };
 
 const chip =
-  "cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-3 py-1 text-[12px]! font-medium! text-[#d6c5a7]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 disabled:cursor-not-allowed disabled:opacity-40";
+  "cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-2.5 py-0.5 text-[11px]! font-medium! text-[#d6c5a7]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function InvoiceDatePicker({
   id,
@@ -142,7 +142,7 @@ export default function InvoiceDatePicker({
             id={`${id}-calendar`}
             role="dialog"
             aria-label={`Choose ${label.toLowerCase()}`}
-            className="absolute right-0 top-[calc(100%+8px)] z-80 box-border w-[min(292px,calc(100vw-32px))] scroll-mb-3 cursor-default rounded-2xl border border-solid border-white/10 bg-[#211f1c] p-4 text-[#f2ede4] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+            className="absolute right-0 top-[calc(100%+8px)] z-80 box-border w-[min(250px,calc(100vw-32px))] scroll-mb-3 cursor-default rounded-2xl border border-solid border-white/10 bg-[#211f1c] p-3 text-[#f2ede4] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
           >
             <DayPicker
               mode="single"
@@ -161,7 +161,7 @@ export default function InvoiceDatePicker({
               aria-label={`${label} calendar`}
             />
             {minDate && quickDays?.length ? (
-              <div className="mt-3 flex gap-2">
+              <div className="mt-2 flex gap-1.5">
                 {quickDays.map((days) => (
                   <button key={days} type="button" className={`${chip} flex-1`} onClick={() => selectDate(addDays(minDate, days))}>
                     +{days} days
@@ -169,7 +169,7 @@ export default function InvoiceDatePicker({
                 ))}
               </div>
             ) : null}
-            <div className="mt-3 flex justify-between border-0 border-t border-solid border-white/10 pt-3">
+            <div className="mt-2 flex justify-between border-0 border-t border-solid border-white/10 pt-2">
               <button
                 type="button"
                 className={chip}

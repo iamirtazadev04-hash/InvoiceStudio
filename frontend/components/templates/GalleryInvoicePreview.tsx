@@ -33,6 +33,10 @@ interface GalleryInvoicePreviewProps {
   secondaryColor: string;
   fontFamily: string;
   decorative?: boolean;
+  /** Show every A4 page the invoice runs to, one under another, so nothing is cut off. */
+  paged?: boolean;
+  /** With `paged`: scale a page down so it fits the window height; extra pages scroll inside the frame. */
+  fit?: boolean;
   data?: GalleryInvoiceData;
 }
 
@@ -360,7 +364,9 @@ export function GalleryInvoicePages({
       continuedBody.getBoundingClientRect().top,
       continued.getBoundingClientRect().top,
     );
-    const summaryHeight = relative(firstRect.bottom, firstBodyRect.bottom);
+    // The footer is pinned to the page foot, so it is not in the measured flow: reserve its room for fixed layouts.
+    const summaryHeight =
+      relative(firstRect.bottom, firstBodyRect.bottom) + (isFixedGalleryLayout(theme.layout) ? 124 : 0);
     const paddingBottom = parseFloat(getComputedStyle(first).paddingBottom) || 0;
     const bottomSpace = Math.max(paddingBottom, 44);
 
@@ -427,10 +433,32 @@ export default function GalleryInvoicePreview({
   secondaryColor,
   fontFamily,
   decorative = false,
+  paged = false,
+  fit = false,
   data,
 }: GalleryInvoicePreviewProps) {
+  const [windowHeight, setWindowHeight] = useState(900);
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const update = () => setWindowHeight(window.innerHeight);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [fit]);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
+  const [contentHeight, setContentHeight] = useState(1123);
+
+  useEffect(() => {
+    const inner = innerRef.current;
+    if (!paged || !inner) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setContentHeight(entry.target.scrollHeight || 1123);
+    });
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [paged]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -442,6 +470,59 @@ export default function GalleryInvoicePreview({
     observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
+
+  // Stay invisible until the width, fonts and page split have settled, so a refresh does not show the layout jumping.
+  const [ready, setReady] = useState(false);
+  const measured = scale > 0;
+  useEffect(() => {
+    if (!paged || !measured) return;
+    let alive = true;
+    Promise.resolve(document.fonts?.ready).then(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => alive && setReady(true)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [paged, measured]);
+
+  if (paged && data) {
+    const maxHeight = Math.max(360, windowHeight - 310);
+    const baseScale = measured ? scale : maxHeight / 1123;
+    const pageScale = fit ? Math.min(baseScale, maxHeight / 1123) : baseScale;
+    const fullHeight = contentHeight * pageScale;
+    return (
+      <div ref={viewportRef} className={styles.pagedViewport}>
+        <div
+          className={styles.pagedFrame}
+          style={{
+            width: 794 * pageScale,
+            height: fit ? Math.min(fullHeight, maxHeight) : fullHeight,
+            overflowY: fit && fullHeight > maxHeight ? "auto" : "hidden",
+          }}
+        >
+          {ready ? null : (
+            <div className={styles.pagedSkeleton} aria-hidden="true">
+              <span style={{ width: "46%" }} />
+              <span style={{ width: "72%" }} />
+              <span style={{ width: "58%" }} />
+              <span style={{ width: "66%" }} />
+            </div>
+          )}
+          <div style={{ position: "relative", height: fullHeight, opacity: ready ? 1 : 0, transition: "opacity 0.3s ease" }}>
+            <div ref={innerRef} className={styles.pagedInner} style={{ transform: `scale(${pageScale})` }}>
+              <GalleryInvoicePages
+                layout={layout}
+                primaryColor={primaryColor}
+                secondaryColor={secondaryColor}
+                fontFamily={fontFamily}
+                data={data}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
