@@ -32,15 +32,15 @@ function Swatches({
           aria-label={`${label} ${color}`}
           aria-pressed={value === color}
           onClick={() => onSelect(color)}
-          className={`h-7 w-7 cursor-pointer rounded-full border border-solid border-white/20 p-0 transition-transform hover:scale-110 ${
-            value === color ? "ring-2 ring-[#d6c5a7] ring-offset-2 ring-offset-[#211f1c]" : ""
+          className={`h-7 w-7 cursor-pointer rounded-full border border-solid border-black/15 p-0 transition-transform hover:scale-110 ${
+            value === color ? "ring-2 ring-[#a8906b] ring-offset-2 ring-offset-white" : ""
           }`}
           style={{ background: color }}
         />
       ))}
       <label
-        className={`relative h-7 w-7 cursor-pointer overflow-hidden rounded-full border border-dashed border-white/40 ${
-          custom ? "ring-2 ring-[#d6c5a7] ring-offset-2 ring-offset-[#211f1c]" : ""
+        className={`relative h-7 w-7 cursor-pointer overflow-hidden rounded-full border border-dashed border-black/30 ${
+          custom ? "ring-2 ring-[#a8906b] ring-offset-2 ring-offset-white" : ""
         }`}
         title="Custom colour"
         style={{
@@ -92,12 +92,12 @@ export default function InvoiceColorCard({
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-[#f2ede4]">Text colour</span>
+        <span className="text-[13px] font-medium text-[#1c1916]">Text colour</span>
         {value.textColor ? (
           <button
             type="button"
             onClick={() => onChange({ ...value, textColor: undefined })}
-            className="cursor-pointer border-0 bg-transparent p-0 text-[12px]! text-[#d6c5a7]! underline-offset-2 hover:underline"
+            className="cursor-pointer border-0 bg-transparent p-0 text-[12px]! text-[#957551]! underline-offset-2 hover:underline"
           >
             Reset
           </button>
@@ -110,7 +110,7 @@ export default function InvoiceColorCard({
         onSelect={(textColor) => onChange({ ...value, textColor })}
       />
 
-      <span className="mt-1 text-[13px] font-medium text-[#f2ede4]">Coloured banner</span>
+      <span className="mt-1 text-[13px] font-medium text-[#1c1916]">Coloured banner</span>
       <div className="grid grid-cols-3 gap-2">
         {BANNER_AREAS.map((area) => {
           const active = areas.includes(area);
@@ -122,8 +122,8 @@ export default function InvoiceColorCard({
               onClick={() => toggleArea(area)}
               className={`cursor-pointer rounded-lg border border-solid px-2 py-2 text-[12.5px]! font-medium! transition-colors ${
                 active
-                  ? "border-[#d6c5a7] bg-[#d6c5a7] text-[#171615]!"
-                  : "border-white/15 bg-transparent text-[#b8aea1]! hover:border-[#d6c5a7]/60 hover:text-[#f2ede4]!"
+                  ? "border-[#1c1916] bg-[#1c1916] text-white!"
+                  : "border-[#dfd7cb] bg-transparent text-[#5c554c]! hover:border-[#a8906b] hover:text-[#1c1916]!"
               }`}
             >
               {AREA_LABELS[area]}

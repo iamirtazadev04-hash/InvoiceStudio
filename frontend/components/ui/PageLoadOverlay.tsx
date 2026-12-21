@@ -61,7 +61,7 @@ export default function PageLoadOverlay() {
   return (
     <div
       aria-busy={!leaving}
-      className="fixed inset-0 z-[10000] grid place-items-center bg-[#171615] transition-opacity ease-out"
+      className="fixed inset-0 z-[10000] grid place-items-center bg-[#f1ece6] transition-opacity ease-out"
       style={{ opacity: leaving ? 0 : 1, transitionDuration: `${FADE_MS}ms`, pointerEvents: leaving ? "none" : "auto" }}
     >
       <ParticleLogoLoader size={240} label="Loading Invoice XD…" onSettled={() => settleRef.current()} />

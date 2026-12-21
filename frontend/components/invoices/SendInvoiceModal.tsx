@@ -21,8 +21,8 @@ const CHANNELS: { id: Channel; label: string; icon: ReactNode }[] = [
 ];
 
 const FIELD =
-  "box-border w-full rounded-[14px] border border-solid border-white/10 bg-[#151412] px-[15px] text-sm! text-[#f2ede4] outline-none placeholder:text-[#787168] focus:border-[#dccaa6] [font-family:inherit]";
-const LABEL = "mb-2 block text-[12.5px] text-[#9b9287]";
+  "box-border w-full rounded-[14px] border border-solid border-white/10 bg-[#f1ece6] px-[15px] text-sm! text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] [font-family:inherit]";
+const LABEL = "mb-2 block text-[12.5px] text-[#6b645c]";
 /** Matches PUBLIC_INVOICE_TOKEN_TTL_SECONDS on the server (30 days by default). */
 const LINK_DAYS = 30;
 const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -77,7 +77,7 @@ export function InvoiceSentModal({
     }
   }
 
-  const button = "h-11 cursor-pointer rounded-full border-0 bg-[#dccaa6] px-5 text-sm! font-semibold! text-[#2a231a]!";
+  const button = "h-11 cursor-pointer rounded-full border-0 bg-[#1c1916] px-5 text-sm! font-semibold! text-[#2a231a]!";
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4 backdrop-blur-md" onClick={onClose}>
@@ -86,14 +86,14 @@ export function InvoiceSentModal({
         aria-modal="true"
         aria-labelledby="invoice-sent-title"
         onClick={(event) => event.stopPropagation()}
-        className="box-border max-h-[94vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#3d372d] bg-[#1e1c19] p-[35px] text-[#f2ede4]"
+        className="box-border max-h-[94vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#dfd7cb] bg-[#f7f3ed] p-[35px] text-[#1c1916]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="invoice-sent-title" className="m-0 text-[22px] [font-family:var(--font-aclonica),var(--font-archivo),sans-serif]">
               Invoice sent
             </h2>
-            <p className="mx-0 mt-2 mb-0 text-xs text-[#9b9287]">
+            <p className="mx-0 mt-2 mb-0 text-xs text-[#6b645c]">
               {[invoiceNumber, clientName, amount].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -101,7 +101,7 @@ export function InvoiceSentModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#9b9287] hover:text-[#f2ede4]"
+            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#6b645c] hover:text-[#1c1916]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -110,7 +110,7 @@ export function InvoiceSentModal({
         </div>
 
         <div role="status" className="mt-7 text-center">
-          <span className="mx-auto flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#dccaa6] text-[#1e1c19]">
+          <span className="mx-auto flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#1c1916] text-[#1e1c19]">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m4 12 5 5L20 6" />
             </svg>
@@ -118,12 +118,12 @@ export function InvoiceSentModal({
           <h3 className="mx-0 mt-3.5 mb-0 text-[22px] [font-family:var(--font-aclonica),var(--font-archivo),sans-serif]">
             Invoice sent
           </h3>
-          <p className="mx-0 mt-3 mb-0 text-sm text-[#d8d1c6]">
+          <p className="mx-0 mt-3 mb-0 text-sm text-[#1c1916]">
             {invoiceNumber} delivered to {clientName || "your client"} by {channelName}.
           </p>
           {sent.channel !== "email" ? (
             // The app can only prepare these messages; the user sends them.
-            <p className="mx-0 mt-1.5 mb-0 text-xs text-[#9b9287]">Press send in {channelName} if you haven’t yet.</p>
+            <p className="mx-0 mt-1.5 mb-0 text-xs text-[#6b645c]">Press send in {channelName} if you haven’t yet.</p>
           ) : null}
         </div>
 
@@ -297,14 +297,14 @@ export default function SendInvoiceModal({
         aria-modal="true"
         aria-labelledby="send-invoice-title"
         onClick={(event) => event.stopPropagation()}
-        className="box-border max-h-[94vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#3d372d] bg-[#1e1c19] p-[25px] text-[#f2ede4]"
+        className="box-border max-h-[94vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#dfd7cb] bg-[#f7f3ed] p-[25px] text-[#1c1916]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="send-invoice-title" className="m-0 text-2xl [font-family:var(--font-aclonica),var(--font-archivo),sans-serif]">
               Send invoice
             </h2>
-            <p className="mx-0 mt-2 mb-0 text-xs text-[#9b9287]">
+            <p className="mx-0 mt-2 mb-0 text-xs text-[#6b645c]">
               {[invoice.invoiceNumber, invoice.clientName, amount].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -312,7 +312,7 @@ export default function SendInvoiceModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#9b9287] hover:text-[#f2ede4]"
+            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#6b645c] hover:text-[#1c1916]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -320,7 +320,7 @@ export default function SendInvoiceModal({
           </button>
         </div>
 
-        <div role="tablist" aria-label="Delivery method" className="mt-[18px] grid grid-cols-3 gap-1 rounded-2xl bg-[#151412] p-1">
+        <div role="tablist" aria-label="Delivery method" className="mt-[18px] grid grid-cols-3 gap-1 rounded-2xl bg-[#f1ece6] p-1">
           {CHANNELS.map((item) => (
             <button
               key={item.id}
@@ -332,7 +332,7 @@ export default function SendInvoiceModal({
                 setError("");
               }}
               className={`flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 text-[13.5px]! ${
-                channel === item.id ? "bg-[#27231e] text-[#f2ede4]" : "bg-transparent text-[#9b9287]"
+                channel === item.id ? "bg-[#f7f3ed] text-[#1c1916]" : "bg-transparent text-[#6b645c]"
               }`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -374,11 +374,11 @@ export default function SendInvoiceModal({
                 <textarea rows={3} maxLength={2000} aria-invalid={Boolean(shown("message"))} value={message} onChange={(event) => { setMessage(event.target.value); setError(""); }} onBlur={() => touch("message")} className={`${FIELD} min-h-[92px] resize-none py-3 leading-5 ${shown("message") ? INVALID : ""}`} />
                 {shown("message") ? <span className={FIELD_ERROR}>{shown("message")}</span> : null}
               </label>
-              <span className="inline-flex w-fit items-center gap-2.5 rounded-full bg-white/[0.04] px-4 py-2 text-xs text-[#d8d1c6]">
+              <span className="inline-flex w-fit items-center gap-2.5 rounded-full bg-white/[0.04] px-4 py-2 text-xs text-[#1c1916]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
-                {invoice.invoiceNumber}.pdf <span className="text-[#9b9287]">· PDF link</span>
+                {invoice.invoiceNumber}.pdf <span className="text-[#6b645c]">· PDF link</span>
               </span>
             </>
           ) : (
@@ -425,18 +425,18 @@ export default function SendInvoiceModal({
                 <textarea rows={2} maxLength={300} aria-invalid={Boolean(shown("smsMessage"))} value={smsMessage} onChange={(event) => { setSmsMessage(event.target.value); setError(""); }} onBlur={() => touch("smsMessage")} className={`${FIELD} min-h-[72px] resize-none py-3 leading-5 ${shown("smsMessage") ? INVALID : ""}`} />
                 {shown("smsMessage") ? <span className={FIELD_ERROR}>{shown("smsMessage")}</span> : null}
               </label>
-              <div className="flex justify-between gap-3 text-xs text-[#9b9287]">
+              <div className="flex justify-between gap-3 text-xs text-[#6b645c]">
                 <span>Secure link added automatically</span>
-                <span className="flex-none"><strong className="text-[#d8d1c6]">{smsMessage.length}</strong> / 160</span>
+                <span className="flex-none"><strong className="text-[#1c1916]">{smsMessage.length}</strong> / 160</span>
               </div>
               <div className="flex items-center gap-4 rounded-[14px] border border-dashed border-white/20 px-4 py-3">
-                <svg className="flex-none text-[#dccaa6]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <svg className="flex-none text-[#957551]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <rect x="4" y="11" width="16" height="10" rx="2" />
                   <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                 </svg>
                 <div className="min-w-0">
                   <strong className="block text-[13px]">{invoice.invoiceNumber}.pdf link</strong>
-                  <span className="mt-0.5 block text-[11px] text-[#9b9287]">Opens the invoice · expires in {LINK_DAYS} days</span>
+                  <span className="mt-0.5 block text-[11px] text-[#6b645c]">Opens the invoice · expires in {LINK_DAYS} days</span>
                 </div>
               </div>
             </>
@@ -444,10 +444,10 @@ export default function SendInvoiceModal({
         </div>
 
         <div className="mt-[18px] flex justify-end gap-2.5">
-          <button type="button" onClick={onClose} className="h-11 cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-5 text-sm! text-[#f2ede4]">
+          <button type="button" onClick={onClose} className="h-11 cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-5 text-sm! text-[#1c1916]">
             Cancel
           </button>
-          <button type="button" onClick={handleSend} disabled={busy} className="inline-flex h-11 cursor-pointer items-center gap-3 rounded-full border-0 bg-[#dccaa6] px-6 text-sm! font-semibold! text-[#2a231a]! disabled:cursor-wait disabled:opacity-60">
+          <button type="button" onClick={handleSend} disabled={busy} className="inline-flex h-11 cursor-pointer items-center gap-3 rounded-full border-0 bg-[#1c1916] px-6 text-sm! font-semibold! text-[#2a231a]! disabled:cursor-wait disabled:opacity-60">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M22 2 15 22l-4-9-9-4z" />
               <path d="M22 2 11 13" />

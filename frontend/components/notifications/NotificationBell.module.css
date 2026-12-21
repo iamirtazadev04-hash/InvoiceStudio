@@ -16,7 +16,7 @@
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--dash-gold, #d6c5a7);
+  outline: 2px solid var(--dash-gold, #a8906b);
   outline-offset: 2px;
 }
 
@@ -35,7 +35,7 @@
   height: 7px;
   border: 1px solid var(--dash-card, #ffffff);
   border-radius: 999px;
-  background: var(--dash-gold, #d6c5a7);
+  background: var(--dash-gold, #1c1916);
 }
 
 .screenReader {

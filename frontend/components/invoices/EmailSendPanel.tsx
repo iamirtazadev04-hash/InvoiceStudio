@@ -25,38 +25,38 @@ export default function EmailSendPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-2xl bg-[#121211] px-4 py-3 text-[12px] leading-5 text-[#b8aea1]">
-        <div className="truncate"><span className="text-[#8f877c]">To: </span>{clientEmail || "Add a client email"}</div>
-        <div className="truncate"><span className="text-[#8f877c]">Subject: </span><span className="text-[#f2ede4]">{subject}</span></div>
+      <div className="rounded-2xl bg-[#f7f3ed] px-4 py-3 text-[12px] leading-5 text-[#5c554c]">
+        <div className="truncate"><span className="text-[#6b645c]">To: </span>{clientEmail || "Add a client email"}</div>
+        <div className="truncate"><span className="text-[#6b645c]">Subject: </span><span className="text-[#1c1916]">{subject}</span></div>
       </div>
 
-      <div className="overflow-hidden rounded-xl bg-[#171615] pt-7 text-white">
+      <div className="overflow-hidden rounded-xl bg-[#f1ece6] pt-7 text-white">
         <div className="px-6 text-[20px] [font-family:var(--font-aclonica),Georgia,serif]">Invoice XD</div>
         <div className="mx-6 mt-3 h-[3px] w-[90px] rounded-full bg-[#b69b73]" />
         <div className="px-6 pt-4">
           <h4 className="m-0 text-[22px] leading-[28px] font-normal [font-family:var(--font-aclonica),Georgia,serif]">
             Invoice from {businessName}
           </h4>
-          <p className="mx-0 mt-1.5 mb-0 text-[12px] text-[#b8aea1]">Your invoice is ready to view and download.</p>
+          <p className="mx-0 mt-1.5 mb-0 text-[12px] text-[#5c554c]">Your invoice is ready to view and download.</p>
         </div>
         <div className="px-6 pt-5">
           <h5 className="m-0 text-[18px] leading-[24px] font-normal [font-family:var(--font-aclonica),Georgia,serif]">
             Invoice {invoiceNumber}
           </h5>
-          <p className="mx-0 mt-3 mb-0 text-[12.5px] leading-5 text-[#b8aea1]">
+          <p className="mx-0 mt-3 mb-0 text-[12.5px] leading-5 text-[#5c554c]">
             Hi {clientName || "there"},
             <br />
             <br />
             Your invoice from {businessName} is ready. Here is a quick summary.
           </p>
         </div>
-        <div className="mx-6 mt-4 border-0 border-t border-solid border-[#2b2722] text-[12px] text-[#b8aea1]">
+        <div className="mx-6 mt-4 border-0 border-t border-solid border-[#2b2722] text-[12px] text-[#5c554c]">
           <div className={row}><span>Invoice</span><strong className="text-white">{invoiceNumber}</strong></div>
           <div className={row}><span>Due date</span><strong className="text-white">{dueDate}</strong></div>
-          <div className={row}><span>Amount due</span><strong className="text-[18px] text-[#d6c5a7]">{amount}</strong></div>
+          <div className={row}><span>Amount due</span><strong className="text-[18px] text-[#957551]">{amount}</strong></div>
         </div>
         <div className="px-6 pt-5">
-          <div className="rounded-full bg-[#d6c5a7] py-3 text-center text-[13px] font-bold text-[#171615]">
+          <div className="rounded-full bg-[#1c1916] py-3 text-center text-[13px] font-bold text-white">
             View &amp; download your PDF
           </div>
           <p className="mx-0 mt-4 mb-0 text-[12px] leading-5 text-white">
@@ -66,12 +66,12 @@ export default function EmailSendPanel({
             {tagline.trim() ? (
               <>
                 <br />
-                <em className="text-[#b8aea1]">{tagline.trim()}</em>
+                <em className="text-[#5c554c]">{tagline.trim()}</em>
               </>
             ) : null}
           </p>
         </div>
-        <div className="mt-6 bg-[#d6c5a7] px-4 py-3 text-center text-[9px] leading-4 text-[#171615]">
+        <div className="mt-6 bg-[#1c1916] px-4 py-3 text-center text-[9px] leading-4 text-white">
           © 2026 Invoice XD. All rights reserved.
           <br />
           Sent on behalf of {businessName} using Invoice XD

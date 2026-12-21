@@ -91,8 +91,8 @@ function money(value: string | number, currency: string): string {
 function Badge({ tone, children }: { tone: "green" | "gold" | "grey" | "red"; children: ReactNode }) {
   const tones = {
     green: "border-[#4ade80]/30 bg-[#4ade80]/10 text-[#86efac]",
-    gold: "border-[#d6c5a7]/30 bg-[#d6c5a7]/10 text-[#d6c5a7]",
-    grey: "border-white/10 bg-white/5 text-[#b8aea1]",
+    gold: "border-[#a8906b]/30 bg-[#1c1916]/10 text-[#957551]",
+    grey: "border-white/10 bg-white/5 text-[#5c554c]",
     red: "border-[#f87171]/30 bg-[#f87171]/10 text-[#fca5a5]",
   };
   return (
@@ -104,24 +104,24 @@ function Badge({ tone, children }: { tone: "green" | "gold" | "grey" | "red"; ch
 
 function StatCard({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-solid border-[#39332d] bg-[#211f1c] p-5">
-      <p className="m-0 text-[13px] text-[#b8aea1]">{label}</p>
-      <p className="m-0 mt-2 text-[28px] font-semibold leading-none text-[#f2ede4]">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
-      {hint ? <p className="m-0 mt-2 text-[12px] text-[#81786e]">{hint}</p> : null}
+    <div className="rounded-2xl border border-solid border-[#dfd7cb] bg-[#ffffff] p-5">
+      <p className="m-0 text-[13px] text-[#5c554c]">{label}</p>
+      <p className="m-0 mt-2 text-[28px] font-semibold leading-none text-[#1c1916]">{typeof value === "number" ? <CountUp value={value} /> : value}</p>
+      {hint ? <p className="m-0 mt-2 text-[12px] text-[#6b645c]">{hint}</p> : null}
     </div>
   );
 }
 
 function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-solid border-[#39332d] bg-[#211f1c]">
-      <table className="w-full min-w-[760px] border-collapse text-left text-[13px] text-[#e6dfd4]">
+    <div className="overflow-x-auto rounded-2xl border border-solid border-[#dfd7cb] bg-[#ffffff]">
+      <table className="w-full min-w-[760px] border-collapse text-left text-[13px] text-[#1c1916]">
         <thead>
           <tr>
             {head.map((label) => (
               <th
                 key={label}
-                className="border-0 border-b border-solid border-[#39332d] px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#81786e]"
+                className="border-0 border-b border-solid border-[#dfd7cb] px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#6b645c]"
               >
                 {label}
               </th>
@@ -132,7 +132,7 @@ function Table({ head, children, empty }: { head: string[]; children: ReactNode;
           {children}
         </tbody>
       </table>
-      {empty ? <p className="m-0 px-4 py-8 text-center text-[13px] text-[#81786e]">Nothing here yet.</p> : null}
+      {empty ? <p className="m-0 px-4 py-8 text-center text-[13px] text-[#6b645c]">Nothing here yet.</p> : null}
     </div>
   );
 }
@@ -140,8 +140,8 @@ function Table({ head, children, empty }: { head: string[]; children: ReactNode;
 function Person({ name, email }: { name: string; email: string }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate font-medium text-[#f2ede4]">{name || "—"}</span>
-      <span className="truncate text-[12px] text-[#81786e]">{email}</span>
+      <span className="truncate font-medium text-[#1c1916]">{name || "—"}</span>
+      <span className="truncate text-[12px] text-[#6b645c]">{email}</span>
     </span>
   );
 }
@@ -176,8 +176,8 @@ function LoginTable({ rows, showIp, showWorkspace }: { rows: LoginEntry[]; showI
 function SectionTitle({ title, text }: { title: string; text: string }) {
   return (
     <div className="mb-4">
-      <h2 className="m-0 text-[18px] font-semibold text-[#f2ede4]">{title}</h2>
-      <p className="m-0 mt-1 text-[13px] text-[#b8aea1]">{text}</p>
+      <h2 className="m-0 text-[18px] font-semibold text-[#1c1916]">{title}</h2>
+      <p className="m-0 mt-1 text-[13px] text-[#5c554c]">{text}</p>
     </div>
   );
 }
@@ -208,13 +208,13 @@ function Status({ loading, error }: { loading: boolean; error: string }) {
   if (error) {
     return <p className="m-0 rounded-xl border border-solid border-[#f87171]/30 bg-[#f87171]/10 px-4 py-3 text-[13px] text-[#fca5a5]">{error}</p>;
   }
-  if (loading) return <p className="m-0 py-6 text-[13px] text-[#81786e]">Loading…</p>;
+  if (loading) return <p className="m-0 py-6 text-[13px] text-[#6b645c]">Loading…</p>;
   return null;
 }
 
 const STATUS_COLORS: Record<string, string> = {
   PAID: "#7fcf9b",
-  SENT: "#d6c5a7",
+  SENT: "#a8906b",
   VIEWED: "#8fb4e8",
   OVERDUE: "#e08a8a",
   DRAFT: "#6d675e",
@@ -249,53 +249,53 @@ function RemindersCard() {
   return (
     <ChartCard
       title="Payment reminders"
-      right={<span className="text-[12px] text-[#81786e]">{data ? `${data.workspaces} workspace${data.workspaces === 1 ? "" : "s"} turned on` : ""}</span>}
+      right={<span className="text-[12px] text-[#6b645c]">{data ? `${data.workspaces} workspace${data.workspaces === 1 ? "" : "s"} turned on` : ""}</span>}
     >
       <Status loading={loading && !data} error={error} />
       {data ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
-            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#b8aea1]">Going to be reminded</h4>
+            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#5c554c]">Going to be reminded</h4>
             {data.scheduled.length ? (
               <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
                 {data.scheduled.slice(0, 8).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#1c1916]">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{item.clientName} · {item.invoiceNumber}</span>
-                      <span className="block truncate text-[12px] text-[#81786e]">
+                      <span className="block truncate text-[12px] text-[#6b645c]">
                         {item.workspace ?? "Workspace"} · due {formatDate(item.dueAt, false)}
                       </span>
                     </span>
                     <span className="flex flex-none flex-col items-end gap-1 text-right">
                       <Badge tone={item.kind === "overdue" ? "red" : "gold"}>{item.kind === "overdue" ? "Overdue" : "Before due"}</Badge>
-                      <span className="text-[12px] text-[#b8aea1]">{new Date(item.nextAt).getTime() <= Date.now() + 3600_000 ? "Next run" : formatDate(item.nextAt)}</span>
+                      <span className="text-[12px] text-[#5c554c]">{new Date(item.nextAt).getTime() <= Date.now() + 3600_000 ? "Next run" : formatDate(item.nextAt)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="m-0 text-[13px] text-[#81786e]">No unpaid invoices are waiting for a reminder.</p>
+              <p className="m-0 text-[13px] text-[#6b645c]">No unpaid invoices are waiting for a reminder.</p>
             )}
           </div>
           <div>
-            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#b8aea1]">Already reminded</h4>
+            <h4 className="m-0 mb-3 text-[13px] font-semibold text-[#5c554c]">Already reminded</h4>
             {data.sent.length ? (
               <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
                 {data.sent.slice(0, 8).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                  <li key={item.id} className="flex items-center justify-between gap-3 text-[13px] text-[#1c1916]">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{item.clientName} · {item.invoiceNumber}</span>
-                      <span className="block truncate text-[12px] text-[#81786e]">{item.workspace ?? "Workspace"} · {item.reminderCount} sent</span>
+                      <span className="block truncate text-[12px] text-[#6b645c]">{item.workspace ?? "Workspace"} · {item.reminderCount} sent</span>
                     </span>
                     <span className="flex flex-none flex-col items-end gap-1 text-right">
                       <Badge tone="green">Sent</Badge>
-                      <span className="text-[12px] text-[#b8aea1]">{formatDate(item.lastReminderAt)}</span>
+                      <span className="text-[12px] text-[#5c554c]">{formatDate(item.lastReminderAt)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="m-0 text-[13px] text-[#81786e]">No reminder has been sent yet.</p>
+              <p className="m-0 text-[13px] text-[#6b645c]">No reminder has been sent yet.</p>
             )}
           </div>
         </div>
@@ -328,7 +328,7 @@ function OverviewBody({ data }: { data: SystemStats }) {
       </div>
 
       <div className={`${motion.stagger} grid gap-4 lg:grid-cols-[2fr_1fr]`}>
-        <ChartCard title="Invoices created" right={<span className="text-[12px] text-[#81786e]">Last 30 days</span>}>
+        <ChartCard title="Invoices created" right={<span className="text-[12px] text-[#6b645c]">Last 30 days</span>}>
           <LineChart
             aLabel="Created"
             bLabel="Paid"
@@ -336,30 +336,30 @@ function OverviewBody({ data }: { data: SystemStats }) {
           />
         </ChartCard>
         <ChartCard title="Invoice status">
-          {slices.length ? <Donut slices={slices} /> : <p className="m-0 text-[13px] text-[#81786e]">No invoices yet.</p>}
+          {slices.length ? <Donut slices={slices} /> : <p className="m-0 text-[13px] text-[#6b645c]">No invoices yet.</p>}
         </ChartCard>
       </div>
 
       <div className={`${motion.stagger} grid gap-4 lg:grid-cols-3`}>
-        <ChartCard title="New users per week" right={<span className="text-[12px] text-[#81786e]">Last 8 weeks</span>}>
+        <ChartCard title="New users per week" right={<span className="text-[12px] text-[#6b645c]">Last 8 weeks</span>}>
           <BarChart bars={data.weeklyUsers.map((week) => ({ label: shortDay(week.weekStart), value: week.users }))} />
         </ChartCard>
         <ChartCard title="Top workspaces by invoices">
           {data.topWorkspaces.length ? (
             <ol className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0`}>
               {data.topWorkspaces.map((workspace) => (
-                <li key={workspace.name} className="flex items-center justify-between gap-3 text-[13px] text-[#e6dfd4]">
+                <li key={workspace.name} className="flex items-center justify-between gap-3 text-[13px] text-[#1c1916]">
                   <span className="min-w-0 truncate">{workspace.name}</span>
                   <strong>{workspace.invoices}</strong>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="m-0 text-[13px] text-[#81786e]">No invoices yet.</p>
+            <p className="m-0 text-[13px] text-[#6b645c]">No invoices yet.</p>
           )}
         </ChartCard>
         <ChartCard title="Needs attention">
-          <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0 text-[13px] text-[#e6dfd4]`}>
+          <ul className={`${motion.rows} m-0 flex list-none flex-col gap-3 p-0 text-[13px] text-[#1c1916]`}>
             <li className="flex items-center justify-between gap-3">
               <span>Not verified for 7+ days</span>
               <Badge tone={data.unverifiedOld ? "gold" : "green"}>{data.unverifiedOld}</Badge>
@@ -397,7 +397,7 @@ function UsersTab() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search name or email"
           aria-label="Search users"
-          className="mb-4 h-10 w-[280px] rounded-xl border border-solid border-[#39332d] bg-[#171615] px-3.5 text-[13px] text-[#f2ede4] outline-none placeholder:text-[#81786e] focus:border-[#d6c5a7]"
+          className="mb-4 h-10 w-[280px] rounded-xl border border-solid border-[#dfd7cb] bg-[#f1ece6] px-3.5 text-[13px] text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b]"
         />
       </div>
       <Status loading={loading && !data} error={error} />
@@ -432,7 +432,7 @@ function WorkspacesTab() {
         <Table head={["Workspace", "Members", "Clients", "Invoices", "Created"]} empty={data.length === 0}>
           {data.map((workspace) => (
             <tr key={workspace.id}>
-              <td className="font-medium text-[#f2ede4]">{workspace.name}</td>
+              <td className="font-medium text-[#1c1916]">{workspace.name}</td>
               <td>{workspace._count.memberships}</td>
               <td>{workspace._count.clients}</td>
               <td>{workspace._count.invoices}</td>
@@ -455,7 +455,7 @@ function InvoicesTab() {
         <Table head={["Invoice", "Workspace", "Client", "Amount", "Status", "Created"]} empty={data.length === 0}>
           {data.map((invoice) => (
             <tr key={invoice.id}>
-              <td className="font-medium text-[#f2ede4]">{invoice.invoiceNumber}</td>
+              <td className="font-medium text-[#1c1916]">{invoice.invoiceNumber}</td>
               <td>{invoice.organization?.name ?? "—"}</td>
               <td>{invoice.clientName}</td>
               <td className="whitespace-nowrap">{money(invoice.totalAmount, invoice.currency)}</td>
@@ -490,7 +490,7 @@ function WorkspaceTab() {
             <StatCard label="Invoices" value={data.counts.invoices} />
           </div>
           <div>
-            <h3 className="m-0 mb-3 text-[15px] font-semibold text-[#f2ede4]">Members</h3>
+            <h3 className="m-0 mb-3 text-[15px] font-semibold text-[#1c1916]">Members</h3>
             <Table head={["Member", "Role", "Joined", "Last sign-in", "Status"]} empty={data.members.length === 0}>
               {data.members.map((member) => (
                 <tr key={member.id}>
@@ -504,7 +504,7 @@ function WorkspaceTab() {
             </Table>
           </div>
           <div>
-            <h3 className="m-0 mb-3 text-[15px] font-semibold text-[#f2ede4]">Sign-in history</h3>
+            <h3 className="m-0 mb-3 text-[15px] font-semibold text-[#1c1916]">Sign-in history</h3>
             <LoginTable rows={data.logins} showIp={false} showWorkspace={false} />
           </div>
         </div>
@@ -581,8 +581,8 @@ export default function AdminDashboard() {
 
         <div className="box-border flex flex-col gap-7 px-10 pb-12 pt-10 max-[1180px]:px-5">
           <div>
-            <h1 className="m-0 text-[32px] font-semibold leading-tight text-[#f2ede4] [font-family:var(--display)]">Admin</h1>
-            <p className="m-0 mt-1.5 text-[14px] text-[#b8aea1]">
+            <h1 className="m-0 text-[32px] font-semibold leading-tight text-[#1c1916] [font-family:var(--display)]">Admin</h1>
+            <p className="m-0 mt-1.5 text-[14px] text-[#5c554c]">
               {access?.superAdmin
                 ? "Super admin view of the whole system. Everything here is read-only."
                 : "Manage and review your workspace."}
@@ -592,14 +592,14 @@ export default function AdminDashboard() {
           {accessError ? <Status loading={false} error={accessError} /> : null}
           {!access && !accessError ? <Status loading error="" /> : null}
           {noAccess ? (
-            <div className="rounded-2xl border border-solid border-[#39332d] bg-[#211f1c] p-8 text-center">
-              <p className="m-0 text-[15px] font-semibold text-[#f2ede4]">You don&apos;t have access to this page</p>
-              <p className="m-0 mt-1.5 text-[13px] text-[#b8aea1]">Only workspace admins and super admins can open Admin.</p>
+            <div className="rounded-2xl border border-solid border-[#dfd7cb] bg-[#ffffff] p-8 text-center">
+              <p className="m-0 text-[15px] font-semibold text-[#1c1916]">You don&apos;t have access to this page</p>
+              <p className="m-0 mt-1.5 text-[13px] text-[#5c554c]">Only workspace admins and super admins can open Admin.</p>
             </div>
           ) : null}
 
           {tabs.length > 1 ? (
-            <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-1 self-start rounded-2xl border border-solid border-[#39332d] bg-[#171615] p-1">
+            <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-1 self-start rounded-2xl border border-solid border-[#dfd7cb] bg-[#f1ece6] p-1">
               {tabs.map((item) => (
                 <button
                   key={item}
@@ -608,7 +608,7 @@ export default function AdminDashboard() {
                   aria-selected={tab === item}
                   onClick={() => setTab(item)}
                   className={`cursor-pointer rounded-xl border-0 px-4 py-2 text-[13px]! font-medium! transition-colors ${
-                    tab === item ? "bg-[#d6c5a7] text-[#171615]!" : "bg-transparent text-[#b8aea1]! hover:bg-white/5 hover:text-[#f2ede4]!"
+                    tab === item ? "bg-[#1c1916] text-white!" : "bg-transparent text-[#5c554c]! hover:bg-white/5 hover:text-[#1c1916]!"
                   }`}
                 >
                   {TAB_LABELS[item]}

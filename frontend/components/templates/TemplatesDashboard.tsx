@@ -357,7 +357,7 @@ export default function TemplatesDashboard() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(10, 10, 12, 0.48)",
+            background: "rgba(28, 25, 22, 0.42)",
             backdropFilter: "blur(14px) saturate(75%)",
             WebkitBackdropFilter: "blur(14px) saturate(75%)",
             zIndex: 100,
@@ -370,7 +370,7 @@ export default function TemplatesDashboard() {
         >
           <div
             style={{
-              background: "#211f1c",
+              background: "#ffffff",
               border: "1px solid var(--dash-line)",
               borderRadius: "14px",
               padding: "28px",
@@ -387,7 +387,7 @@ export default function TemplatesDashboard() {
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label htmlFor="workspace-brand-name" style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                <label htmlFor="workspace-brand-name" style={{ display: "block", fontSize: "12px", color: "#5c554c", marginBottom: "6px" }}>
                   Workspace Brand Name
                 </label>
                 <input
@@ -401,7 +401,7 @@ export default function TemplatesDashboard() {
                   style={{
                     width: "100%",
                     height: "40px",
-                    background: "#171615",
+                    background: "#f1ece6",
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
@@ -411,7 +411,7 @@ export default function TemplatesDashboard() {
                 />
               </div>
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                <label style={{ display: "block", fontSize: "12px", color: "#5c554c", marginBottom: "6px" }}>
                   Brand Tagline
                 </label>
                 <input
@@ -424,7 +424,7 @@ export default function TemplatesDashboard() {
                   style={{
                     width: "100%",
                     height: "40px",
-                    background: "#171615",
+                    background: "#f1ece6",
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
@@ -449,7 +449,7 @@ export default function TemplatesDashboard() {
                     borderRadius: "8px",
                     border: "1px solid var(--dash-line)",
                     background: "transparent",
-                    color: "#b8aea1",
+                    color: "#5c554c",
                     cursor: "pointer",
                   }}
                 >
@@ -463,8 +463,8 @@ export default function TemplatesDashboard() {
                     height: "38px",
                     padding: "0 20px",
                     borderRadius: "9999px",
-                    background: !canEditBrandName || isBrandingLoading || isBrandingSaving ? "#b8aea1" : "#e5d7c3",
-                    color: "#171615",
+                    background: !canEditBrandName || isBrandingLoading || isBrandingSaving ? "#5c554c" : "#e5d7c3",
+                    color: "#f1ece6",
                     border: "none",
                     fontWeight: 600,
                     cursor: !canEditBrandName || isBrandingLoading || isBrandingSaving ? "not-allowed" : "pointer",

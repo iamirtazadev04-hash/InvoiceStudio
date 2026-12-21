@@ -69,14 +69,9 @@ export default function ParticleLogoLoader({
 
     image.onload = () => {
       if (cancelled) return;
-      if (reduced) {
-        ctx.drawImage(image, P, P, W, H);
-        if (wordRef.current) wordRef.current.style.opacity = "1";
-        window.setTimeout(() => { if (!cancelled) settledRef.current?.(); }, 900);
-        return;
-      }
+      const LOADER_COLOR = "#a8906b";
 
-      // Sample the logo's own pixels for the particle targets and colour.
+      // Create a tinted copy of the logo in the theme accent colour so it stays visible on light backgrounds.
       const off = document.createElement("canvas");
       off.width = W;
       off.height = H;
@@ -84,15 +79,25 @@ export default function ParticleLogoLoader({
       if (!octx) return;
       octx.drawImage(image, 0, 0, W, H);
       const data = octx.getImageData(0, 0, W, H).data;
+      octx.globalCompositeOperation = "source-in";
+      octx.fillStyle = LOADER_COLOR;
+      octx.fillRect(0, 0, W, H);
+      octx.globalCompositeOperation = "source-over";
+
+      if (reduced) {
+        ctx.drawImage(off, P, P, W, H);
+        if (wordRef.current) wordRef.current.style.opacity = "1";
+        window.setTimeout(() => { if (!cancelled) settledRef.current?.(); }, 900);
+        return;
+      }
 
       const step = Math.max(2, Math.round(3 * dpr));
-      let colour = "rgb(252, 239, 233)";
+      const colour = LOADER_COLOR;
       const particles: Particle[] = [];
       for (let y = 0; y < H; y += step) {
         for (let x = 0; x < W; x += step) {
           const i = (y * W + x) * 4;
           if (data[i + 3] > 128) {
-            if (particles.length === 0) colour = `rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`;
             particles.push({
               tx: x + P, ty: y + P,
               ...scatter(),
@@ -163,7 +168,7 @@ export default function ParticleLogoLoader({
         }
         if (logoAlpha > 0.01) {
           ctx.globalAlpha = logoAlpha;
-          ctx.drawImage(image, P, P, W, H);
+          ctx.drawImage(off, P, P, W, H);
         }
         ctx.globalAlpha = 1;
         raf = requestAnimationFrame(frame);
@@ -195,12 +200,12 @@ export default function ParticleLogoLoader({
         <div
           ref={wordRef}
           aria-hidden
-          className="text-[22px] tracking-[0.02em] text-[#f2ede4] opacity-0 transition-opacity duration-500 [font-family:var(--display,Georgia,serif)]"
+          className="text-[22px] tracking-[0.02em] text-[#1c1916] opacity-0 transition-opacity duration-500 [font-family:var(--display,Georgia,serif)]"
         >
           Invoice XD
         </div>
       ) : null}
-      {label ? <div className="text-[13px] text-[#b8aea1]">{label}</div> : null}
+      {label ? <div className="text-[13px] text-[#5c554c]">{label}</div> : null}
     </div>
   );
 }

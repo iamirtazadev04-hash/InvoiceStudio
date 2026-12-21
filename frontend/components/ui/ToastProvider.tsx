@@ -91,16 +91,16 @@ export default function ToastProvider({ children }: PropsWithChildren) {
         toastOptions={{
           duration: 4000,
           style: {
-            background: "#141311",
-            color: "#ffffff",
+            background: "#262321",
+            color: "#f5f1eb",
             fontSize: "13.5px",
             fontWeight: 500,
             lineHeight: "1.4",
             padding: "11px 16px",
             borderRadius: "12px",
             maxWidth: "440px",
-            border: "1px solid rgba(214, 197, 167, 0.28)",
-            boxShadow: "0 12px 30px rgba(0, 0, 0, 0.4)",
+            border: "1px solid rgba(168, 144, 107, 0.35)",
+            boxShadow: "0 12px 30px rgba(28, 25, 22, 0.22)",
           },
         }}
       />

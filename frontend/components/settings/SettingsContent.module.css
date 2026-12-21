@@ -272,8 +272,8 @@ textarea.input {
 }
 
 .selectWrap option {
-  background: #1d1b19;
-  color: #f2ede4;
+  background: #f1ece6;
+  color: #1c1916;
 }
 
 .selectWrap svg {
@@ -345,7 +345,7 @@ textarea.input {
 }
 
 .switchOn {
-  background: #d6c5a7;
+  background: #1c1916;
 }
 
 .switchOn::after {

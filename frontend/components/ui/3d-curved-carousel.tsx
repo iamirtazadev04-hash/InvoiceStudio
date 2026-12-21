@@ -114,12 +114,12 @@ const CSS =
   ".clc-stage[data-dragging='true']{cursor:grabbing}" +
   ".clc-rail{position:absolute;inset:0;pointer-events:none}" +
   ".clc-card{position:absolute;top:50%;left:50%;pointer-events:auto;will-change:transform;transform-style:preserve-3d;backface-visibility:hidden}" +
-  ".clc-card-face{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#0f1736;box-shadow:0 0 0 2px rgba(255,255,255,.1),0 40px 100px -40px rgba(0,0,0,.75);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
+  ".clc-card-face{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#ffffff;box-shadow:0 0 0 1px rgba(28,25,22,.1),0 24px 60px -28px rgba(28,25,22,.22);backface-visibility:hidden;transition:transform .45s var(--clc-ease),box-shadow .45s var(--clc-ease),opacity .55s var(--clc-ease)}" +
   // Hairline in the accent colour so dark-header templates keep a visible silhouette against the dark stage.
-  ".clc-card-face::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(214,197,167,.42);pointer-events:none}" +
+  ".clc-card-face::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(168,144,107,.35);pointer-events:none}" +
   ".clc-card-face img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none;user-select:none;pointer-events:none}" +
-  ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-28px) scale(1.05);box-shadow:0 0 0 4px #d6c5a7,0 56px 112px -36px rgba(0,0,0,.8)}" +
-  ".clc-card-over{zoom:2;position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px;opacity:0;transition:opacity .35s var(--clc-ease);background:linear-gradient(180deg,transparent 42%,rgba(12,11,10,.88) 100%);pointer-events:none}" +
+  ".clc-card.is-hot .clc-card-face,.clc-card:focus-within .clc-card-face{transform:translateY(-28px) scale(1.05);box-shadow:0 0 0 3px #a8906b,0 32px 68px -28px rgba(28,25,22,.28)}" +
+  ".clc-card-over{zoom:2;position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px;opacity:0;transition:opacity .35s var(--clc-ease);background:linear-gradient(180deg,transparent 42%,rgba(28,25,22,.82) 100%);pointer-events:none}" +
   ".clc-card.is-hot .clc-card-over,.clc-card:focus-within .clc-card-over{opacity:1}" +
   ".clc-card-name{color:#f2ede4;white-space:nowrap;text-overflow:ellipsis;min-width:0;font-size:13.5px;font-weight:500;line-height:1.2;overflow:hidden}" +
   ".clc-visit{background:#d6c5a7;color:#171615 !important;border-radius:6px;flex:none;display:inline-flex;align-items:center;gap:4px;padding:6px 10px;font-size:12px;font-weight:600;line-height:1.2;text-decoration:none !important;transform:translateY(8px);transition:transform .35s var(--clc-ease),background-color .25s;pointer-events:auto}" +
@@ -136,11 +136,11 @@ const CSS =
   ".clc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:10px}" +
   ".clc-cap{display:block;font-size:13.5px;line-height:1.45;opacity:0;transform:translateY(10px);transition:opacity .7s ease .25s,transform .7s cubic-bezier(.2,.9,.1,1) .25s;max-width:44ch}" +
   ".clc-in .clc-cap{opacity:.72;transform:none}" +
-  ".clc-cta{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 20px;border-radius:999px;font-size:13.5px;font-weight:600;letter-spacing:.01em;text-decoration:none;color:#171615 !important;background:#d6c5a7;border:1px solid #d6c5a7;transition:background .2s ease,border-color .2s ease,transform .2s ease}" +
-  ".clc-cta:hover{background:#f2ede4;border-color:#f2ede4;transform:translateY(-1px)}" +
+  ".clc-cta{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 20px;border-radius:999px;font-size:13.5px;font-weight:600;letter-spacing:.01em;text-decoration:none;color:#ffffff !important;background:#1c1916;border:1px solid #1c1916;transition:background .2s ease,border-color .2s ease,transform .2s ease}" +
+  ".clc-cta:hover{background:#2f2a25;border-color:#2f2a25;transform:translateY(-1px)}" +
   ".clc-ctl{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--clc-ink)}" +
   ".clc-btn{width:42px;height:42px;border-radius:999px;display:grid;place-items:center;color:var(--clc-ink);cursor:pointer;" +
-  "background:rgba(255,255,255,.06);border:1px solid rgba(214,197,167,.24);" +
+  "background:#ffffff;border:1px solid rgba(28,25,22,.16);" +
   "transition:transform .25s ease,background .25s ease,border-color .25s ease}" +
   ".clc-btn:hover{transform:translateY(-1px);background:rgba(214,197,167,.14);border-color:rgba(214,197,167,.55)}" +
   ".clc-btn:active{transform:scale(.95)}" +
@@ -201,8 +201,8 @@ export default function CurvedLensCarousel({
   slides,
   label = "Invoice Templates",
   bend = 0.42,
-  background = "#171615",
-  ink = "#f2ede4",
+  background = "#f1ece6",
+  ink = "#1c1916",
   height = "clamp(340px, 44svh, 400px)",
   showTopBar = false,
   showCopy = false,

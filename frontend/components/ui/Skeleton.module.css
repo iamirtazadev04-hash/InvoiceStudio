@@ -5,7 +5,7 @@
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0.055) 25%,
-    rgba(214, 197, 167, 0.13) 50%,
+    rgba(168, 144, 107, 0.13) 50%,
     rgba(255, 255, 255, 0.055) 75%
   );
   background-size: 200% 100%;
@@ -43,7 +43,7 @@
   flex-direction: column;
   gap: 18px;
   padding: 22px 18px;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(28, 25, 22, 0.09);
   background: #181614;
 }
 
@@ -68,7 +68,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 0 36px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(28, 25, 22, 0.09);
 }
 
 .topbarRight {
@@ -95,7 +95,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(28, 25, 22, 0.09);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
@@ -106,7 +106,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgba(28, 25, 22, 0.08);
 }
 
 .rowLeft {
@@ -137,9 +137,9 @@
   flex-direction: column;
   gap: 18px;
   padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(28, 25, 22, 0.10);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(28, 25, 22, 0.021);
 }
 
 /* Public invoice skeleton */

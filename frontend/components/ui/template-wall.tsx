@@ -63,20 +63,20 @@ const CSS =
   ".twc-stage[data-dragging='true']{cursor:grabbing}" +
   ".twc-world{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}" +
   ".twc-card{position:absolute;left:0;top:0;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform,opacity}" +
-  ".twc-face{position:absolute;inset:0;display:block;border-radius:12px;overflow:hidden;background:#f6f3ec;box-shadow:0 0 0 1px rgba(214,197,167,.38),0 18px 40px -26px rgba(0,0,0,.7);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s cubic-bezier(.2,.7,.2,1);text-decoration:none;color:inherit;-webkit-user-drag:none}" +
+  ".twc-face{position:absolute;inset:0;display:block;border-radius:12px;overflow:hidden;background:#ffffff;box-shadow:0 0 0 1px rgba(28,25,22,.12),0 18px 40px -26px rgba(28,25,22,.22);transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s cubic-bezier(.2,.7,.2,1);text-decoration:none;color:inherit;-webkit-user-drag:none}" +
   ".twc-face>:not(.twc-over){pointer-events:none}" +
   ".twc-face img{display:block;width:100%;height:100%;object-fit:cover;max-width:none;pointer-events:none;-webkit-user-drag:none}" +
-  ".twc-card:hover .twc-face,.twc-face:focus-visible{transform:translateZ(60px);box-shadow:0 0 0 3px #d6c5a7,0 30px 60px -28px rgba(0,0,0,.8);outline:none}" +
-  ".twc-over{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 14px 12px;background:linear-gradient(180deg,transparent,rgba(12,11,10,.88));opacity:0;transition:opacity .35s ease;pointer-events:none}" +
+  ".twc-card:hover .twc-face,.twc-face:focus-visible{transform:translateZ(60px);box-shadow:0 0 0 3px #a8906b,0 28px 54px -26px rgba(28,25,22,.28);outline:none}" +
+  ".twc-over{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 14px 12px;background:linear-gradient(180deg,transparent,rgba(28,25,22,.82));opacity:0;transition:opacity .35s ease;pointer-events:none}" +
   ".twc-card:hover .twc-over,.twc-face:focus-visible .twc-over{opacity:1}" +
   ".twc-name{color:#f2ede4;font-size:15px;font-weight:500;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
-  ".twc-cta{flex:none;background:#d6c5a7;color:#171615;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:600;line-height:1.2}" +
+  ".twc-cta{flex:none;background:#d3c2a4;color:#1c1916;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:600;line-height:1.2}" +
   "@media (prefers-reduced-motion:reduce){.twc-face,.twc-over{transition:none}}"
 
 export default function TemplateWall({
   slides,
   label = "Template wall",
-  background = "#171615",
+  background = "#f1ece6",
   drift = 4,
   height = "clamp(480px, 58svh, 600px)",
   className,

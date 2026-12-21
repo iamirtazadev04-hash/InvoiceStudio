@@ -35,11 +35,11 @@ export function PhoneNumberField({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-[12.5px] text-[#9b9287]">
+      <label htmlFor={id} className="mb-2 block text-[12.5px] text-[#6b645c]">
         {label}
       </label>
       <div className="flex gap-3">
-        <div className="flex h-12 flex-none rounded-xl border border-solid border-white/10 bg-[#171615] [&>div>button]:rounded-xl! [&>div>button]:border-r-0!">
+        <div className="flex h-12 flex-none rounded-xl border border-solid border-white/10 bg-[#f1ece6] [&>div>button]:rounded-xl! [&>div>button]:border-r-0!">
           <PhoneCodeSelect countries={countries} value={country} onSelect={(next) => onCountryChange(next.iso2)} />
         </div>
         <input
@@ -50,7 +50,7 @@ export function PhoneNumberField({
           value={number}
           onChange={(event) => onNumberChange(event.target.value.replace(/\D/g, "").slice(0, 15))}
           placeholder="e.g. 415 555 0182"
-          className="box-border h-12 w-full min-w-0 rounded-xl border border-solid border-white/10 bg-[#171615] px-4 text-sm text-[#f2ede4] outline-none placeholder:text-[#787168] focus:border-[#d7c5a7]"
+          className="box-border h-12 w-full min-w-0 rounded-xl border border-solid border-white/10 bg-[#f1ece6] px-4 text-sm text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b]"
         />
       </div>
     </div>
@@ -92,10 +92,10 @@ export default function WhatsAppSendPanel({
           <UserAvatar
             name={senderName}
             photoURL={senderPhotoURL}
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-full border border-solid border-white/30 object-cover text-sm font-semibold text-[#f2ede4]"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full border border-solid border-white/30 object-cover text-sm font-semibold text-[#1c1916]"
           />
           <div className="min-w-0">
-            <strong className="block text-sm text-[#f2ede4]">{senderName}</strong>
+            <strong className="block text-sm text-[#1c1916]">{senderName}</strong>
             <span className="block text-xs text-[#7fae9f]">Business account</span>
           </div>
         </div>

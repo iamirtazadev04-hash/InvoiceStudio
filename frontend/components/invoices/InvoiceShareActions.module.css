@@ -5,21 +5,21 @@
   gap: 12px 20px;
   margin-top: 18px;
   padding: 15px 17px;
-  border: 1px solid rgba(214, 197, 167, 0.15);
+  border: 1px solid rgba(168, 144, 107, 0.19);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.025);
 }
 
 .shareHeading h3 {
   margin: 0;
-  color: #f2ede4;
+  color: #1c1916;
   font-size: 14px;
   font-weight: 650;
 }
 
 .shareHeading p {
   margin: 4px 0 0;
-  color: #b8aea1;
+  color: #5c554c;
   font-size: 11px;
   line-height: 1.45;
 }
@@ -39,10 +39,10 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid rgba(214, 197, 167, 0.24);
+  border: 1px solid rgba(168, 144, 107, 0.30);
   border-radius: 999px;
   padding: 0 13px;
-  color: #f2ede4;
+  color: #1c1916;
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -57,13 +57,13 @@
 }
 
 .shareButton:focus-visible {
-  outline: 2px solid #d6c5a7;
+  outline: 2px solid #a8906b;
   outline-offset: 3px;
 }
 
 .shareButton:hover:not(:disabled) {
-  border-color: rgba(214, 197, 167, 0.55);
-  background: rgba(214, 197, 167, 0.1);
+  border-color: rgba(168, 144, 107, 0.55);
+  background: rgba(168, 144, 107, 0.10);
 }
 
 .shareButton:disabled {
@@ -81,7 +81,7 @@
 }
 
 .deviceButton {
-  background: rgba(214, 197, 167, 0.11);
+  background: rgba(168, 144, 107, 0.11);
 }
 
 .shareStatus,
@@ -89,7 +89,7 @@
   grid-column: 1 / -1;
   min-height: 36px;
   margin: 0;
-  color: #d6c5a7;
+  color: #957551;
   font-size: 12px;
   line-height: 1.45;
   overflow-wrap: anywhere;

@@ -10,8 +10,8 @@ export default function NotFound() {
         minHeight: "100vh",
         placeItems: "center",
         padding: "24px",
-        background: "#171615",
-        color: "#f2ede4",
+        background: "#f1ece6",
+        color: "#1c1916",
         textAlign: "center",
       }}
     >
@@ -19,13 +19,13 @@ export default function NotFound() {
         <div style={{ marginBottom: "20px", display: "flex", justifyContent: "center" }}>
           <BrandLogo href="/" />
         </div>
-        <p style={{ margin: "0 0 12px", color: "#d6c5a7", fontSize: "14px" }}>
+        <p style={{ margin: "0 0 12px", color: "#a8906b", fontSize: "14px", fontWeight: 700 }}>
           404
         </p>
-        <h1 id="not-found-title" style={{ margin: "0 0 12px", fontSize: "36px" }}>
+        <h1 id="not-found-title" style={{ margin: "0 0 12px", fontSize: "36px", color: "#1c1916" }}>
           Page not found
         </h1>
-        <p style={{ margin: "0 0 24px", color: "#b8aea1" }}>
+        <p style={{ margin: "0 0 24px", color: "#5c554c" }}>
           The page you’re looking for doesn’t exist or has moved.
         </p>
         <Link
@@ -37,8 +37,8 @@ export default function NotFound() {
             justifyContent: "center",
             padding: "0 22px",
             borderRadius: "24px",
-            background: "#d6c5a7",
-            color: "#171615",
+            background: "#1c1916",
+            color: "#ffffff",
             fontWeight: 700,
           }}
         >

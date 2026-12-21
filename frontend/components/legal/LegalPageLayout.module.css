@@ -38,10 +38,10 @@
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  border: 1px solid rgba(214, 197, 167, 0.24);
+  border: 1px solid rgba(168, 144, 107, 0.35);
   border-radius: 999px;
-  background: rgba(43, 41, 38, 0.8);
-  color: var(--gold);
+  background: #ffffff;
+  color: var(--bronze);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -51,7 +51,7 @@
 
 .legalTitle {
   margin: 0 0 14px;
-  color: var(--white);
+  color: var(--ink);
   font-family: var(--display);
   font-size: clamp(32px, 4.5vw, 48px);
   font-weight: 400;
@@ -86,8 +86,8 @@
   align-items: center;
   padding: 10px 18px;
   border-radius: 9px;
-  border: 1px solid rgba(214, 197, 167, 0.18);
-  background: #23211f;
+  border: 1px solid rgba(28, 25, 22, 0.14);
+  background: #ffffff;
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
@@ -95,33 +95,33 @@
 }
 
 .legalTab:hover {
-  border-color: rgba(214, 197, 167, 0.45);
-  color: var(--white);
+  border-color: var(--gold);
+  color: var(--ink);
 }
 
 .legalTabActive {
-  border-color: var(--gold);
-  background: #2b2926;
-  color: var(--gold);
+  border-color: #1c1916;
+  background: #1c1916;
+  color: #ffffff;
 }
 
 .legalCard {
   padding: clamp(24px, 4vw, 48px);
-  border: 1px solid rgba(214, 197, 167, 0.16);
+  border: 1px solid rgba(28, 25, 22, 0.1);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(43, 41, 38, 0.72) 0%, rgba(30, 29, 27, 0.92) 100%);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(28, 25, 22, 0.06);
 }
 
 .legalSection + .legalSection {
   margin-top: 32px;
   padding-top: 28px;
-  border-top: 1px solid rgba(214, 197, 167, 0.1);
+  border-top: 1px solid rgba(28, 25, 22, 0.1);
 }
 
 .legalSection h2 {
   margin: 0 0 12px;
-  color: var(--gold);
+  color: var(--bronze);
   font-family: var(--display);
   font-size: 20px;
   font-weight: 400;
@@ -152,12 +152,12 @@
 }
 
 .legalSection strong {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 600;
 }
 
 .legalSection a {
-  color: var(--gold);
+  color: var(--bronze);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

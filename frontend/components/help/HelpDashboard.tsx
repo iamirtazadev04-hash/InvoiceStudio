@@ -557,7 +557,7 @@ export default function HelpDashboard() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
+            background: "rgba(28, 25, 22, 0.45)",
             backdropFilter: "blur(14px) saturate(75%)",
             WebkitBackdropFilter: "blur(14px) saturate(75%)",
             zIndex: 100,
@@ -570,7 +570,7 @@ export default function HelpDashboard() {
         >
           <div
             style={{
-              background: "#211f1c",
+              background: "#ffffff",
               border: "1px solid var(--dash-line)",
               borderRadius: "14px",
               padding: "28px",
@@ -587,7 +587,7 @@ export default function HelpDashboard() {
             </p>
             <form onSubmit={handleSendContact} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                <label style={{ display: "block", fontSize: "12px", color: "#5c554c", marginBottom: "6px" }}>
                   Subject
                 </label>
                 <input
@@ -604,7 +604,7 @@ export default function HelpDashboard() {
                     width: "100%",
                     height: "40px",
                     boxSizing: "border-box",
-                    background: "#171615",
+                    background: "#f1ece6",
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "0 12px",
@@ -613,7 +613,7 @@ export default function HelpDashboard() {
                 />
               </div>
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#aba196", marginBottom: "6px" }}>
+                <label style={{ display: "block", fontSize: "12px", color: "#5c554c", marginBottom: "6px" }}>
                   Message
                 </label>
                 <textarea
@@ -629,7 +629,7 @@ export default function HelpDashboard() {
                   style={{
                     width: "100%",
                     boxSizing: "border-box",
-                    background: "#171615",
+                    background: "#f1ece6",
                     border: "1px solid var(--dash-line)",
                     borderRadius: "8px",
                     padding: "10px 12px",
@@ -651,7 +651,7 @@ export default function HelpDashboard() {
                     borderRadius: "8px",
                     border: "1px solid var(--dash-line)",
                     background: "transparent",
-                    color: "#b8aea1",
+                    color: "#5c554c",
                     cursor: "pointer",
                   }}
                 >
@@ -663,8 +663,8 @@ export default function HelpDashboard() {
                     height: "38px",
                     padding: "0 20px",
                     borderRadius: "9999px",
-                    background: "#e5d7c3",
-                    color: "#171615",
+                    background: "#2f2a25",
+                    color: "#f1ece6",
                     border: "none",
                     fontWeight: 600,
                     cursor: "pointer",

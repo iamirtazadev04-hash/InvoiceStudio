@@ -55,11 +55,11 @@ export default function TemplateGallery() {
       <div className="mx-auto w-[var(--page-width,calc(100%-48px))]">
         <h2
           id="template-gallery-heading"
-          className="mb-2 text-center text-[clamp(32px,3.6vw,48px)] font-normal leading-[1.2] text-white [font-family:var(--display)]"
+          className="mb-2 text-center text-[clamp(32px,3.6vw,48px)] font-normal leading-[1.2] text-[#1c1916] [font-family:var(--display)]"
         >
-          Template Gallery <span className="!text-[#d6c5a7]">Showcase</span>
+          Template Gallery <span className="!text-[#a8906b]">Showcase</span>
         </h2>
-        <p className="mx-auto mb-0 max-w-[520px] text-center text-[15px] text-[#b8aea1]">
+        <p className="mx-auto mb-0 max-w-[520px] text-center text-[15px] text-[#5c554c]">
           Open a folder, pick a template and start invoicing.
         </p>
       </div>
@@ -79,7 +79,7 @@ export default function TemplateGallery() {
       <div className="mx-auto mt-[124px] flex w-[var(--page-width,calc(100%-48px))] justify-center px-6">
         <Link
           href="/templates"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(214,197,167,0.4)] bg-[#1b1917] px-6 py-2.5 text-[14px] !font-semibold !text-[#d6c5a7] !no-underline transition-colors hover:border-[#d6c5a7] hover:bg-[#24211e]"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[rgba(28,25,22,0.22)] bg-white px-6 py-2.5 text-[14px] !font-semibold !text-[#1c1916] !no-underline transition-colors hover:border-[#a8906b] hover:!text-[#a8906b]"
         >
           <span>Browse all templates</span>
           <span aria-hidden="true">&#8594;</span>

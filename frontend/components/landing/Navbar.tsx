@@ -52,7 +52,11 @@ export default function Navbar() {
             alt="Invoice XD Logo"
             width="46"
             height="46"
-            style={{ objectFit: "contain" }}
+            style={{
+              objectFit: "contain",
+              filter:
+                "brightness(0) saturate(100%) invert(8%) sepia(8%) saturate(585%) hue-rotate(349deg) brightness(95%) contrast(94%)",
+            }}
           />
           <span className="nav-logo-text">Invoice XD</span>
         </Link>

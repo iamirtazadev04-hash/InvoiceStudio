@@ -9,7 +9,7 @@
   align-items: flex-start;
   padding: 11px 14px;
   border: 0;
-  border-bottom: 1px solid var(--dash-line, #39332d);
+  border-bottom: 1px solid var(--dash-line, #dfd7cb);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -18,16 +18,16 @@
 }
 
 .button:hover {
-  background: var(--dash-hover, rgba(214, 197, 167, 0.07));
+  background: var(--dash-hover, rgba(168, 144, 107, 0.07));
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--dash-gold, #d6c5a7);
+  outline: 2px solid var(--dash-gold, #a8906b);
   outline-offset: -2px;
 }
 
 .unread {
-  background: var(--dash-unread, rgba(214, 197, 167, 0.08));
+  background: var(--dash-unread, rgba(168, 144, 107, 0.08));
 }
 
 .iconWrap {
@@ -38,8 +38,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: var(--dash-icon-bg, rgba(214, 197, 167, 0.14));
-  color: var(--dash-gold, #d6c5a7);
+  background: var(--dash-icon-bg, rgba(168, 144, 107, 0.14));
+  color: var(--dash-gold, #957551);
 }
 
 .content {
@@ -58,7 +58,7 @@
 }
 
 .title {
-  color: var(--dash-ink, #f2ede4);
+  color: var(--dash-ink, #1c1916);
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -72,12 +72,12 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: var(--dash-gold, #d6c5a7);
+  background: var(--dash-gold, #1c1916);
 }
 
 .description {
   overflow: hidden;
-  color: var(--dash-muted, #b8aea1);
+  color: var(--dash-muted, #5c554c);
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -85,7 +85,7 @@
 }
 
 .time {
-  color: var(--dash-muted, #81786e);
+  color: var(--dash-muted, #6b645c);
   font-size: 11px;
   line-height: 1.3;
 }

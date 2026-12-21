@@ -39,7 +39,7 @@ function formatDisplayDate(date: Date | undefined): string {
 
 // The global `button` rule is unlayered, so text size and colour utilities on buttons need `!`.
 const navButton =
-  "pointer-events-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-solid border-white/10 bg-white/[0.04] p-0 text-[#d6c5a7]! transition-all hover:scale-105 hover:border-[#d6c5a7]/70 hover:bg-[#d6c5a7]/15 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+  "pointer-events-auto grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-solid border-white/10 bg-white/[0.04] p-0 text-[#957551]! transition-all hover:scale-105 hover:border-[#a8906b]/70 hover:bg-[#1c1916]/15 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
 
 const calendarClassNames = {
   root: "w-full select-none",
@@ -50,22 +50,22 @@ const calendarClassNames = {
   button_next: navButton,
   chevron: "h-3.5 w-3.5 fill-current",
   month_caption: "flex h-7 items-center justify-center",
-  caption_label: "text-[13px] font-semibold tracking-wide text-[#f2ede4]",
+  caption_label: "text-[13px] font-semibold tracking-wide text-[#1c1916]",
   month_grid: "mt-2 w-full table-fixed border-collapse",
   weekdays: "",
-  weekday: "h-6 p-0 text-center text-[9px] font-semibold uppercase tracking-wider text-[#8b8379]",
+  weekday: "h-6 p-0 text-center text-[9px] font-semibold uppercase tracking-wider text-[#6b645c]",
   week: "",
   day: "p-0 text-center",
   day_button:
-    "mx-auto grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[12px]! text-[#f2ede4]! transition-colors hover:bg-[#d6c5a7]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6c5a7] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#5c554e]!",
-  outside: "[&>button]:text-[#6f685f]!",
+    "mx-auto grid h-[30px] w-[30px] cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[12px]! text-[#1c1916]! transition-colors hover:bg-[#1c1916]/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6c5a7] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#5c554c]!",
+  outside: "[&>button]:text-[#6b645c]!",
   today: "[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-[#d6c5a7]/60",
   selected:
-    "[&>button]:bg-[#d6c5a7]! [&>button]:font-bold! [&>button]:text-[#171615]! [&>button]:shadow-[0_6px_16px_rgba(214,197,167,0.3)]",
+    "[&>button]:bg-[#a67c3d]! [&>button]:font-semibold! [&>button]:text-white! [&>button]:shadow-[0_2px_6px_rgba(166,124,61,0.24)] hover:[&>button]:bg-[#8f6834]!",
 };
 
 const chip =
-  "cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-2.5 py-0.5 text-[11px]! font-medium! text-[#d6c5a7]! transition-colors hover:border-[#d6c5a7]/60 hover:bg-[#d6c5a7]/10 disabled:cursor-not-allowed disabled:opacity-40";
+  "cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-2.5 py-0.5 text-[11px]! font-medium! text-[#957551]! transition-colors hover:border-[#a8906b]/60 hover:bg-[#1c1916]/10 disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function InvoiceDatePicker({
   id,
@@ -133,7 +133,7 @@ export default function InvoiceDatePicker({
           aria-controls={`${id}-calendar`}
           onClick={() => setOpen((current) => !current)}
         >
-          <span className={`truncate ${displayLabel ? "" : "text-[#787168]"}`}>{displayLabel || "Select date"}</span>
+          <span className={`truncate ${displayLabel ? "" : "text-[#6b645c]"}`}>{displayLabel || "Select date"}</span>
           <img src="/figma/dashboard/calendar.svg" alt="" width="16" height="16" className={iconClassName} />
         </button>
         {open ? (
@@ -142,7 +142,7 @@ export default function InvoiceDatePicker({
             id={`${id}-calendar`}
             role="dialog"
             aria-label={`Choose ${label.toLowerCase()}`}
-            className="absolute right-0 top-[calc(100%+8px)] z-80 box-border w-[min(250px,calc(100vw-32px))] scroll-mb-3 cursor-default rounded-2xl border border-solid border-white/10 bg-[#211f1c] p-3 text-[#f2ede4] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+            className="absolute right-0 top-[calc(100%+8px)] z-80 box-border w-[min(250px,calc(100vw-32px))] scroll-mb-3 cursor-default rounded-2xl border border-solid border-white/10 bg-[#ffffff] p-3 text-[#1c1916] shadow-[0_24px_60px_rgba(28,25,22,0.18)]"
           >
             <DayPicker
               mode="single"

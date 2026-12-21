@@ -12,7 +12,7 @@ const FONT = "[font-family:var(--font-inter),system-ui,sans-serif]";
 
 function IsoBadge({ iso2 }: { iso2: string }) {
   return (
-    <span className="flex h-5 w-7 flex-none items-center justify-center rounded border border-solid border-white/10 bg-white/5 text-[10px] font-semibold tracking-wide text-[#d7c5a7]">
+    <span className="flex h-5 w-7 flex-none items-center justify-center rounded border border-solid border-white/10 bg-white/5 text-[10px] font-semibold tracking-wide text-[#957551]">
       {iso2}
     </span>
   );
@@ -94,7 +94,7 @@ export default function PhoneCodeSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className={`flex h-full w-full cursor-pointer items-center gap-2 rounded-l-lg border-0 border-r border-solid border-white/10 bg-white/[0.03] px-3 text-[13px]! font-medium! text-[#f2ede4] transition-colors hover:bg-white/[0.07] ${FONT}`}
+        className={`flex h-full w-full cursor-pointer items-center gap-2 rounded-l-lg border-0 border-r border-solid border-white/10 bg-white/[0.03] px-3 text-[13px]! font-medium! text-[#1c1916] transition-colors hover:bg-white/[0.07] ${FONT}`}
       >
         {selected ? (
           <>
@@ -102,10 +102,10 @@ export default function PhoneCodeSelect({
             <span className="tabular-nums">{selected.dialCode}</span>
           </>
         ) : (
-          <span className="text-[#787168]">Code</span>
+          <span className="text-[#6b645c]">Code</span>
         )}
         <svg
-          className={`ml-auto flex-none text-[#787168] transition-transform ${open ? "rotate-180" : ""}`}
+          className={`ml-auto flex-none text-[#6b645c] transition-transform ${open ? "rotate-180" : ""}`}
           width="14"
           height="14"
           viewBox="0 0 24 24"
@@ -119,7 +119,7 @@ export default function PhoneCodeSelect({
       </button>
 
       {open ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-[160] box-border w-[min(340px,80vw)] overflow-hidden rounded-xl border border-solid border-white/10 bg-[#1b1a18] shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
+        <div className="absolute left-0 top-[calc(100%+8px)] z-[160] box-border w-[min(340px,80vw)] overflow-hidden rounded-xl border border-solid border-white/10 bg-[#f7f3ed] shadow-[0_20px_50px_rgba(28,25,22,0.18)]">
           <div className="border-0 border-b border-solid border-white/10 p-2">
             <input
               type="text"
@@ -131,7 +131,7 @@ export default function PhoneCodeSelect({
               }}
               placeholder="Search country or code"
               aria-label="Search countries or calling codes"
-              className={`box-border h-9 w-full rounded-lg border border-solid border-white/10 bg-[#121110] px-3 text-[13px] text-[#f2ede4] outline-none placeholder:text-[#787168] focus:border-[#d7c5a7] ${FONT}`}
+              className={`box-border h-9 w-full rounded-lg border border-solid border-white/10 bg-[#f7f3ed] px-3 text-[13px] text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] ${FONT}`}
             />
           </div>
           <ul
@@ -149,17 +149,17 @@ export default function PhoneCodeSelect({
                   onMouseEnter={() => setActive(index)}
                   className={`flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-2.5 text-left text-[13px]! ${FONT} ${
                     index === active ? "bg-white/[0.08]" : "bg-transparent"
-                  } ${country.iso2 === value ? "text-[#d7c5a7]" : "text-[#e8e2d8]"}`}
+                  } ${country.iso2 === value ? "text-[#957551]" : "text-[#1c1916]"}`}
                 >
                   <IsoBadge iso2={country.iso2} />
                   <span className="min-w-0 flex-1 truncate">{country.name}</span>
-                  <span className="flex-none tabular-nums text-[#8f877c]">{country.dialCode}</span>
+                  <span className="flex-none tabular-nums text-[#6b645c]">{country.dialCode}</span>
                 </button>
               </li>
             ))}
           </ul>
           {results.length === 0 ? (
-            <p className="m-0 px-3 pb-3 text-center text-xs text-[#787168]">No country found</p>
+            <p className="m-0 px-3 pb-3 text-center text-xs text-[#6b645c]">No country found</p>
           ) : null}
         </div>
       ) : null}

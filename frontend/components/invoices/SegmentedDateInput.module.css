@@ -7,7 +7,7 @@
 .fieldLabel {
   font-size: 12px;
   font-weight: 500;
-  color: #aba196;
+  color: #5c554c;
 }
 
 .inputShell {
@@ -26,7 +26,7 @@
 
 .inputShell:focus-within {
   border-color: var(--dash-gold);
-  box-shadow: 0 0 0 3px rgba(214, 197, 167, 0.12);
+  box-shadow: 0 0 0 3px rgba(168, 144, 107, 0.12);
 }
 
 .inputShellInvalid,
@@ -59,7 +59,7 @@
 }
 
 .segmentInput::placeholder {
-  color: #81786e;
+  color: #6b645c;
   opacity: 0.85;
 }
 

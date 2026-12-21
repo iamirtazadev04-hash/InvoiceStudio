@@ -47,7 +47,11 @@ export default function SidebarBrandControl({
             alt=""
             width="36"
             height="22"
-            style={{ objectFit: "contain" }}
+            style={{
+              objectFit: "contain",
+              filter:
+                "brightness(0) saturate(100%) invert(8%) sepia(8%) saturate(585%) hue-rotate(349deg) brightness(95%) contrast(94%)",
+            }}
           />
           {toggleIcon}
         </button>
