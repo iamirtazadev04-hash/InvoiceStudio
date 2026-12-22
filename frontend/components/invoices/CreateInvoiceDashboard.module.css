@@ -587,7 +587,7 @@
   gap: 8px;
   height: 38px;
   padding: 0 16px;
-  border: 1px solid #dfd7cb;
+  border: 1px solid #cfc5b5;
   border-radius: 8px;
   background: #ffffff;
   color: var(--dash-ink);
@@ -596,7 +596,7 @@
   font-weight: 500;
   letter-spacing: 0.01em;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.25s ease, background 0.25s ease;
 }
 
 .btnSaveDraft svg {
@@ -604,9 +604,9 @@
   opacity: 0.85;
 }
 
-.btnSaveDraft:hover {
-  border-color: rgba(168, 144, 107, 0.55);
-  background: #2a2621;
+.btnSaveDraft:hover:not(:disabled) {
+  border-color: #a8906b;
+  background: #f7f3ed;
 }
 
 .btnSaveDraft:disabled {
@@ -1290,8 +1290,8 @@
   gap: 12px;
   padding: 8px 12px;
   border-radius: 9px;
-  background: var(--dash-shell);
-  border: 1px solid #282420;
+  background: #f7f3ed;
+  border: 1px solid #cfc5b5;
 }
 
 .clientAvatar {
@@ -1301,11 +1301,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: #332d26;
-  color: #1c1916;
+  background: #ebe4d8;
+  color: #957551;
   font-size: 11px;
-  font-weight: 600;
-  border: 1px solid #453e34;
+  font-weight: 700;
+  border: 1px solid #cfc5b5;
   flex-shrink: 0;
 }
 
