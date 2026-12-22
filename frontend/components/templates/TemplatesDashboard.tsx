@@ -17,6 +17,7 @@ import {
   DEFAULT_GALLERY_TEMPLATE_ID,
   GALLERY_CATEGORIES,
   LISTED_GALLERY_TEMPLATES,
+  type GalleryCategory,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
 import { readPreferences } from "../../lib/settings/preferences";
@@ -27,6 +28,7 @@ interface TemplateItem {
   id: string;
   name: string;
   layout: GalleryLayout;
+  category: GalleryCategory;
   style: string;
   primary: string;
   secondary: string;
@@ -37,6 +39,7 @@ const TEMPLATES: TemplateItem[] = LISTED_GALLERY_TEMPLATES.map((template) => ({
   id: template.id,
   name: template.name,
   layout: template.layout,
+  category: template.category,
   style: template.style,
   primary: template.primary,
   secondary: template.secondary,
