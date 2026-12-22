@@ -41,12 +41,10 @@ function notificationCopy(notification: NotificationItemType) {
       ? notification.payload.invoiceNumber
       : null;
 
-  if (notification.type === "INVOICE_CREATED") {
+  if (notification.type === "INVOICE_PAID") {
     return {
-      title: "Invoice created",
-      description: invoiceNumber
-        ? `${invoiceNumber} was created successfully.`
-        : "A new invoice was created successfully.",
+      title: invoiceNumber ? `${invoiceNumber} paid` : "Invoice paid",
+      description: "This invoice is paid by client",
     };
   }
 

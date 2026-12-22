@@ -1,6 +1,6 @@
 export type NotificationStatus = "UNREAD" | "READ" | "ARCHIVED";
 
-export type NotificationType = "INVOICE_CREATED" | (string & {});
+export type NotificationType = "INVOICE_PAID" | (string & {});
 
 export interface NotificationPayload {
   invoiceId?: string;

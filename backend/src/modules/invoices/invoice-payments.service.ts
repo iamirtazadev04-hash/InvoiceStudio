@@ -9,6 +9,7 @@ import {
 import { InvoiceStatus, Prisma } from '@prisma/client';
 import { AppConfig } from '../../config/configuration';
 import { PrismaService } from '../../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { verifyPublicInvoiceTokenClaims } from './public-invoice-token';
 import {
   buildSafepayCheckoutUrl,
@@ -27,6 +28,7 @@ export class InvoicePaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfig,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Starts a Safepay checkout for the invoice behind a public link and returns where to send the payer. */
@@ -138,7 +140,14 @@ export class InvoicePaymentsService {
     await this.prisma.withOrganization(payment.organizationId, undefined, async (transaction) => {
       const invoice = await transaction.invoice.findFirst({
         where: { id: payment.invoiceId, organizationId: payment.organizationId },
-        select: { id: true, status: true, paidAt: true, depositPaid: true },
+        select: {
+          id: true,
+          status: true,
+          paidAt: true,
+          depositPaid: true,
+          invoiceNumber: true,
+          createdById: true,
+        },
       });
       await transaction.safepayPayment.update({
         where: { tracker },
@@ -168,6 +177,12 @@ export class InvoicePaymentsService {
             from: invoice.status,
           },
         },
+      });
+      await this.notifications.createInvoicePaid(transaction, {
+        organizationId: payment.organizationId,
+        userId: invoice.createdById,
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
       });
     });
     return { received: true };

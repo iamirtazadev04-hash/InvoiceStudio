@@ -19,6 +19,7 @@ import {
 import { getCachedAuthUser, restoreAuthSession } from "../../lib/auth/auth-api";
 import { listInvoices, type InvoiceSummary } from "../../lib/api/invoices";
 import { fetchUserProfile } from "../../lib/api/settings";
+import { formatCurrencyAmount } from "../../lib/format/currency";
 import NotificationBell from "../notifications/NotificationBell";
 import { useWorkspaceSidebarState } from "../layout/WorkspaceSidebarState";
 import AppProfileMenu from "../layout/AppProfileMenu";
@@ -91,20 +92,6 @@ function timestamp(value: string | null | undefined): number {
   if (!value) return 0;
   const parsed = new Date(value).getTime();
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function formatMoney(value: number, code: string): string {
-  const currencyCode = code || "USD";
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currencyCode,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return `${currencyCode} ${value.toFixed(2)}`;
-  }
 }
 
 function lastActivityAt(client: ClientSummary): string | null {
@@ -570,8 +557,8 @@ export default function ClientsDashboard() {
     const body = [
       `Hello ${client.name},`,
       "",
-      `Total billed: ${formatMoney(client.totalBilled, currency)}`,
-      `Outstanding: ${formatMoney(outstandingAmount(client), currency)}`,
+      `Total billed: ${formatCurrencyAmount(client.totalBilled, currency)}`,
+      `Outstanding: ${formatCurrencyAmount(outstandingAmount(client), currency)}`,
       "",
       "Please let us know if you have any questions.",
     ].join("\n");
@@ -669,7 +656,7 @@ export default function ClientsDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search all invoices and clients"
+              placeholder="Search by invoice number, client name, email or company"
               aria-label="Search all invoices and clients"
             />
           </label>
@@ -738,7 +725,7 @@ export default function ClientsDashboard() {
               </div>
               <div>
                 <div className={styles.metricValue}>
-                  {loading ? <span className={styles.metricSkeleton} /> : formatMoney(summary?.totalBilled ?? 0, currency)}
+                  {loading ? <span className={styles.metricSkeleton} /> : formatCurrencyAmount(summary?.totalBilled ?? 0, currency)}
                 </div>
                 <div className={styles.metricSubtext}>Across your client portfolio</div>
               </div>
@@ -759,7 +746,7 @@ export default function ClientsDashboard() {
                     <span className={moneyValue(summary?.outstanding) > 0
                       ? (moneyValue(summary?.overdueClients) > 0 ? styles.outstandingOverdue : styles.outstandingPositive)
                       : styles.outstandingZero}>
-                      {formatMoney(summary?.outstanding ?? 0, currency)}
+                      {formatCurrencyAmount(summary?.outstanding ?? 0, currency)}
                     </span>
                   )}
                 </div>
@@ -898,13 +885,13 @@ export default function ClientsDashboard() {
                           <span className={styles.amountText}>{client.invoiceCount}</span>
                         </td>
                         <td className={`${styles.rightCell} ${styles.tabularCell}`}>
-                          <span className={styles.amountText}>{formatMoney(client.totalBilled, currency)}</span>
+                          <span className={styles.amountText}>{formatCurrencyAmount(client.totalBilled, currency)}</span>
                         </td>
                         <td className={`${styles.rightCell} ${styles.tabularCell}`}>
                           <span className={`${styles.amountText} ${outstandingAmount(client) > 0
                             ? (client.status === "OVERDUE" ? styles.outstandingOverdue : styles.outstandingPositive)
                             : styles.outstandingZero}`}>
-                            {formatMoney(outstandingAmount(client), currency)}
+                            {formatCurrencyAmount(outstandingAmount(client), currency)}
                           </span>
                         </td>
                         <td className={styles.leftCell}>
@@ -1080,3 +1067,4 @@ export default function ClientsDashboard() {
     </div>
   );
 }
+

@@ -517,6 +517,7 @@
   /* No left padding: the search box starts on the content panel edge. */
   padding: 0 40px 0 0;
   background: var(--dash-shell);
+  border-bottom: 1px solid #cfc5b5;
 }
 
 .dash-global-search {
@@ -629,12 +630,13 @@
   display: flex;
   box-sizing: border-box;
   width: auto;
-  height: 41px;
+  height: 48px;
   flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px 0 1px;
-  border: 1px solid var(--dash-line);
+  gap: 12px;
+  /* Equal 4px inset on top/left/bottom so the avatar sits concentric with the pill */
+  padding: 4px 12px 4px 4px;
+  border: 1px solid #cfc5b5;
   border-radius: 66px;
   background: var(--dash-card);
   color: var(--dash-muted);
@@ -647,7 +649,7 @@
   width: 40px;
   height: 40px;
   flex: none;
-  border: 2px solid var(--dash-muted);
+  border: 0;
   border-radius: 100px;
   object-fit: cover;
 }
@@ -665,6 +667,10 @@
 .dash-content {
   width: 100%;
   padding: 40px;
+  /* Edge line between the sidebar and the content area, starting below the top bar */
+  border-left: 1px solid #cfc5b5;
+  box-sizing: border-box;
+  flex: 1 0 auto;
 }
 
 .dash-welcome {
@@ -713,11 +719,13 @@
   font-weight: 700;
   line-height: 1;
   text-align: center;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .dash-create-button:hover {
-  background: #e2d4b8;
+  background: #7f6444;
+  box-shadow: 0 8px 20px -6px rgba(127, 100, 68, 0.45);
+  transform: translateY(-1px);
 }
 
 .dash-create-button:active {
@@ -738,9 +746,9 @@
   flex: 1 1 0;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
-  padding: 24px;
-  border: 1px solid var(--dash-line);
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid #cfc5b5;
   border-radius: 24px;
   background: var(--dash-card);
 }
@@ -756,9 +764,11 @@
 
 .dash-metric-label {
   overflow: hidden;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--dash-gold);
   color: var(--dash-muted);
-  font-size: 10px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -781,22 +791,17 @@
 }
 
 .dash-metric-underline {
-  position: absolute;
-  left: 1px;
-  top: 22px;
-  width: 80px;
-  height: 1px;
-  border-radius: 21px;
-  background: var(--dash-gold);
+  /* The underline is now a border on the label so it follows the text width */
+  display: none;
 }
 
 .dash-metric strong {
   overflow: hidden;
   color: var(--dash-ink);
-  font-size: 24px;
+  font-size: 32px;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.9px;
+  line-height: 1.15;
+  letter-spacing: -1px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -807,7 +812,7 @@
   min-height: 500px;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #dfd7cb;
+  border: 1px solid #cfc5b5;
   border-radius: 14px;
   background: #ffffff;
 }
@@ -858,12 +863,12 @@
 
 .dash-table-search {
   display: flex;
-  width: 195px;
+  width: 250px;
   height: 36px;
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  border: 1px solid #dfd7cb;
+  border: 1px solid #cfc5b5;
   border-radius: 8px;
   background: #f1ece6;
   transition: border-color 0.2s ease, background 0.2s ease;
@@ -912,8 +917,8 @@
   min-width: 120px;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  border: 1px solid #dfd7cb;
+  padding: 0 6px 0 12px;
+  border: 1px solid #cfc5b5;
   border-radius: 8px;
   background: #f1ece6;
   color: #5c554c;
@@ -922,7 +927,7 @@
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+  transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .dash-status-filter-btn:hover,
@@ -932,17 +937,22 @@
   color: #1c1916;
 }
 
-.dash-status-filter-btn > img:first-child {
-  width: 13px;
-  height: 13px;
-  opacity: 0.8;
-  transition: opacity 0.2s ease, filter 0.2s ease;
+/* Soft ring instead of the thick offset outline that popped in on select */
+.dashboard-page .dash-status-filter-btn:focus {
+  outline: none;
 }
 
-.dash-status-filter-btn:hover > img:first-child,
-.dash-status-filter-btn.is-open > img:first-child {
-  opacity: 1;
-  filter: brightness(1.2);
+.dashboard-page .dash-status-filter-btn:focus-visible,
+.dash-status-filter-btn.is-open {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(168, 144, 107, 0.2);
+}
+
+.dash-status-filter-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--dash-gold);
 }
 
 .dash-status-filter-btn > span {
@@ -952,16 +962,25 @@
 }
 
 .dash-status-filter-chevron {
-  width: 10px;
-  height: 6px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
   flex: none;
-  opacity: 0.7;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgba(168, 144, 107, 0.16);
+  color: var(--dash-gold);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, color 0.25s ease;
+}
+
+.dash-status-filter-btn:hover .dash-status-filter-chevron,
+.dash-status-filter-chevron.is-open {
+  background: var(--dash-gold);
+  color: #ffffff;
 }
 
 .dash-status-filter-chevron.is-open {
   transform: rotate(180deg);
-  opacity: 1;
 }
 
 /* Modern Floating Dropdown Menu */
@@ -972,23 +991,25 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  min-width: 165px;
+  min-width: 190px;
   padding: 6px;
-  background: #1a1815;
-  border: 1px solid #6f614d;
-  border-radius: 12px;
-  box-shadow: 0 14px 36px rgba(28, 25, 22, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.7);
-  animation: dashFadeIn 0.16s ease-out;
+  gap: 2px;
+  background: var(--dash-card);
+  border: 1px solid var(--dash-line);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -8px rgba(28, 25, 22, 0.18), 0 2px 6px rgba(28, 25, 22, 0.06);
+  transform-origin: top right;
+  animation: dashFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes dashFadeIn {
   from {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(-6px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -997,28 +1018,33 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
-  color: #5c554c;
+  color: var(--dash-muted);
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.dash-status-dropdown-item:focus-visible {
+  outline: none;
+  background: var(--dash-card-raised);
 }
 
 .dash-status-dropdown-item:hover {
-  background: rgba(28, 25, 22, 0.042);
-  color: #1c1916;
+  background: var(--dash-card-raised);
+  color: var(--dash-ink);
 }
 
 .dash-status-dropdown-item.is-selected {
-  background: rgba(182, 155, 115, 0.14);
-  color: var(--dash-gold);
-  font-weight: 500;
+  background: rgba(168, 144, 107, 0.14);
+  color: var(--dash-ink);
+  font-weight: 600;
 }
 
 .dash-status-dropdown-label {
@@ -1040,16 +1066,16 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(28, 25, 22, 0.056);
-  color: #a89f92;
+  background: var(--dash-bg);
+  color: var(--dash-dim);
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
 }
 
 .dash-status-dropdown-item.is-selected .dash-status-count-badge {
-  background: rgba(182, 155, 115, 0.28);
-  color: var(--dash-gold);
+  background: rgba(168, 144, 107, 0.28);
+  color: var(--dash-ink);
 }
 
 /* Status indicator dots inside dropdown */
@@ -1109,8 +1135,8 @@
   flex: none;
   padding: 0 28px;
   border: none;
-  border-top: 1px solid #dfd7cb;
-  border-bottom: 1px solid #dfd7cb;
+  border-top: 1px solid #cfc5b5;
+  border-bottom: 1px solid #cfc5b5;
   background: #f7f3ed;
   color: #5c554c;
   font-size: 10.5px;
@@ -1127,16 +1153,23 @@
 }
 
 .dash-table-head > span:nth-child(-n + 5):not(.dash-column-divider) {
-  border-right: 1px solid #dfd7cb;
+  border-right: 1px solid #cfc5b5;
 }
 
 .dash-head-client,
+.dash-head-invoice,
 .dash-head-issue,
 .dash-head-due,
 .dash-head-amount,
 .dash-head-status {
   justify-content: center;
   padding-left: 0;
+}
+
+/* Centre "INVOICE" across the whole visible cell (the row's 28px side padding included) */
+.dash-table-head > span:first-child:not(.dash-column-divider) {
+  justify-content: center;
+  margin-left: -28px;
 }
 
 .dash-column-divider {
@@ -1157,7 +1190,7 @@
   color: #5c554c;
   font-size: 13px;
   background: transparent;
-  border-bottom: 1px solid #2c2823;
+  border-bottom: 1px solid #cfc5b5;
   transition: background 0.18s ease;
 }
 
@@ -1185,9 +1218,14 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
-  padding: 0 12px;
+  /* Name/email text starts exactly where the centred "CLIENT" heading starts:
+     column centre - half the heading width (~24px) - avatar (28px) - gap (10px) */
+  justify-self: start;
+  margin-left: calc(50% - 62px);
+  width: calc(50% + 62px);
+  padding: 0;
 }
 
 .dash-client-avatar {

@@ -42,7 +42,7 @@ const user = {
 
 const notification = {
   id: 'notification-1',
-  type: NOTIFICATION_TYPES.INVOICE_CREATED,
+  type: NOTIFICATION_TYPES.INVOICE_PAID,
   status: NotificationStatus.UNREAD,
   payload: { invoiceId: 'invoice-1', invoiceNumber: 'INV-2026-000001' },
   createdAt: new Date('2026-11-17T10:00:00.000Z'),
@@ -66,7 +66,11 @@ describe('NotificationsService', () => {
       expect(result).toEqual({ items: [notification], unreadCount: 1 });
       expect(mockNotification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId: user.userId, organizationId: user.organizationId },
+          where: {
+            userId: user.userId,
+            organizationId: user.organizationId,
+            type: NOTIFICATION_TYPES.INVOICE_PAID,
+          },
           take: 50,
           orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
         }),
@@ -75,6 +79,7 @@ describe('NotificationsService', () => {
         where: {
           userId: user.userId,
           organizationId: user.organizationId,
+          type: NOTIFICATION_TYPES.INVOICE_PAID,
           status: NotificationStatus.UNREAD,
         },
       });
@@ -152,11 +157,11 @@ describe('NotificationsService', () => {
     });
   });
 
-  describe('createInvoiceCreated()', () => {
-    it('writes an INVOICE_CREATED notification through the supplied transaction', async () => {
+  describe('createInvoicePaid()', () => {
+    it('writes an INVOICE_PAID notification through the supplied transaction', async () => {
       const transaction = { notification: { create: jest.fn() } };
 
-      await service.createInvoiceCreated(transaction as any, {
+      await service.createInvoicePaid(transaction as any, {
         organizationId: user.organizationId,
         userId: user.userId,
         invoiceId: 'invoice-1',
@@ -167,7 +172,7 @@ describe('NotificationsService', () => {
         data: {
           organizationId: user.organizationId,
           userId: user.userId,
-          type: NOTIFICATION_TYPES.INVOICE_CREATED,
+          type: NOTIFICATION_TYPES.INVOICE_PAID,
           status: NotificationStatus.UNREAD,
           payload: { invoiceId: 'invoice-1', invoiceNumber: 'INV-2026-000001' },
         },

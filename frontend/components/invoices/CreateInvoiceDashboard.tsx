@@ -1795,7 +1795,7 @@ export default function CreateInvoiceDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search all invoices and clients"
+              placeholder="Search by invoice number, client name, email or company"
               aria-label="Search all invoices and clients"
             />
           </label>

@@ -117,7 +117,7 @@ const mockPrisma: any = {
 };
 
 const mockNotifications = {
-  createInvoiceCreated: jest.fn(),
+  createInvoicePaid: jest.fn(),
 };
 
 const mockUser = {
@@ -512,15 +512,7 @@ describe('InvoicesService', () => {
           data: expect.objectContaining({ action: 'INVOICE_CREATED' }),
         }),
       );
-      expect(mockNotifications.createInvoiceCreated).toHaveBeenCalledWith(
-        mockPrisma,
-        {
-          organizationId: mockUser.organizationId,
-          userId: mockUser.userId,
-          invoiceId: createdInvoice.id,
-          invoiceNumber: 'INV-2024-01',
-        },
-      );
+      expect(mockNotifications.createInvoicePaid).not.toHaveBeenCalled();
       expect(result).toBe(createdInvoice);
     });
 
@@ -585,15 +577,6 @@ describe('InvoicesService', () => {
       const createdData = mockPrisma.invoice.create.mock.calls[0][0].data;
       expect(createdData.taxRate.toNumber()).toBe(0.2);
       expect(createdData.totalAmount.toNumber()).toBe(120);
-    });
-
-    it('propagates notification failures so the invoice transaction fails', async () => {
-      mockPrisma.client.findFirst.mockResolvedValue(null);
-      mockPrisma.invoiceSequence.upsert.mockResolvedValue({ nextValue: 1 });
-      mockPrisma.invoice.create.mockResolvedValue(makeInvoice());
-      mockNotifications.createInvoiceCreated.mockRejectedValue(new Error('notification failed'));
-
-      await expect(service.create(mockUser, baseDto as any)).rejects.toThrow('notification failed');
     });
 
     it('throws NotFoundException when clientId not found in same org', async () => {
@@ -728,6 +711,10 @@ describe('InvoicesService', () => {
 
       const result = await service.updateStatus(mockUser, 'inv-1', InvoiceStatus.PAID);
       expect(result).toBe(paidInvoice);
+      expect(mockNotifications.createInvoicePaid).toHaveBeenCalledWith(
+        mockPrisma,
+        expect.objectContaining({ organizationId: mockUser.organizationId, invoiceId: 'inv-1' }),
+      );
     });
 
     it('allows DRAFT→CANCELLED transition', async () => {

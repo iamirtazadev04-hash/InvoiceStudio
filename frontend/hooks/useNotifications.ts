@@ -34,8 +34,11 @@ export function useNotifications() {
 
     try {
       const result = await getNotifications(controller.signal);
-      setItems(result.items);
-      setUnreadCount(result.unreadCount);
+      // Only "invoice paid" events are shown; this also hides older notification types
+      // if the API still returns them.
+      const paid = result.items.filter((item) => item.type === "INVOICE_PAID");
+      setItems(paid);
+      setUnreadCount(paid.filter((item) => item.status === "UNREAD").length);
       setStatus("ready");
       setError(null);
     } catch (caught) {

@@ -23,6 +23,8 @@ export class NotificationsService {
     const where: Prisma.NotificationWhereInput = {
       userId: user.userId,
       organizationId: user.organizationId,
+      // Only "invoice paid" events are surfaced in the bell.
+      type: NOTIFICATION_TYPES.INVOICE_PAID,
     };
 
     const [items, unreadCount] = await this.prisma.$transaction([
@@ -91,7 +93,7 @@ export class NotificationsService {
     return { updatedCount: result.count };
   }
 
-  async createInvoiceCreated(
+  async createInvoicePaid(
     transaction: Prisma.TransactionClient,
     input: {
       organizationId: string;
@@ -104,7 +106,7 @@ export class NotificationsService {
       data: {
         organizationId: input.organizationId,
         userId: input.userId,
-        type: NOTIFICATION_TYPES.INVOICE_CREATED,
+        type: NOTIFICATION_TYPES.INVOICE_PAID,
         status: NotificationStatus.UNREAD,
         payload: {
           invoiceId: input.invoiceId,

@@ -154,6 +154,7 @@ export default function DashboardHome() {
     top: number;
     left: number;
     openUp: boolean;
+    side: boolean;
   } | null>(null);
   const rowStatusRef = useRef<HTMLDivElement | null>(null);
   const rowStatusMenuRef = useRef<HTMLDivElement | null>(null);
@@ -496,25 +497,21 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
       {
         label: "Total receivables",
         value: resolvedStats?.totalReceivables.amount ?? 0,
-        byCurrency: resolvedStats?.totalReceivables.byCurrency ?? {},
         icon: "/figma/dashboard/metric-receivables.svg",
       },
       {
         label: "Paid this month",
         value: resolvedStats?.paidThisMonth.amount ?? 0,
-        byCurrency: resolvedStats?.paidThisMonth.byCurrency ?? {},
         icon: "/figma/dashboard/metric-paid.svg",
       },
       {
         label: "Pending invoices",
         value: resolvedStats?.pendingInvoices.amount ?? 0,
-        byCurrency: resolvedStats?.pendingInvoices.byCurrency ?? {},
         icon: "/figma/dashboard/metric-pending.svg",
       },
       {
         label: "Overdue accounts",
         value: resolvedStats?.overdueAccounts.amount ?? 0,
-        byCurrency: resolvedStats?.overdueAccounts.byCurrency ?? {},
         icon: "/figma/dashboard/metric-overdue.svg",
       },
     ].map((metric) => ({ ...metric, currency }));
@@ -592,7 +589,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                 setQuery("");
                 setStatusFilter("ALL");
               }}
-              placeholder="Search all invoices and clients"
+              placeholder="Search by invoice number, client name, email or company"
               aria-label="Search all invoices and clients"
             />
           </label>
@@ -660,13 +657,9 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                   <span className="dash-metric-underline" aria-hidden="true" />
                 </div>
                 <strong>{loading && !dashboardStats
-                  ? <Skeleton width={96} height={26} />
+                  ? <Skeleton width={110} height={34} />
                   : !dashboardStats
                     ? "—"
-                    : Object.keys(metric.byCurrency ?? {}).length > 0
-                    ? Object.entries(metric.byCurrency ?? {}).map(([currency, value]) => (
-                      <span key={currency} className="dash-metric-currency">{amount(value, currency)}</span>
-                    ))
                     : amount(metric.value, metric.currency)}</strong>
               </article>
             ))}
@@ -689,7 +682,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                       setQuery(event.target.value);
                       setGlobalQuery("");
                     }}
-                    placeholder="Search this list"
+                    placeholder="Search by invoice, client or email"
                     aria-label="Search invoices in this list"
                   />
                 </label>
@@ -701,13 +694,13 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                     aria-haspopup="listbox"
                     aria-expanded={statusDropdownOpen}
                   >
-                    <img src="/figma/dashboard/filter.svg" alt="" />
+                    <svg className="dash-status-filter-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                      <path d="M1.5 3h11M3.5 7h7M5.5 11h3" />
+                    </svg>
                     <span>{activeFilter.label}</span>
-                    <img
-                      className={`dash-status-filter-chevron ${statusDropdownOpen ? "is-open" : ""}`}
-                      src="/figma/dashboard/filter-chevron.svg"
-                      alt=""
-                    />
+                    <svg className={`dash-status-filter-chevron ${statusDropdownOpen ? "is-open" : ""}`} width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m7 9 4 4 4-4" />
+                    </svg>
                   </button>
 
                   {statusDropdownOpen && (
@@ -743,7 +736,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
 
             <div className="dash-table-scroll" ref={tableScrollRef}>
               <div className="dash-table-head">
-                <span>Invoice</span>
+                <span className="dash-head-invoice">Invoice</span>
                 <span className="dash-head-client">Client</span>
                 <span className="dash-head-issue">Issue date</span>
                 <span className="dash-head-due">Due date</span>
@@ -926,17 +919,35 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               if (nextOpen) {
                                 const rect = e.currentTarget.getBoundingClientRect();
                                 const estimatedHeight = 230;
-                                const spaceBelow = window.innerHeight - rect.bottom;
-                                const openUp = spaceBelow < estimatedHeight && rect.top > spaceBelow;
-                                const left = Math.min(
-                                  Math.max(rect.left + rect.width / 2, 96),
-                                  window.innerWidth - 96,
-                                );
-                                setOpenRowStatusPos({
-                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
-                                  left,
-                                  openUp,
-                                });
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                if (spaceBelow >= estimatedHeight) {
+                                  // Enough room: open below, centred on the pill.
+                                  setOpenRowStatusPos({
+                                    top: rect.bottom + 6,
+                                    left: Math.min(
+                                      Math.max(rect.left + rect.width / 2, 96),
+                                      window.innerWidth - 96,
+                                    ),
+                                    openUp: false,
+                                    side: false,
+                                  });
+                                } else {
+                                  // Near the bottom: open beside the pill (to its left) so the
+                                  // menu never covers the status pills of the rows above/below.
+                                  const top = Math.min(
+                                    Math.max(
+                                      rect.top + rect.height / 2 - estimatedHeight / 2,
+                                      12,
+                                    ),
+                                    Math.max(12, window.innerHeight - estimatedHeight - 12),
+                                  );
+                                  setOpenRowStatusPos({
+                                    top,
+                                    left: Math.max(rect.left - 10, 188),
+                                    openUp: false,
+                                    side: true,
+                                  });
+                                }
                               }
                               setOpenRowStatusId(nextOpen ? invoice.id : null);
                             }}
@@ -978,9 +989,11 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               style={{
                                 top: `${openRowStatusPos.top}px`,
                                 left: `${openRowStatusPos.left}px`,
-                                transform: openRowStatusPos.openUp
-                                  ? "translate(-50%, -100%)"
-                                  : "translate(-50%, 0)",
+                                transform: openRowStatusPos.side
+                                  ? "translate(-100%, 0)"
+                                  : openRowStatusPos.openUp
+                                    ? "translate(-50%, -100%)"
+                                    : "translate(-50%, 0)",
                               }}
                               role="listbox"
                               aria-label="Change status"
@@ -1028,7 +1041,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               setOpenMenuUpward(
                                 shouldOpenUpward(
                                   e.currentTarget,
-                                  invoice.status === "DRAFT" ? 245 : 175,
+                                  175,
                                 ),
                               );
                             }
@@ -1044,42 +1057,6 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                             role="menu"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {invoice.status === "DRAFT" && (
-                              <button
-                                type="button"
-                                className="dash-dropdown-item"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuInvoiceId(null);
-                                  router.push(`/create?id=${invoice.id}`);
-                                }}
-                              >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M12 20h9" />
-                                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                                </svg>
-                                <span>Open Draft</span>
-                              </button>
-                            )}
-
-                            {invoice.status === "DRAFT" && (
-                              <button
-                                type="button"
-                                className="dash-dropdown-item"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuInvoiceId(null);
-                                  router.push(`/create?id=${invoice.id}`);
-                                }}
-                              >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M12 20h9" />
-                                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                                </svg>
-                                <span>Edit Invoice</span>
-                              </button>
-                            )}
-
                             <button
                               type="button"
                               className="dash-dropdown-item"
@@ -1108,24 +1085,6 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               </svg>
                               <span>Send Invoice</span>
                             </button>
-
-                            {invoice.status === "DRAFT" && (
-                              <button
-                                type="button"
-                                className="dash-dropdown-item dash-dropdown-item--danger"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuInvoiceId(null);
-                                  void handleStatusChange(invoice.id, "CANCELLED");
-                                }}
-                              >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <circle cx="12" cy="12" r="9" />
-                                  <path d="M15 9l-6 6M9 9l6 6" />
-                                </svg>
-                                <span>Cancel Invoice</span>
-                              </button>
-                            )}
 
                             <div className="dash-dropdown-divider" />
 

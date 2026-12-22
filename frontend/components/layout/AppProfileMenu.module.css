@@ -5,11 +5,11 @@
 
 .trigger {
   display: flex;
-  height: 41px;
+  height: 48px;
   align-items: center;
   gap: 12px;
-  padding: 0 10px 0 2px;
-  border: 1px solid var(--dash-line);
+  padding: 4px 12px 4px 4px;
+  border: 1px solid #cfc5b5;
   border-radius: 66px;
   background: var(--dash-card);
   color: var(--dash-muted);
@@ -19,6 +19,7 @@
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
 }
 
 .trigger:hover,
@@ -49,9 +50,25 @@
 }
 
 .chevron {
-  width: 16px;
-  height: 16px;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
   flex: none;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgba(168, 144, 107, 0.14);
+  color: var(--dash-gold, #957551);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, color 0.25s ease;
+}
+
+.trigger:hover .chevron,
+.trigger[aria-expanded="true"] .chevron {
+  background: var(--dash-gold, #957551);
+  color: #ffffff;
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
 }
 
 .menu {

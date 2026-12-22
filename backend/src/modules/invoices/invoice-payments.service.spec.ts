@@ -58,7 +58,11 @@ function setup(invoice: Record<string, unknown> | null = {}) {
     previousPublicInvoiceTokenSecret: undefined,
     appPublicUrl: 'https://invoicexd.example',
   };
-  const service = new InvoicePaymentsService(prisma as never, config as never);
+  const service = new InvoicePaymentsService(
+    prisma as never,
+    config as never,
+    { createInvoicePaid: jest.fn() } as never,
+  );
   return { service, prisma, tx, config };
 }
 

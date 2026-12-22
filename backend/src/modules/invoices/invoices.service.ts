@@ -247,12 +247,6 @@ export class InvoicesService {
         action: 'INVOICE_CREATED',
         details: { invoiceNumber: finalInvoiceNumber },
       });
-      await this.notifications.createInvoiceCreated(transaction, {
-        organizationId: user.organizationId,
-        userId: user.userId,
-        invoiceId: invoice.id,
-        invoiceNumber: finalInvoiceNumber,
-      });
       return invoice;
     });
   }
@@ -338,6 +332,14 @@ export class InvoicesService {
         action: 'INVOICE_STATUS_CHANGED',
         details: { from: current.status, to: status },
       });
+      if (status === InvoiceStatus.PAID && current.status !== InvoiceStatus.PAID) {
+        await this.notifications.createInvoicePaid(transaction, {
+          organizationId: user.organizationId,
+          userId: current.createdById ?? user.userId,
+          invoiceId: id,
+          invoiceNumber: updated.invoiceNumber,
+        });
+      }
       return updated;
     });
     return invoice;

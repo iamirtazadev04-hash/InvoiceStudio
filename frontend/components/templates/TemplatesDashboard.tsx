@@ -242,7 +242,7 @@ export default function TemplatesDashboard() {
               type="search"
               value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)}
-              placeholder="Search all invoices and clients"
+              placeholder="Search by invoice number, client name, email or company"
               aria-label="Search all invoices and clients"
             />
           </label>

@@ -560,7 +560,7 @@ export default function AdminDashboard() {
         <header className="dash-topbar">
           <label className="dash-global-search">
             <img src="/figma/dashboard/table-search.svg" alt="" />
-            <input type="search" placeholder="Search all invoices and clients" aria-label="Search all invoices and clients" />
+            <input type="search" placeholder="Search by invoice number, client name, email or company" aria-label="Search all invoices and clients" />
           </label>
           <div className="dash-topbar-actions">
             <button
