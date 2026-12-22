@@ -28,14 +28,16 @@
 
 .dot {
   position: absolute;
-  top: -5px;
-  right: -6px;
-  display: flex;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--dash-card, #ffffff);
+  top: 6px;
+  right: 6px;
+  display: block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid #ffffff;
   border-radius: 999px;
-  background: var(--dash-gold, #1c1916);
+  background: var(--dash-gold, #957551);
+  box-shadow: 0 0 0 1px rgba(149, 117, 81, 0.2);
 }
 
 .screenReader {

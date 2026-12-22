@@ -1,7 +1,7 @@
 .backdrop {
-  --confirm-ink: #f4efe6;
-  --confirm-muted: #b1aaa1;
-  --confirm-gold: #e7d0aa;
+  --confirm-ink: #1c1916;
+  --confirm-muted: #5c554c;
+  --confirm-gold: #957551;
   position: fixed;
   z-index: 200;
   inset: 0;
@@ -9,7 +9,7 @@
   place-items: center;
   padding: 24px;
   overflow-y: auto;
-  background: rgba(8, 8, 7, 0.88);
+  background: rgba(28, 25, 22, 0.45);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   animation: fadeIn 180ms ease-out;
@@ -27,7 +27,7 @@
   box-sizing: border-box;
   width: min(520px, 100%);
   padding: 35px;
-  border: 1px solid #3d372d;
+  border: 1px solid #dfd7cb;
   border-radius: 28px;
   background: #f7f3ed;
   color: var(--confirm-ink);
@@ -55,10 +55,10 @@
   flex: none;
   place-items: center;
   padding: 0;
-  border: 1px solid rgba(28, 25, 22, 0.11);
+  border: 1px solid #dfd7cb;
   border-radius: 14px;
   background: transparent;
-  color: #9b9287;
+  color: var(--confirm-muted);
   cursor: pointer;
 }
 
@@ -89,8 +89,8 @@
   height: 88px;
   place-items: center;
   border-radius: 50%;
-  background: #dccaa6;
-  color: #1e1c19;
+  background: #ebe4d8;
+  color: var(--confirm-gold);
 }
 
 .markInner svg {
@@ -115,7 +115,7 @@
 
 .copy p {
   margin: 12px auto 0;
-  color: #d8d1c6;
+  color: var(--confirm-muted);
   font-size: 14px;
   line-height: 1.5;
   text-wrap: pretty;
@@ -139,24 +139,36 @@
 .confirm {
   min-height: 44px;
   padding: 8px 16px;
-  border: 0;
   border-radius: 999px;
-  background: #dccaa6;
-  color: #2a231a;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 140ms ease;
+  transition: background 140ms ease, border-color 140ms ease;
 }
 
-.cancel:hover,
+.cancel {
+  border: 1px solid #dfd7cb;
+  background: #ffffff;
+  color: var(--confirm-ink);
+}
+
+.cancel:hover {
+  background: #ebe4d8;
+}
+
+.confirm {
+  border: 1px solid transparent;
+  background: var(--confirm-gold);
+  color: #ffffff;
+}
+
 .confirm:hover {
-  background: #ecdcbc;
+  background: #7f6242;
 }
 
 /* Kept so destructive confirmations can be styled apart later. */
 .danger {
-  background: #dccaa6;
+  background: var(--confirm-gold);
 }
 
 .cancel:focus-visible,

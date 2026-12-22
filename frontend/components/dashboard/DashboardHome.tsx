@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -149,7 +150,13 @@ export default function DashboardHome() {
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const statusDropdownRef = useRef<HTMLDivElement | null>(null);
   const [openRowStatusId, setOpenRowStatusId] = useState<string | null>(null);
+  const [openRowStatusPos, setOpenRowStatusPos] = useState<{
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
   const rowStatusRef = useRef<HTMLDivElement | null>(null);
+  const rowStatusMenuRef = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(1);
   const {
     isMobileOpen: mobileNavigationOpen,
@@ -173,6 +180,17 @@ export default function DashboardHome() {
     const spaceAbove = btnRect.top - scrollRect.top - 44;
     return spaceBelow < estimatedHeight && spaceAbove >= spaceBelow;
   }
+
+  useEffect(() => {
+    if (!openRowStatusId) return;
+    const close = () => setOpenRowStatusId(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [openRowStatusId]);
 
   useEffect(() => {
     let active = true;
@@ -216,7 +234,8 @@ export default function DashboardHome() {
       }
       if (
         rowStatusRef.current &&
-        !rowStatusRef.current.contains(e.target as Node)
+        !rowStatusRef.current.contains(e.target as Node) &&
+        !rowStatusMenuRef.current?.contains(e.target as Node)
       ) {
         setOpenRowStatusId(null);
       }
@@ -573,7 +592,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                 setQuery("");
                 setStatusFilter("ALL");
               }}
-              placeholder="Search all invoices and clients..."
+              placeholder="Search all invoices and clients"
               aria-label="Search all invoices and clients"
             />
           </label>
@@ -670,7 +689,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                       setQuery(event.target.value);
                       setGlobalQuery("");
                     }}
-                    placeholder="Search this list..."
+                    placeholder="Search this list"
                     aria-label="Search invoices in this list"
                   />
                 </label>
@@ -905,7 +924,19 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               e.stopPropagation();
                               const nextOpen = openRowStatusId !== invoice.id;
                               if (nextOpen) {
-                                setOpenRowStatusUpward(shouldOpenUpward(e.currentTarget, 195));
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const estimatedHeight = 230;
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const openUp = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+                                const left = Math.min(
+                                  Math.max(rect.left + rect.width / 2, 96),
+                                  window.innerWidth - 96,
+                                );
+                                setOpenRowStatusPos({
+                                  top: openUp ? rect.top - 6 : rect.bottom + 6,
+                                  left,
+                                  openUp,
+                                });
                               }
                               setOpenRowStatusId(nextOpen ? invoice.id : null);
                             }}
@@ -939,37 +970,47 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                           </span>
                         )}
 
-                        {canChangeStatus && openRowStatusId === invoice.id && (
-                          <div
-                            className={`dash-row-status-dropdown${openRowStatusUpward ? " is-up" : ""}`}
-                            role="listbox"
-                            aria-label="Change status"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <span className="dash-row-status-title">
-                              {invoice.status === "PAID" || invoice.status === "CANCELLED" ? "Status locked" : "Change status"}
-                            </span>
-                            {selectableInvoiceStatuses.map((st) => {
-                              // A viewed invoice is still "Pending" to the user.
-                              const isCurrent = statusTone(invoice.status) === statusTone(st);
-                              return (
-                                <button
-                                  type="button"
-                                  key={st}
-                                  role="option"
-                                  aria-selected={isCurrent}
-                                  disabled={!isCurrent && !canTransition(invoice.status, st)}
-                                  className={`dash-row-status-item ${isCurrent ? "is-selected" : ""}`}
-                                  onClick={() => handleStatusChange(invoice.id, st)}
-                                >
-                                  <span className={`dash-status-dot dash-status-dot--${statusTone(st)}`} />
-                                  <span className="dash-row-status-label">{statusLabel(st)}</span>
-                                  {isCurrent && <span className="dash-status-check">✓</span>}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
+                        {canChangeStatus && openRowStatusId === invoice.id && openRowStatusPos &&
+                          createPortal(
+                            <div
+                              ref={rowStatusMenuRef}
+                              className={`dash-row-status-dropdown${openRowStatusPos.openUp ? " is-up" : ""}`}
+                              style={{
+                                top: `${openRowStatusPos.top}px`,
+                                left: `${openRowStatusPos.left}px`,
+                                transform: openRowStatusPos.openUp
+                                  ? "translate(-50%, -100%)"
+                                  : "translate(-50%, 0)",
+                              }}
+                              role="listbox"
+                              aria-label="Change status"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="dash-row-status-title">
+                                {invoice.status === "PAID" || invoice.status === "CANCELLED" ? "Status locked" : "Change status"}
+                              </span>
+                              {selectableInvoiceStatuses.map((st) => {
+                                // A viewed invoice is still "Pending" to the user.
+                                const isCurrent = statusTone(invoice.status) === statusTone(st);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={st}
+                                    role="option"
+                                    aria-selected={isCurrent}
+                                    disabled={!isCurrent && !canTransition(invoice.status, st)}
+                                    className={`dash-row-status-item ${isCurrent ? "is-selected" : ""}`}
+                                    onClick={() => handleStatusChange(invoice.id, st)}
+                                  >
+                                    <span className={`dash-status-dot dash-status-dot--${statusTone(st)}`} />
+                                    <span className="dash-row-status-label">{statusLabel(st)}</span>
+                                    {isCurrent && <span className="dash-status-check">✓</span>}
+                                  </button>
+                                );
+                              })}
+                            </div>,
+                            document.body,
+                          )}
                       </div>
                       <div
                         className={`dash-row-menu-wrap${openMenuInvoiceId === invoice.id ? " is-active" : ""}`}

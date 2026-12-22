@@ -15,7 +15,7 @@ import GalleryInvoicePreview from "./GalleryInvoicePreview";
 import styles from "./TemplatesDashboard.module.css";
 import {
   DEFAULT_GALLERY_TEMPLATE_ID,
-  GALLERY_LAYOUTS,
+  GALLERY_CATEGORIES,
   LISTED_GALLERY_TEMPLATES,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
@@ -43,11 +43,11 @@ const TEMPLATES: TemplateItem[] = LISTED_GALLERY_TEMPLATES.map((template) => ({
   font: template.font,
 }));
 
-type Tab = "all" | GalleryLayout | "recent";
+type Tab = "all" | (typeof GALLERY_CATEGORIES)[number] | "recent";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "All Templates" },
-  ...GALLERY_LAYOUTS.map((layout) => ({ id: layout.id, label: layout.style })),
+  ...GALLERY_CATEGORIES.map((category) => ({ id: category, label: category })),
   { id: "recent", label: "Recently Used" },
 ];
 
@@ -206,14 +206,14 @@ export default function TemplatesDashboard() {
   const query = templateSearch.trim().toLowerCase();
   const filteredTemplates = (activeTab === "recent" ? recentTemplates : TEMPLATES).filter(
     (template) =>
-      (activeTab === "all" || activeTab === "recent" || template.layout === activeTab)
+      (activeTab === "all" || activeTab === "recent" || template.category === activeTab)
       && `${template.style} ${template.name}`.toLowerCase().includes(query),
   );
   // "All" is split by type; the other tabs are a single grid.
   const groups = activeTab === "all"
-    ? GALLERY_LAYOUTS.map((layout) => ({
-        title: layout.style,
-        templates: filteredTemplates.filter((template) => template.layout === layout.id),
+    ? GALLERY_CATEGORIES.map((category) => ({
+        title: category,
+        templates: filteredTemplates.filter((template) => template.category === category),
       })).filter((group) => group.templates.length > 0)
     : [{ title: "", templates: filteredTemplates }];
 
@@ -242,7 +242,7 @@ export default function TemplatesDashboard() {
               type="search"
               value={templateSearch}
               onChange={(event) => setTemplateSearch(event.target.value)}
-              placeholder="Search all invoices and clients..."
+              placeholder="Search all invoices and clients"
               aria-label="Search all invoices and clients"
             />
           </label>

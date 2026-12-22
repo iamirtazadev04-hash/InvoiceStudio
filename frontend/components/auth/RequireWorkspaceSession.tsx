@@ -92,7 +92,7 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
           <header className="dash-topbar">
             <label className="dash-global-search">
               <img src="/figma/dashboard/table-search.svg" alt="" />
-              <input type="search" placeholder="Search all invoices and clients..." aria-label="Search all invoices and clients" readOnly />
+              <input type="search" placeholder="Search all invoices and clients" aria-label="Search all invoices and clients" readOnly />
             </label>
             <div className="dash-topbar-actions">
               <NotificationBell className="dash-notification" />

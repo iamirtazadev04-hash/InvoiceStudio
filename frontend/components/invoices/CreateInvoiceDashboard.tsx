@@ -691,8 +691,8 @@ export default function CreateInvoiceDashboard() {
           const formattedNumber = normalizeGeneratedInvoiceNumber(nextNumber.value);
           setInvoiceNumber(formattedNumber);
           setValue("invoiceNumber", formattedNumber);
-        } else if (workspaceSettings?.invoicePrefix) {
-          const prefix = workspaceSettings.invoicePrefix.replace(/[^a-zA-Z0-9-]/g, "").replace(/-+$/, "") || "INV";
+        } else {
+          const prefix = workspaceSettings?.invoicePrefix?.replace(/[^a-zA-Z0-9-]/g, "").replace(/-+$/, "") || "INV";
           const number = `${prefix}-${String(new Date().getUTCFullYear()).slice(-2)}-01`;
           setInvoiceNumber(number);
           setValue("invoiceNumber", number);
@@ -1198,7 +1198,8 @@ export default function CreateInvoiceDashboard() {
     }
     const run = async () => {
       if (refresh || !usedNumbersRef.current) await loadUsedNumbers();
-      const taken = usedNumbersRef.current?.some((item) => item.number === value.toLowerCase() && item.id !== invoiceId);
+      const normalized = value.trim().toLowerCase();
+      const taken = usedNumbersRef.current?.some((item) => item.number === normalized && item.id !== invoiceId);
       if (request === numberCheckRequest.current) setInvoiceNumberDuplicate(Boolean(taken));
     };
     // The list is loaded when the page opens, so the check is instant.
@@ -1794,7 +1795,7 @@ export default function CreateInvoiceDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search all invoices and clients..."
+              placeholder="Search all invoices and clients"
               aria-label="Search all invoices and clients"
             />
           </label>

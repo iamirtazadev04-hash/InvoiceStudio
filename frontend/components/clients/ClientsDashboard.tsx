@@ -669,7 +669,7 @@ export default function ClientsDashboard() {
             <img src="/figma/dashboard/table-search.svg" alt="" />
             <input
               type="search"
-              placeholder="Search all invoices and clients..."
+              placeholder="Search all invoices and clients"
               aria-label="Search all invoices and clients"
             />
           </label>

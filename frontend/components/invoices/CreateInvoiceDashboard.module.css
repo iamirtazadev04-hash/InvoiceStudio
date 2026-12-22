@@ -690,7 +690,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #1c1916;
+  background: #957551;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
@@ -703,16 +703,16 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #6b645c;
+  color: #787066;
   font: inherit;
   font-size: 13.5px;
-  font-weight: 400;
+  font-weight: 500;
   cursor: pointer;
   transition: color 140ms ease;
 }
 
 .stepInactive:hover {
-  color: #5c554c;
+  color: #957551;
 }
 
 .stepNumberInactive {
@@ -721,10 +721,12 @@
   height: 22px;
   align-items: center;
   justify-content: center;
+  border: 1px solid #dfd7cb;
   border-radius: 50%;
-  background: #2c2722;
-  color: #6b645c;
+  background: #ebe4d8;
+  color: #957551;
   font-size: 12px;
+  font-weight: 600;
 }
 
 .draftStatus {

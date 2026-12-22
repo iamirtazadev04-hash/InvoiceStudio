@@ -578,7 +578,7 @@
   padding: 32px 30px;
   border: 1px solid var(--dash-line);
   border-radius: 24px;
-  background: #2b2723;
+  background: var(--dash-card);
 }
 
 .heroHeadingWrap {
@@ -626,7 +626,7 @@
   padding: 0 16px 0 40px;
   border: 1px solid var(--dash-line);
   border-radius: 8px;
-  background: var(--dash-shell);
+  background: var(--dash-card-raised);
   color: var(--dash-ink);
   font-size: 13px;
   outline: none;
@@ -642,15 +642,15 @@
   height: 44px;
   border: 0;
   border-radius: 8px;
-  background: #d8c6a8;
-  color: #171615;
+  background: var(--dash-gold);
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btnSearchArticles:hover {
-  background: #e6d7bd;
+  background: #7f6242;
 }
 
 .popularRow {

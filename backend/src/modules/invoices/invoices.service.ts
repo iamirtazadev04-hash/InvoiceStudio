@@ -138,8 +138,15 @@ export class InvoicesService {
       }
     }
 
-    const nextVal = Math.max(maxNum + 1, sequence?.nextValue ?? 1);
-    const nextInvoiceNumber = `${prefix}-${shortYear}-${String(nextVal).padStart(2, '0')}`;
+    const existingNumbers = new Set(
+      invoices.map((inv) => inv.invoiceNumber.trim().toLowerCase()),
+    );
+    let nextVal = Math.max(maxNum + 1, sequence?.nextValue ?? 1);
+    let nextInvoiceNumber = `${prefix}-${shortYear}-${String(nextVal).padStart(2, '0')}`;
+    while (existingNumbers.has(nextInvoiceNumber.toLowerCase())) {
+      nextVal += 1;
+      nextInvoiceNumber = `${prefix}-${shortYear}-${String(nextVal).padStart(2, '0')}`;
+    }
     return { nextInvoiceNumber };
   }
 
@@ -161,7 +168,11 @@ export class InvoicesService {
     const invoiceNumber = (dto.invoiceNumber || '').trim();
     if (invoiceNumber) {
       const existing = await this.prisma.invoice.findFirst({
-        where: { organizationId: user.organizationId, invoiceNumber },
+        where: {
+          organizationId: user.organizationId,
+          invoiceNumber: { equals: invoiceNumber, mode: 'insensitive' },
+        },
+        select: { id: true },
       });
 
       if (existing) {
@@ -173,10 +184,20 @@ export class InvoicesService {
       let finalInvoiceNumber = invoiceNumber;
       if (!finalInvoiceNumber) {
         const year = prepared.issuedAt.getUTCFullYear();
-        const settings = await transaction.workspaceSettings.findUnique({
-          where: { organizationId: user.organizationId },
-          select: { invoicePrefix: true },
-        });
+        const shortYear = String(year).slice(-2);
+        const [settings, existing] = await Promise.all([
+          transaction.workspaceSettings.findUnique({
+            where: { organizationId: user.organizationId },
+            select: { invoicePrefix: true },
+          }),
+          transaction.invoice.findMany({
+            where: { organizationId: user.organizationId },
+            select: { invoiceNumber: true },
+          }),
+        ]);
+        const existingNumbers = new Set(
+          existing.map((inv) => inv.invoiceNumber.trim().toLowerCase()),
+        );
         const prefix = normalizeInvoicePrefix(settings?.invoicePrefix);
         const sequence = await transaction.invoiceSequence.upsert({
           where: {
@@ -185,7 +206,15 @@ export class InvoicesService {
           create: { organizationId: user.organizationId, year, nextValue: 1 },
           update: { nextValue: { increment: 1 } },
         });
-        finalInvoiceNumber = `${prefix}-${String(year).slice(-2)}-${String(sequence.nextValue).padStart(2, '0')}`;
+        let candidateVal = sequence.nextValue;
+        finalInvoiceNumber = `${prefix}-${shortYear}-${String(candidateVal).padStart(2, '0')}`;
+        while (existingNumbers.has(finalInvoiceNumber.toLowerCase())) {
+          candidateVal += 1;
+          finalInvoiceNumber = `${prefix}-${shortYear}-${String(candidateVal).padStart(2, '0')}`;
+        }
+        if (candidateVal !== sequence.nextValue) {
+          await advanceExplicitSequence(transaction, user.organizationId, year, candidateVal + 1);
+        }
       } else {
         const explicitSequence = parseExplicitInvoiceSequence(
           invoiceNumber,
@@ -239,7 +268,11 @@ export class InvoicesService {
     const newNumber = merged.invoiceNumber !== current.invoiceNumber ? merged.invoiceNumber : null;
     if (newNumber) {
       const taken = await this.prisma.invoice.findFirst({
-        where: { organizationId: user.organizationId, invoiceNumber: newNumber, id: { not: id } },
+        where: {
+          organizationId: user.organizationId,
+          invoiceNumber: { equals: newNumber, mode: 'insensitive' },
+          id: { not: id },
+        },
         select: { id: true },
       });
       if (taken) throw new ConflictException('This invoice number is already used.');

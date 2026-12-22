@@ -564,6 +564,7 @@ export async function getNextInvoiceNumber(): Promise<string> {
       const response = await fetch(`${API_BASE_URL}/invoices/next-number`, {
         headers: { Authorization: `Bearer ${token}` },
         credentials: "include",
+        cache: "no-store",
       });
       if (response.ok) {
         const data = await response.json();
