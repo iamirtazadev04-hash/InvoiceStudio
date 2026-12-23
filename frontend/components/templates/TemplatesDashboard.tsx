@@ -342,6 +342,12 @@ export default function TemplatesDashboard() {
                             fontFamily={template.font}
                             decorative
                           />
+                          <span className={styles.thumbOverlay} aria-hidden="true">
+                            <span className={styles.thumbPill}>
+                              <span>Use This Template</span>
+                              <span>&#8250;</span>
+                            </span>
+                          </span>
                         </span>
                         <span>{activeTab === "recent" ? `${template.style} · ${template.name}` : template.name}</span>
                       </Link>

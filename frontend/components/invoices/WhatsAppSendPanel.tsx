@@ -1,7 +1,7 @@
 "use client";
 
 import UserAvatar from "../auth/UserAvatar";
-import InvoiceLinkCard from "./InvoiceLinkCard";
+import WhatsAppBubble from "./WhatsAppBubble";
 import PhoneCodeSelect, { type PhoneCountry } from "./PhoneCodeSelect";
 
 interface WhatsAppSendPanelProps {
@@ -39,7 +39,7 @@ export function PhoneNumberField({
         {label}
       </label>
       <div className="flex gap-3">
-        <div className="flex h-12 flex-none rounded-xl border border-solid border-white/10 bg-[#f1ece6] [&>div>button]:rounded-xl! [&>div>button]:border-r-0!">
+        <div className="flex h-12 flex-none rounded-xl border border-solid border-[#d7c5a7] bg-[#f1ece6] [&>div>button]:rounded-xl! [&>div>button]:border-r-0!">
           <PhoneCodeSelect countries={countries} value={country} onSelect={(next) => onCountryChange(next.iso2)} />
         </div>
         <input
@@ -50,7 +50,7 @@ export function PhoneNumberField({
           value={number}
           onChange={(event) => onNumberChange(event.target.value.replace(/\D/g, "").slice(0, 15))}
           placeholder="e.g. 415 555 0182"
-          className="box-border h-12 w-full min-w-0 rounded-xl border border-solid border-white/10 bg-[#f1ece6] px-4 text-sm text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b]"
+          className="box-border h-12 w-full min-w-0 rounded-xl border border-solid border-[#d7c5a7] bg-[#f1ece6] px-4 text-sm text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b]"
         />
       </div>
     </div>
@@ -87,60 +87,31 @@ export default function WhatsAppSendPanel({
         onNumberChange={onNumberChange}
       />
 
-      <div className="rounded-2xl bg-[#101614] p-4">
+      <div className="rounded-2xl bg-[#f1ece6] p-4">
         <div className="flex items-center gap-3">
           <UserAvatar
             name={senderName}
             photoURL={senderPhotoURL}
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-full border border-solid border-white/30 object-cover text-sm font-semibold text-[#1c1916]"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full border border-solid border-[#a8906b]/40 object-cover text-sm font-semibold text-[#1c1916]"
           />
           <div className="min-w-0">
             <strong className="block text-sm text-[#1c1916]">{senderName}</strong>
-            <span className="block text-xs text-[#7fae9f]">Business account</span>
+            <span className="block text-xs text-[#8a8176]">Business account</span>
           </div>
         </div>
 
-        <div className="mt-4 ml-auto w-[85%] min-w-[240px] max-w-full rounded-2xl rounded-br-sm bg-[#075e4c] p-3 text-[#eafff7]">
-          <button type="button" onClick={onOpenPdf} className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left text-inherit" aria-label="Open invoice PDF">
-            <InvoiceLinkCard
-              businessName={senderName}
-              invoiceNumber={invoiceNumber}
-              amount={amount}
-              dueDate={dueDate}
-              accentColor={accentColor}
-            />
-          </button>
-          <div className="mx-1 mt-3 text-[13px] leading-5">
-            Hi {clientName} 👋
-            <br />
-            Your invoice from <strong>{senderName}</strong> is ready.
-            <br />
-            <br />
-            🧾 <strong>Invoice:</strong> {invoiceNumber}
-            <br />
-            💵 <strong>Amount due:</strong> {amount}
-            <br />
-            📅 <strong>Due date:</strong> {dueDate}
-            <br />
-            <br />
-            📄 <strong>View &amp; download your PDF:</strong>
-            <br />
-            <span className="text-[#9fe0cc] underline">https://invoicexd.com/public/…?pdf=1</span>
-            <br />
-            <br />
-            Thank you for your business!
-            <br />
-            <strong>{senderName}</strong>
-            {tagline?.trim() ? (
-              <>
-                <br />
-                <em>{tagline.trim()}</em>
-              </>
-            ) : null}
-          </div>
-          <div className="mt-1.5 text-right text-[11px] text-[#a8d8c9]" suppressHydrationWarning>
-            {time} ✓
-          </div>
+        <div className="mt-4 ml-auto w-[90%] min-w-[240px] max-w-full">
+          <WhatsAppBubble
+            senderName={senderName}
+            clientName={clientName}
+            invoiceNumber={invoiceNumber}
+            amount={amount}
+            dueDate={dueDate}
+            tagline={tagline}
+            accentColor={accentColor}
+            time={time}
+            onOpenPdf={onOpenPdf}
+          />
         </div>
       </div>
     </div>

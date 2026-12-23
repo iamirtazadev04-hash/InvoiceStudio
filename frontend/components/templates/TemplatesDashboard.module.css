@@ -1279,5 +1279,56 @@
   aspect-ratio: 794 / 1123;
   overflow: hidden;
   border-radius: 6px;
+  position: relative;
   pointer-events: none;
+}
+
+/* Hover: the sheet blurs and "Use This Template" appears in the middle. */
+.thumbOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(241, 236, 230, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.thumbCard:hover .thumbOverlay,
+.thumbCard:focus-visible .thumbOverlay {
+  opacity: 1;
+}
+
+.thumbPill {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 22px;
+  border-radius: 16px;
+  background: #f1ece6;
+  color: #1c1916;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 14px 30px -12px rgba(28, 25, 22, 0.35);
+  transform: translateY(8px);
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.thumbCard:hover .thumbPill,
+.thumbCard:focus-visible .thumbPill {
+  transform: none;
+}
+
+@media (hover: none) {
+  .thumbOverlay { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumbOverlay, .thumbPill { transition: none; transform: none; }
 }

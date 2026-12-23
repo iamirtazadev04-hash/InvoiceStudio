@@ -1,5 +1,6 @@
 "use client";
 
+import QRCode from "qrcode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -255,6 +256,31 @@ function validateItem(item: ItemRow): ItemValidation {
   if (discountValue < 0) errors.discountValue = "Discount cannot be negative";
   return errors;
 }
+
+
+/** A sample QR (not a real payment link), drawn as one crisp SVG path of horizontal runs. */
+function buildSampleQr(): { size: number; path: string } {
+  const qr = QRCode.create("INVOICE XD", { errorCorrectionLevel: "M" });
+  const size = qr.modules.size;
+  const data = qr.modules.data;
+  let path = "";
+  for (let y = 0; y < size; y += 1) {
+    let x = 0;
+    while (x < size) {
+      if (!data[y * size + x]) {
+        x += 1;
+        continue;
+      }
+      let end = x;
+      while (end < size && data[y * size + end]) end += 1;
+      path += `M${x} ${y}h${end - x}v1h-${end - x}z`;
+      x = end;
+    }
+  }
+  return { size, path };
+}
+
+const SAMPLE_QR = buildSampleQr();
 
 interface CustomSelectOption {
   value: string;
@@ -1741,6 +1767,7 @@ export default function CreateInvoiceDashboard() {
       hideToolbar
       sectionClassName={styles.compactPreviewEmbed}
       viewportClassName={styles.compactPreviewViewport}
+      fitWidth
       invoice={previewInvoice}
       calculation={previewCalculation}
       taxLabel={taxLabel}
@@ -2081,7 +2108,6 @@ export default function CreateInvoiceDashboard() {
                       { id: "email", label: "Email" },
                       { id: "whatsapp", label: "WhatsApp" },
                       { id: "sms", label: "SMS" },
-                      { id: "link", label: "Invoice link" },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -2099,6 +2125,7 @@ export default function CreateInvoiceDashboard() {
                   ))}
                 </div>
 
+                <div className={styles.reviewPanelShrink}>
                 {sendChannel === "whatsapp" ? (
                   <WhatsAppSendPanel
                     countries={COUNTRIES}
@@ -2139,8 +2166,9 @@ export default function CreateInvoiceDashboard() {
                 ) : (
                   livePreviewContent
                 )}
+                </div>
               </section>
-              {sendChannel === "whatsapp" || sendChannel === "sms" ? (
+              {sendChannel === "email" || sendChannel === "whatsapp" || sendChannel === "sms" ? (
                 <div className={styles.reviewActionBar}>
                   <button
                     type="button"
@@ -2299,7 +2327,7 @@ export default function CreateInvoiceDashboard() {
                   <div className={styles.fieldGroup}>
                     <label htmlFor="inv-num" className={styles.fieldLabel}>Invoice number</label>
                     <div
-                      className={`${styles.textInput} ${styles.numberField} ${!invoiceId && !invoiceNumberEdited ? styles.demoValue : ""} ${shouldShowFormError("invoiceNumber") || showNumberFormat || invoiceNumberDuplicate ? styles.inputError : ""}`}
+                      className={`${styles.textInput} ${styles.numberField} ${shouldShowFormError("invoiceNumber") || showNumberFormat || invoiceNumberDuplicate ? styles.inputError : ""}`}
                     >
                       <input
                         id="inv-num"
@@ -2791,39 +2819,58 @@ export default function CreateInvoiceDashboard() {
 
             {/* Right Preview & Customization Column */}
             <div className={styles.previewColumn}>
-              {/* Card 1: Live Preview */}
-              <section className={styles.card}>
-                <div className={styles.cardHeader}>
-                  <h3>Live preview</h3>
-                  <div className={styles.previewHeaderActions}>
-                    {!isReadOnly ? (
-                      <button
-                        type="button"
-                        className={styles.btnChangeTemplate}
-                        onClick={() => setTemplatePickerOpen(true)}
-                      >
-                        Change template
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className={styles.btnExpandPreview}
-                      aria-label="Fullscreen preview"
-                      onClick={() => setPreviewModalOpen(true)}
+              {/* The template itself sits here (no card around it) so input changes are visible live. */}
+              <div className={styles.previewBare}>
+                {livePreviewContent}
+                {!isReadOnly ? (
+                  <button
+                    type="button"
+                    className={styles.previewHoverOverlay}
+                    aria-label="Change template"
+                    onClick={() => router.push("/my-templates")}
+                  >
+                    <span className={styles.previewHoverPill}>
+                      <span>Change template</span>
+                      <span aria-hidden="true">&#8250;</span>
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+              <div className={styles.previewColumnSpacer}>
+              {/* Payment QR: shown on the PDF of an invoice that can be paid online */}
+              <section className={`${styles.card} ${styles.qrCard}`}>
+                <div className={styles.qrTile} aria-hidden="true">
+                  <svg
+                    viewBox={`0 0 ${SAMPLE_QR.size + 2} ${SAMPLE_QR.size + 2}`}
+                    width="72"
+                    height="72"
+                    shapeRendering="crispEdges"
+                    fill="currentColor"
+                  >
+                    <path d={SAMPLE_QR.path} transform="translate(1 1)" />
+                  </svg>
+                </div>
+                <div className={styles.qrCopy}>
+                  <div className={styles.qrTitleRow}>
+                    <h3>Payment QR code</h3>
+                    <span
+                      className={`${styles.qrBadge} ${
+                        invoiceId && ["SENT", "VIEWED", "OVERDUE"].includes(invoiceStatus) ? styles.qrBadgeOn : ""
+                      }`}
                     >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="15 3 21 3 21 9"/>
-                        <polyline points="9 21 3 21 3 15"/>
-                        <line x1="21" y1="3" x2="14" y2="10"/>
-                        <line x1="3" y1="21" x2="10" y2="14"/>
-                      </svg>
-                    </button>
+                      {invoiceId && ["SENT", "VIEWED", "OVERDUE"].includes(invoiceStatus) ? "Active" : "After sending"}
+                    </span>
+                  </div>
+                  <p>
+                    Once the invoice is sent, a Pay Now button and a QR code are added at the bottom of the PDF.
+                    Clients scan it to pay online.
+                  </p>
+                  <div className={styles.qrHint} aria-hidden="true">
+                    <span className={styles.qrHintPill}>Pay Now</span>
+                    <span className={styles.qrHintText}>or scan to pay</span>
                   </div>
                 </div>
-
-                {livePreviewContent}
               </section>
-              <div className={styles.previewColumnSpacer}>
               {/* Customize: font, layout and colours in one box */}
               <section className={styles.card}>
                 <div className={styles.cardHeader}>
@@ -3214,6 +3261,7 @@ export default function CreateInvoiceDashboard() {
             <InvoicePreview
               invoice={previewInvoice}
               calculation={previewCalculation}
+              light
               autoDownload={autoDownloadPdf}
               getPayUrl={
                 invoiceId && ["SENT", "VIEWED", "OVERDUE"].includes(invoiceStatus)

@@ -2785,3 +2785,53 @@
   background: transparent;
   box-shadow: none;
 }
+
+/* The compact live preview sits flat on the page: no drop shadow under the invoice sheets. */
+.compactPaper > * {
+  box-shadow: none !important;
+}
+
+
+/* Same toolbar on a cream surface (review modal, public invoice page). */
+.lightTone {
+  color: #1c1916;
+}
+
+.lightTone .eyebrow {
+  color: #8f7752;
+}
+
+.lightTone .previewToolbar h2 {
+  color: #1c1916;
+}
+
+.lightTone .secondaryButton {
+  border-color: #d7c5a7;
+  color: #1c1916;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.lightTone .secondaryButton:hover:not(:disabled) {
+  border-color: #a8906b;
+  background: #efe7da;
+}
+
+.lightTone .printButton {
+  border-color: #d7c5a7;
+  background: #e0cba8;
+  color: #171615;
+  transition: background-color 0.2s ease;
+}
+
+.lightTone .printButton:hover:not(:disabled) {
+  background: #d4bb92;
+}
+
+.lightTone .printInstructions,
+.lightTone .printStatus {
+  color: #5c554c;
+}
+
+.lightTone .printError {
+  color: #b42318;
+}

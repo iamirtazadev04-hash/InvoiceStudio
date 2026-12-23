@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type SVGProps } from "react";
+import * as Flags from "country-flag-icons/react/3x2";
 
 export interface PhoneCountry {
   name: string;
@@ -10,9 +11,20 @@ export interface PhoneCountry {
 
 const FONT = "[font-family:var(--font-poppins),system-ui,sans-serif]";
 
+const FLAGS = Flags as unknown as Record<string, ComponentType<SVGProps<SVGSVGElement>> | undefined>;
+
+/** The country's flag (exact 3:2 SVG), or the ISO code in a small badge when there is none. */
 function IsoBadge({ iso2 }: { iso2: string }) {
+  const Flag = FLAGS[iso2.toUpperCase()];
+  if (Flag) {
+    return (
+      <span className="flex h-[18px] w-[27px] flex-none overflow-hidden rounded-[3px] shadow-[0_0_0_1px_rgba(28,25,22,0.14)]">
+        <Flag aria-hidden="true" focusable="false" className="block h-full w-full" preserveAspectRatio="xMidYMid slice" />
+      </span>
+    );
+  }
   return (
-    <span className="flex h-5 w-7 flex-none items-center justify-center rounded border border-solid border-white/10 bg-white/5 text-[10px] font-semibold tracking-wide text-[#957551]">
+    <span className="flex h-[18px] w-[27px] flex-none items-center justify-center rounded-[3px] border border-solid border-[#a8906b]/40 bg-[#efe7da] text-[10px] font-semibold tracking-wide text-[#8f7752]">
       {iso2}
     </span>
   );

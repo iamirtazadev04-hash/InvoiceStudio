@@ -7,18 +7,24 @@ export default function InvoiceLinkCard({
   amount,
   dueDate,
   accentColor,
+  light = false,
+  compact = false,
 }: {
   businessName: string;
   invoiceNumber: string;
   amount: string;
   dueDate: string;
   accentColor?: string | null;
+  /** Caption area for a light (cream) chat bubble instead of the dark green one. */
+  light?: boolean;
+  /** Tighter spacing, for places with little height. */
+  compact?: boolean;
 }) {
   const accent = previewAccent(accentColor);
   return (
-    <div className="overflow-hidden rounded-lg bg-black/20">
+    <div className={`overflow-hidden rounded-lg ${light ? "bg-white/60" : "bg-black/20"}`}>
       <div
-        className="flex flex-col justify-between gap-3 bg-[#f8fafc] p-3 text-[#0f172a]"
+        className={`flex flex-col justify-between bg-[#f8fafc] text-[#0f172a] ${compact ? "gap-1.5 px-3 py-2" : "gap-3 p-3"}`}
         style={{ borderLeft: `6px solid ${accent}` }}
       >
         <div>
@@ -33,14 +39,14 @@ export default function InvoiceLinkCard({
           <span className="text-[10px] text-[#475569]">Due {dueDate}</span>
         </div>
       </div>
-      <div className="px-3 py-2">
+      <div className={compact ? "px-3 py-1.5" : "px-3 py-2"}>
         <strong className="block truncate text-[12px] leading-4">
           Invoice {invoiceNumber} from {businessName}
         </strong>
-        <span className="block truncate text-[11px] leading-4 text-[#a8d8c9]">
+        <span className={`block truncate text-[11px] leading-4 ${light ? "text-[#5c554c]" : "text-[#a8d8c9]"}`}>
           {amount} due {dueDate}. Tap to view and download your invoice.
         </span>
-        <span className="block text-[10.5px] leading-4 text-[#a8d8c9]">invoicexd.com</span>
+        <span className={`block text-[10.5px] leading-4 ${light ? "text-[#8a8176]" : "text-[#a8d8c9]"}`}>invoicexd.com</span>
       </div>
     </div>
   );

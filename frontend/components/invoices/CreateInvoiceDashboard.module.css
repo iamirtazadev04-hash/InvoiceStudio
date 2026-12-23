@@ -631,7 +631,7 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
 .btnReviewInvoice svg {
@@ -749,7 +749,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.68fr) minmax(320px, 1fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 /* Review & Send Step */
@@ -790,17 +790,17 @@
   padding: 0 22px;
   border: none;
   border-radius: 999px;
-  background: #1c1916;
-  color: #ffffff;
+  background: #e0cba8;
+  color: #171615;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
 .btnSendPrimary:hover:not(:disabled) {
-  background: #f0e4cd;
+  background: #d4bb92;
   transform: translateY(-1px);
 }
 
@@ -892,9 +892,9 @@
 }
 
 .reviewAttachmentPill:hover {
-  border-color: rgba(168, 144, 107, 0.50);
-  background: #2f2b26;
-  color: var(--dash-ink);
+  border-color: #a8906b;
+  background: #efe7da;
+  color: #1c1916;
 }
 
 .reviewTotalAmount {
@@ -1232,7 +1232,7 @@
 .customSelectMenuPill {
   left: auto;
   right: 0;
-  min-width: 130px;
+  min-width: 170px;
 }
 
 .customSelectOption {
@@ -1293,6 +1293,15 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
+}
+
+/* Labels stay on one line (e.g. "USD ($)"); the selected check never pushes them down. */
+.customSelectOption > .customSelectOptionMain {
+  white-space: nowrap;
+}
+
+.customSelectOption > svg {
+  flex: none;
 }
 
 .customSelectOptionText small {
@@ -1714,7 +1723,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  color: #d6cfc4;
+  color: #787168;
   text-align: center;
 }
 
@@ -1833,12 +1842,94 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  position: sticky;
-  top: 103px;
+  min-height: 0;
 }
 
-.previewColumn > section:first-child {
+.previewColumn > section:first-child,
+.previewColumn > .previewBare {
   order: 0;
+}
+
+/* Hovering the template blurs it and offers "Change template" in the middle. */
+.previewBare {
+  position: relative;
+}
+
+.previewHoverOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(241, 236, 230, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.previewBare:hover .previewHoverOverlay,
+.previewHoverOverlay:focus-visible {
+  opacity: 1;
+}
+
+.previewHoverPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 34px;
+  border-radius: 18px;
+  background: #f1ece6;
+  color: #1c1916;
+  font-size: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 16px 36px -14px rgba(28, 25, 22, 0.35);
+  transform: translateY(8px);
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.previewBare:hover .previewHoverPill,
+.previewHoverOverlay:focus-visible .previewHoverPill {
+  transform: none;
+}
+
+/* Touch screens have no hover: keep the button visible, without the blur. */
+@media (hover: none) {
+  .previewHoverOverlay {
+    opacity: 1;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    align-items: flex-end;
+  }
+  .previewHoverPill {
+    padding: 10px 20px;
+    font-size: 14px;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewHoverOverlay,
+  .previewHoverPill { transition: none; transform: none; }
+}
+
+/* The sheet is exactly as wide as the boxes below it and as tall as it then needs to be,
+   so the whole invoice (footer included) is visible. */
+.previewBare {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+}
+
+.previewBare .compactPreviewEmbed .compactPreviewViewport {
+  height: auto;
 }
 
 /* Spacer between live preview card and customiser cards */
@@ -2215,8 +2306,8 @@
 .clientModalCard {
   width: min(440px, 100%);
   border-radius: 12px;
-  background: #1e1c1a;
-  border: 1px solid var(--invoice-line);
+  background: #f7f3ed;
+  border: 1px solid #dfd7cb;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -2502,8 +2593,8 @@
   max-height: 92vh;
   overflow-y: auto;
   border-radius: 12px;
-  background: #1e1c1a;
-  border: 1px solid var(--invoice-line);
+  background: #f7f3ed;
+  border: 1px solid #dfd7cb;
   padding: clamp(16px, 3vw, 28px);
 }
 
@@ -3126,4 +3217,104 @@
   width: 22px;
   height: 22px;
   flex: none;
+}
+
+
+/* Payment QR info box (right column) */
+.card.qrCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  border-color: rgba(168, 144, 107, 0.4);
+  background: #ffffff;
+}
+
+.qrTile {
+  display: grid;
+  width: 100px;
+  height: 100px;
+  place-items: center;
+  border: 1px solid rgba(168, 144, 107, 0.45);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #1c1916;
+  box-shadow: none;
+}
+
+.qrTile svg {
+  display: block;
+}
+
+.qrCopy {
+  min-width: 0;
+}
+
+.qrTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.qrTitleRow h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.qrBadge {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #efe7da;
+  color: #8f7752;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.qrBadgeOn {
+  background: #a8906b;
+  color: #ffffff;
+}
+
+.qrCopy p {
+  margin: 8px 0 0;
+  color: #5c554c;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.qrHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.qrHintPill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #a8906b;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.qrHintText {
+  color: #8a8176;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .card.qrCard {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+}
+
+
+/* The Email / WhatsApp / SMS preview under the tabs is shown a little smaller. */
+.reviewPanelShrink {
+  zoom: 0.86;
 }

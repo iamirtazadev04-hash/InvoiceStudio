@@ -126,3 +126,10 @@
   border-color: #a8906b;
   color: #a8906b;
 }
+
+/* Keep the bronze border and icon (incl. the middle divider line) on hover/focus */
+.sidebar-brand-control > .sidebar-brand-control-toggle:hover,
+.sidebar-brand-control > .sidebar-brand-control-toggle:focus-visible {
+  border-color: #a8906b;
+  color: #a8906b;
+}

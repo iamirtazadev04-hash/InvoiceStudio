@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import InvoiceLinkCard from "./InvoiceLinkCard";
+import WhatsAppBubble from "./WhatsAppBubble";
 import {
   forwardInvoice,
   getPublicLink,
@@ -21,7 +21,7 @@ const CHANNELS: { id: Channel; label: string; icon: ReactNode }[] = [
 ];
 
 const FIELD =
-  "box-border w-full rounded-[14px] border border-solid border-white/10 bg-[#f1ece6] px-[15px] text-sm! text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] [font-family:inherit]";
+  "box-border w-full rounded-[14px] border border-solid border-[#d7c5a7] bg-[#f1ece6] px-[15px] text-sm! text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] [font-family:inherit]";
 const LABEL = "mb-2 block text-[12.5px] text-[#6b645c]";
 /** Matches PUBLIC_INVOICE_TOKEN_TTL_SECONDS on the server (30 days by default). */
 const LINK_DAYS = 30;
@@ -101,7 +101,7 @@ export function InvoiceSentModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#6b645c] hover:text-[#1c1916]"
+            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-[#d7c5a7] bg-transparent p-0 text-[#6b645c] transition-colors duration-200 hover:border-[#a8906b] hover:text-[#1c1916]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -297,7 +297,7 @@ export default function SendInvoiceModal({
         aria-modal="true"
         aria-labelledby="send-invoice-title"
         onClick={(event) => event.stopPropagation()}
-        className="box-border max-h-[94vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#dfd7cb] bg-[#f7f3ed] p-[25px] text-[#1c1916]"
+        className="box-border max-h-[96vh] w-full max-w-[520px] overflow-y-auto rounded-[28px] border border-solid border-[#dfd7cb] bg-[#f7f3ed] p-[22px] text-[#1c1916] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -312,7 +312,7 @@ export default function SendInvoiceModal({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-white/10 bg-transparent p-0 text-[#6b645c] hover:text-[#1c1916]"
+            className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-[14px] border border-solid border-[#d7c5a7] bg-transparent p-0 text-[#6b645c] transition-colors duration-200 hover:border-[#a8906b] hover:text-[#1c1916]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -331,8 +331,8 @@ export default function SendInvoiceModal({
                 setChannel(item.id);
                 setError("");
               }}
-              className={`flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 text-[13.5px]! ${
-                channel === item.id ? "bg-[#f7f3ed] text-[#1c1916]" : "bg-transparent text-[#6b645c]"
+              className={`flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-solid text-[13.5px]! transition-colors duration-200 ${
+                channel === item.id ? "border-[#a8906b] bg-[#f7f3ed] text-[#1c1916]" : "border-transparent bg-transparent text-[#6b645c] hover:text-[#1c1916]"
               }`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -401,19 +401,19 @@ export default function SendInvoiceModal({
           )}
 
           {channel === "whatsapp" ? (
-            <div className="rounded-[18px] bg-[#101613] p-4">
-              <div className="ml-auto w-[78%] min-w-[240px] max-w-full rounded-[14px] rounded-br-[4px] bg-[#075e4c] p-3 text-[#eafff7]">
-                <InvoiceLinkCard
-                  businessName={senderName}
+            <div className="rounded-[18px] bg-[#f1ece6] p-2.5">
+              <div className="ml-auto w-[100%] max-w-full [zoom:0.76]">
+                <WhatsAppBubble
+                  compact
+                  senderName={senderName}
+                  clientName={firstName}
                   invoiceNumber={invoice.invoiceNumber}
                   amount={amount}
                   dueDate={dueDate}
+                  tagline={brandTagline}
                   accentColor={accentColor}
+                  time={time}
                 />
-                <p className="mx-0 mt-2.5 mb-0 text-[13px] leading-[19px]">
-                  Hi {firstName} 👋<br />Your invoice from <strong>{senderName}</strong> is ready.<br /><br />🧾 <strong>Invoice:</strong> {invoice.invoiceNumber}<br />💵 <strong>Amount due:</strong> {amount}<br />📅 <strong>Due date:</strong> {dueDate}<br /><br />📄 <strong>View &amp; download your PDF:</strong><br /><span className="text-[#9fe0cc] underline">https://invoicexd.com/public/…?pdf=1</span><br /><br />Thank you for your business!<br /><strong>{senderName}</strong>{brandTagline?.trim() ? <><br /><em>{brandTagline.trim()}</em></> : null}
-                </p>
-                <div className="mt-1.5 text-right text-[11px] text-[#a8d8c9]">{time} ✓</div>
               </div>
             </div>
           ) : null}
@@ -447,7 +447,7 @@ export default function SendInvoiceModal({
           <button type="button" onClick={onClose} className="h-11 cursor-pointer rounded-full border border-solid border-white/10 bg-transparent px-5 text-sm! text-[#1c1916]">
             Cancel
           </button>
-          <button type="button" onClick={handleSend} disabled={busy} className="inline-flex h-11 cursor-pointer items-center gap-3 rounded-full border-0 bg-[#1c1916] px-6 text-sm! font-semibold! text-[#2a231a]! disabled:cursor-wait disabled:opacity-60">
+          <button type="button" onClick={handleSend} disabled={busy} className="inline-flex h-11 cursor-pointer items-center gap-3 rounded-full border-0 bg-[#e0cba8] px-6 text-sm! font-semibold! text-[#171615]! transition-colors duration-200 hover:bg-[#d4bb92] disabled:cursor-wait disabled:opacity-60">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M22 2 15 22l-4-9-9-4z" />
               <path d="M22 2 11 13" />

@@ -182,6 +182,11 @@
   font-size: 12.5px;
 }
 
+/* The right-hand footer block ends at the right margin, mirroring the left block. */
+.invoiceFooter > div:last-child {
+  text-align: right;
+}
+
 .classic .invoiceHeader {
   padding-bottom: 20px;
   border-bottom: 3px double var(--primary);

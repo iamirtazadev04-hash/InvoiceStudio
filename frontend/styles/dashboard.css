@@ -152,7 +152,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border: 1px solid rgba(28, 25, 22, 0.09);
+  border: 1px solid #a8906b;
   border-radius: 12px;
   background: linear-gradient(180deg, #f7f3ed 0%, #f7f3ed 100%);
   color: inherit;
@@ -376,7 +376,7 @@
   padding: 8px 12px;
   border: 0;
   border-radius: 34px;
-  background: #1c1916;
+  background: #a8906b;
   color: #ffffff;
   font: inherit;
   font-size: 11px;
@@ -389,8 +389,8 @@
 
 .dash-quick-button:hover,
 .dash-quick-button:focus-visible {
-  background: #2f2a25;
-  box-shadow: 0 0 0 3px rgba(168, 144, 107, 0.22);
+  background: #8f7752;
+  box-shadow: 0 0 0 3px rgba(168, 144, 107, 0.28);
   outline: none;
 }
 
@@ -2305,6 +2305,20 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
+  position: relative;
+}
+
+/* Bronze edge line on the content area only (starts below the 89px topbar). */
+.app-workspace-outlet::before {
+  content: "";
+  position: absolute;
+  top: 90px;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: #a8906b;
+  pointer-events: none;
+  z-index: 35;
 }
 
 .app-workspace-outlet > .app-route-transition {

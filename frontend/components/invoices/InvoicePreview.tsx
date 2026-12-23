@@ -36,6 +36,10 @@ type InvoicePreviewProps = {
   onExpand?: () => void;
   sectionClassName?: string;
   viewportClassName?: string;
+  /** Compact preview only: scale by width alone so the sheet is exactly as wide as its container and as tall as it then needs to be, so nothing is cropped. */
+  fitWidth?: boolean;
+  /** Dark text for a light (cream) surface, instead of the default light-on-dark. */
+  light?: boolean;
   taxLabel?: string;
   workspaceInitials?: string;
   onSendEmail?: () => Promise<{ sentTo: string; publicUrl: string; status: string }>;
@@ -153,6 +157,8 @@ export default function InvoicePreview({
   onExpand,
   sectionClassName,
   viewportClassName,
+  fitWidth = false,
+  light = false,
   taxLabel,
   workspaceInitials,
   onSendEmail,
@@ -164,6 +170,7 @@ export default function InvoicePreview({
   const previewRef = useRef<HTMLElement | null>(null);
   const compactViewportRef = useRef<HTMLDivElement | null>(null);
   const [compactScale, setCompactScale] = useState(0.45);
+  const [compactHeight, setCompactHeight] = useState<number | undefined>(undefined);
   const previousTitle = useRef<string | null>(null);
   const exportLock = useRef(false);
   const [isPdfActionBusy, setIsPdfActionBusy] = useState(false);
@@ -187,6 +194,12 @@ export default function InvoicePreview({
       if (!paper) return;
       const pageWidth = paper.offsetWidth || 794;
       const pageHeight = Math.max(paper.scrollHeight, paper.offsetHeight) || 1123;
+      if (fitWidth) {
+        const scale = Math.min(1, viewport.clientWidth / pageWidth);
+        setCompactScale(scale);
+        setCompactHeight(Math.ceil(pageHeight * scale));
+        return;
+      }
       setCompactScale(Math.min(
         1,
         viewport.clientWidth / pageWidth,
@@ -198,7 +211,7 @@ export default function InvoicePreview({
     if (previewRef.current) observer.observe(previewRef.current);
     updateScale();
     return () => observer.disconnect();
-  }, [compact, galleryTemplate.layout]);
+  }, [compact, fitWidth, galleryTemplate.layout]);
 
   useEffect(() => {
     function finishPrint() {
@@ -404,7 +417,7 @@ export default function InvoicePreview({
 
   return (
     <section
-      className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}${sectionClassName ? ` ${sectionClassName}` : ""}`}
+      className={`${styles.previewSection}${compact ? ` ${styles.compactPreviewSection}` : ""}${light ? ` ${styles.lightTone}` : ""}${sectionClassName ? ` ${sectionClassName}` : ""}`}
       aria-label="Invoice preview"
     >
       {!hideToolbar ? (
@@ -479,6 +492,7 @@ export default function InvoicePreview({
       <div
         className={`${styles.previewViewport}${viewportClassName ? ` ${viewportClassName}` : ""}`}
         ref={compact ? compactViewportRef : undefined}
+        style={compact && fitWidth && compactHeight ? { height: compactHeight, minHeight: 0, flex: "none" } : undefined}
       >
         <div>
           <article

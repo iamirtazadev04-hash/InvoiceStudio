@@ -274,6 +274,7 @@ export default function PublicInvoiceView({ token, openPdf = false, startPayment
       <InvoicePreview
         invoice={preview.invoice}
         calculation={preview.calculation}
+        light
         previewModel={preview.model}
         autoOpenPdf={openPdf}
         onAutoOpenPdfError={() => setPdfFailed(true)}
