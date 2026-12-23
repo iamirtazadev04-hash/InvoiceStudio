@@ -65,8 +65,10 @@ export default function LandingMotion({ children }: LandingMotionProps) {
         if (isCancelled) return;
 
         const lenis = new Lenis({
-          lerp: 0.1,
-          wheelMultiplier: 1,
+          // Time-based easing glides to a stop instead of stepping with every wheel notch.
+          duration: 1.2,
+          easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          wheelMultiplier: 0.9,
           smoothWheel: true,
           syncTouch: false,
         });

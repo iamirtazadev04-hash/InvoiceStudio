@@ -624,7 +624,7 @@
   padding: 0 22px;
   border: none;
   border-radius: 9999px;
-  background: #1c1916;
+  background: #8f7752;
   color: #ffffff;
   font-family: inherit;
   font-size: 13px;
@@ -639,15 +639,15 @@
 }
 
 .btnReviewInvoice:hover {
-  background: #dfd0b6;
+  background: #7e6842;
 }
 
 .btnReviewInvoice:active {
-  background: #cbb99f;
+  background: #6e5a38;
 }
 
 .btnReviewInvoice:focus-visible {
-  outline: 2px solid #a8906b;
+  outline: 2px solid #6e5a38;
   outline-offset: 3px;
 }
 
@@ -1211,20 +1211,22 @@
 
 .customSelectMenu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
   z-index: 90;
   display: flex;
-  max-height: 220px;
+  max-height: 252px;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  padding: 5px;
-  border: 1px solid #3d362e;
-  border-radius: 10px;
-  background: #f7f3ed;
-  box-shadow: 0 16px 36px rgba(28, 25, 22, 0.16);
+  padding: 8px;
+  border: 1px solid rgba(168, 144, 107, 0.4);
+  border-radius: 16px;
+  background: #faf7f2;
+  box-shadow: 0 24px 48px -16px rgba(28, 25, 22, 0.28), 0 4px 12px rgba(28, 25, 22, 0.06);
+  scrollbar-width: thin;
+  scrollbar-color: #d7c5a7 transparent;
 }
 
 .customSelectMenuPill {
@@ -1238,29 +1240,69 @@
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
+  gap: 12px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   background: transparent;
-  color: #5c554c;
+  color: #1c1916;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .customSelectOption:hover {
-  background: rgba(28, 25, 22, 0.042);
+  background: #f3ecdf;
   color: #1c1916;
 }
 
 .customSelectOptionActive {
-  background: rgba(168, 144, 107, 0.14);
-  color: var(--dash-gold);
-  font-weight: 500;
+  background: #efe7da;
+  color: #1c1916;
+  font-weight: 600;
+}
+
+.customSelectOptionActive svg {
+  color: #a8906b;
+}
+
+.customSelectOptionMain {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.customSelectAvatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #a8906b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.customSelectOptionText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.customSelectOptionText small {
+  margin-top: 2px;
+  overflow: hidden;
+  color: #8a8176;
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btnNewClient {
@@ -2374,22 +2416,22 @@
 
 .countryDropdownMenu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
-  max-height: 220px;
+  max-height: 252px;
   overflow-y: auto;
-  background: #ffffff;
-  border: 1px solid #dfd7cb;
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(28, 25, 22, 0.16);
+  background: #faf7f2;
+  border: 1px solid rgba(168, 144, 107, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -16px rgba(28, 25, 22, 0.28), 0 4px 12px rgba(28, 25, 22, 0.06);
   z-index: 150;
-  padding: 6px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
   scrollbar-width: thin;
-  scrollbar-color: #38332c transparent;
+  scrollbar-color: #d7c5a7 transparent;
 }
 
 .countryDropdownMenu::-webkit-scrollbar {
@@ -2397,7 +2439,7 @@
 }
 
 .countryDropdownMenu::-webkit-scrollbar-thumb {
-  background: #e6dfd4;
+  background: #d7c5a7;
   border-radius: 4px;
 }
 
@@ -2406,30 +2448,31 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
   background: transparent;
   border: none;
-  color: var(--dash-ink, #1c1916);
-  font-size: 13px;
+  color: #1c1916;
+  font-size: 14px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .countryOption:hover {
-  background: #2d2822;
-  color: var(--invoice-gold, #957551);
+  background: #f3ecdf;
+  color: #1c1916;
 }
 
 .countryOptionActive {
-  background: rgba(168, 144, 107, 0.12);
-  color: var(--invoice-gold, #957551);
-  font-weight: 550;
+  background: #efe7da;
+  color: #1c1916;
+  font-weight: 600;
 }
 
 .countryCheckmark {
-  color: var(--invoice-gold, #957551);
+  color: #a8906b;
   font-size: 12px;
 }
 
@@ -2934,7 +2977,7 @@
 
 /* The font list is long: show four at a time and scroll for the rest. */
 .fontSelect .customSelectMenu {
-  max-height: 132px;
+  max-height: 176px;
   scroll-margin-bottom: 12px;
 }
 

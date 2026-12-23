@@ -2,11 +2,11 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -181,6 +181,18 @@ export default function DashboardHome() {
     const spaceAbove = btnRect.top - scrollRect.top - 44;
     return spaceBelow < estimatedHeight && spaceAbove >= spaceBelow;
   }
+
+  // When the status menu opens in the left column, pull it right up against the pill
+  // (8px gap) by measuring both, so it never ends up far away from the status it belongs to.
+  useLayoutEffect(() => {
+    const menu = rowStatusMenuRef.current;
+    const pill = rowStatusRef.current;
+    if (!openRowStatusId || !openRowStatusPos?.side || !menu || !pill) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const gap = pill.getBoundingClientRect().left - menu.getBoundingClientRect().right;
+    const shift = (gap - 8 * zoom) / zoom;
+    if (Math.abs(shift) > 0.5) menu.style.transform = `translate(${shift}px, -50%)`;
+  }, [openRowStatusId, openRowStatusPos]);
 
   useEffect(() => {
     if (!openRowStatusId) return;
@@ -917,37 +929,23 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                               e.stopPropagation();
                               const nextOpen = openRowStatusId !== invoice.id;
                               if (nextOpen) {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const estimatedHeight = 230;
-                                const spaceBelow = window.innerHeight - rect.bottom - 12;
-                                if (spaceBelow >= estimatedHeight) {
-                                  // Enough room: open below, centred on the pill.
-                                  setOpenRowStatusPos({
-                                    top: rect.bottom + 6,
-                                    left: Math.min(
-                                      Math.max(rect.left + rect.width / 2, 96),
-                                      window.innerWidth - 96,
-                                    ),
-                                    openUp: false,
-                                    side: false,
-                                  });
-                                } else {
-                                  // Near the bottom: open beside the pill (to its left) so the
-                                  // menu never covers the status pills of the rows above/below.
-                                  const top = Math.min(
-                                    Math.max(
-                                      rect.top + rect.height / 2 - estimatedHeight / 2,
-                                      12,
-                                    ),
-                                    Math.max(12, window.innerHeight - estimatedHeight - 12),
-                                  );
-                                  setOpenRowStatusPos({
-                                    top,
-                                    left: Math.max(rect.left - 10, 188),
-                                    openUp: false,
-                                    side: true,
-                                  });
+                                // Opens under the pill inside the table container. When there is
+                                // no room below (it would overlap or be cut), it opens in the
+                                // middle of the column to the left of the pill instead.
+                                const scrollRect = tableScrollRef.current?.getBoundingClientRect();
+                                const pill = e.currentTarget.getBoundingClientRect();
+                                const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+                                // Any row without room for the whole menu below it (not only the
+                                // last ones) opens in the left column.
+                                const side = scrollRect ? scrollRect.bottom - pill.bottom < 240 * zoom : false;
+                                let offset = 0;
+                                if (side && scrollRect) {
+                                  // Distance from the pill's centre to the table's vertical middle,
+                                  // converted to the page's zoomed CSS pixels.
+                                  offset =
+                                    (scrollRect.top + scrollRect.height / 2 - (pill.top + pill.height / 2)) / zoom;
                                 }
+                                setOpenRowStatusPos({ top: offset, left: 0, openUp: false, side });
                               }
                               setOpenRowStatusId(nextOpen ? invoice.id : null);
                             }}
@@ -982,19 +980,11 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                         )}
 
                         {canChangeStatus && openRowStatusId === invoice.id && openRowStatusPos &&
-                          createPortal(
+                          (
                             <div
                               ref={rowStatusMenuRef}
-                              className={`dash-row-status-dropdown${openRowStatusPos.openUp ? " is-up" : ""}`}
-                              style={{
-                                top: `${openRowStatusPos.top}px`,
-                                left: `${openRowStatusPos.left}px`,
-                                transform: openRowStatusPos.side
-                                  ? "translate(-100%, 0)"
-                                  : openRowStatusPos.openUp
-                                    ? "translate(-50%, -100%)"
-                                    : "translate(-50%, 0)",
-                              }}
+                              className={`dash-row-status-dropdown${openRowStatusPos.side ? " is-side" : ""}`}
+                              style={openRowStatusPos.side ? { top: `calc(50% + ${openRowStatusPos.top}px)` } : undefined}
                               role="listbox"
                               aria-label="Change status"
                               onClick={(e) => e.stopPropagation()}
@@ -1021,8 +1011,7 @@ async function handleStatusChange(invoiceId: string, newStatus: InvoiceStatus) {
                                   </button>
                                 );
                               })}
-                            </div>,
-                            document.body,
+                            </div>
                           )}
                       </div>
                       <div

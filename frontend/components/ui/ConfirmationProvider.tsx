@@ -110,8 +110,8 @@ export default function ConfirmationProvider({ children }: PropsWithChildren) {
               <span className={styles.mark} aria-hidden="true">
                 <span className={styles.markInner}>
                   {icon === "delete" ? (
-                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M6 9h20M11 9V6h10v3M9 9l1.5 17h11L23 9M13 13v9m6-9v9" />
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" shapeRendering="geometricPrecision">
+                      <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
                     </svg>
                   ) : icon === "archive" ? (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

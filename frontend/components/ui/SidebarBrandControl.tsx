@@ -50,7 +50,7 @@ export default function SidebarBrandControl({
             style={{
               objectFit: "contain",
               filter:
-                "brightness(0) saturate(100%) invert(8%) sepia(8%) saturate(585%) hue-rotate(349deg) brightness(95%) contrast(94%)",
+                "brightness(0) saturate(100%) invert(49%) sepia(32%) saturate(277%) hue-rotate(357deg) brightness(108%) contrast(124%)",
             }}
           />
           {toggleIcon}

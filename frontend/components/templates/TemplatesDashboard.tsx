@@ -330,7 +330,7 @@ export default function TemplatesDashboard() {
                     {group.templates.map((template) => (
                       <Link
                         key={template.id}
-                        href={`/create?template=${template.id}`}
+                        href={`/create?template=${template.id}&picker=1`}
                         aria-label={`Use the ${template.style} ${template.name} template`}
                         className={`${styles.thumbCard} ${template.id === defaultTemplateId ? styles.thumbCardCurrent : ""}`}
                       >

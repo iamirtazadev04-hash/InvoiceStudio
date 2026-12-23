@@ -2,13 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
-import { revealVariants } from "../../animations/variants/landing";
-import { useReducedMotionPreference } from "../../animations/hooks/useReducedMotionPreference";
 
 export default function Footer() {
   const router = useRouter();
-  const reduceMotion = useReducedMotionPreference();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
 
@@ -24,14 +20,7 @@ export default function Footer() {
   }
 
   return (
-    <motion.footer
-      className="landing-footer"
-      id="about"
-      initial={reduceMotion ? false : "hidden"}
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.15 }}
-      variants={revealVariants}
-    >
+    <footer className="landing-footer" id="about">
       <img
         className="footer-divider"
         src="/figma/footer-divider.svg"
@@ -50,10 +39,10 @@ export default function Footer() {
               objectFit: "contain",
               flexShrink: 0,
               filter:
-                "brightness(0) saturate(100%) invert(8%) sepia(8%) saturate(585%) hue-rotate(349deg) brightness(95%) contrast(94%)",
+                "brightness(0) saturate(100%) invert(49%) sepia(32%) saturate(277%) hue-rotate(357deg) brightness(108%) contrast(124%)",
             }}
           />
-          <span className="nav-logo-text">Invoice XD</span>
+          <span className="nav-logo-text" style={{ color: "#a8906b" }}>Invoice XD</span>
         </a>
         <p className="footer-description">
           Simple invoicing. Smarter sending.
@@ -166,6 +155,6 @@ export default function Footer() {
           </div>
         </div>
       </nav>
-    </motion.footer>
+    </footer>
   );
 }

@@ -6,11 +6,11 @@ import {
   Fraunces,
   IBM_Plex_Mono,
   IBM_Plex_Sans,
-  Inter,
   JetBrains_Mono,
   Lora,
   Nunito_Sans,
   Playfair_Display,
+  Poppins,
   Source_Sans_3,
   Space_Grotesk,
   Space_Mono,
@@ -61,12 +61,6 @@ const ibmPlexSans = IBM_Plex_Sans({
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
@@ -88,6 +82,13 @@ const nunitoSans = Nunito_Sans({
 const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
   variable: "--font-playfair-display",
+  display: "swap",
+});
+
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-poppins",
   display: "swap",
 });
 
@@ -118,11 +119,11 @@ export const invoiceFontVariables = [
   fraunces.variable,
   ibmPlexMono.variable,
   ibmPlexSans.variable,
-  inter.variable,
   jetbrainsMono.variable,
   lora.variable,
   nunitoSans.variable,
   playfairDisplay.variable,
+  poppins.variable,
   sourceSans3.variable,
   spaceGrotesk.variable,
   spaceMono.variable,
@@ -136,11 +137,11 @@ export const invoiceFontFamilyVars = {
   fraunces: fraunces.style.fontFamily,
   ibmPlexMono: ibmPlexMono.style.fontFamily,
   ibmPlexSans: ibmPlexSans.style.fontFamily,
-  inter: inter.style.fontFamily,
   jetbrainsMono: jetbrainsMono.style.fontFamily,
   lora: lora.style.fontFamily,
   nunitoSans: nunitoSans.style.fontFamily,
   playfairDisplay: playfairDisplay.style.fontFamily,
+  poppins: poppins.style.fontFamily,
   sourceSans3: sourceSans3.style.fontFamily,
   spaceGrotesk: spaceGrotesk.style.fontFamily,
   spaceMono: spaceMono.style.fontFamily,

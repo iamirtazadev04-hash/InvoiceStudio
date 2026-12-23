@@ -11,7 +11,7 @@ test("extracts concrete family names from font stacks and ignores generics", () 
   expect(fontFamilyNamesFromStack(`'Playfair Display', serif`)).toEqual([
     "Playfair Display",
   ]);
-  expect(fontFamilyNamesFromStack("var(--font-inter), monospace")).toEqual([]);
+  expect(fontFamilyNamesFromStack("var(--font-poppins), monospace")).toEqual([]);
 });
 
 test("loads fonts rendered by the preview and the resolved theme", async () => {

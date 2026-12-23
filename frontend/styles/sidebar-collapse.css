@@ -120,3 +120,9 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Sidebar toggle border uses the logo's bronze */
+.sidebar-brand-control > .sidebar-brand-control-toggle {
+  border-color: #a8906b;
+  color: #a8906b;
+}

@@ -131,6 +131,22 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+/* Navbar logo mark: the logo shape filled with the brand gold */
+.landing-nav .nav-logo .nav-logo-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  background-color: var(--gold);
+  -webkit-mask: url("/logo.png") center / contain no-repeat;
+  mask: url("/logo.png") center / contain no-repeat;
+}
+
+/* Navbar wordmark uses the brand gold (the footer keeps its own colour) */
+.landing-nav .nav-logo .nav-logo-text {
+  color: var(--gold);
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -2127,7 +2143,7 @@ button:focus-visible {
   border: 1px solid rgba(214, 197, 167, 0.14);
   background: #22201d;
   color: rgba(214, 197, 167, 0.65);
-  font-family: var(--font-inter, Inter), sans-serif;
+  font-family: var(--font-poppins, Poppins), sans-serif;
   text-align: center;
   transform: rotateY(180deg);
 }
@@ -2165,7 +2181,7 @@ button:focus-visible {
   justify-content: space-between;
   gap: 8px;
   padding: 13px 14px;
-  font-family: var(--font-inter, Inter), sans-serif;
+  font-family: var(--font-poppins, Poppins), sans-serif;
 }
 
 .ring-card-brand {
@@ -2190,7 +2206,7 @@ button:focus-visible {
   flex-direction: column;
   justify-content: space-between;
   padding: 14px;
-  font-family: var(--font-inter, Inter), sans-serif;
+  font-family: var(--font-poppins, Poppins), sans-serif;
 }
 
 .ring-card-meta {

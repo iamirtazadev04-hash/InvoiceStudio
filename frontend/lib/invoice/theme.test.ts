@@ -56,7 +56,7 @@ test("template selection applies its preset fonts and accent", () => {
   const theme = resolveInvoiceTheme({ template: "minimal" });
 
   expect(theme.presetId).toBe("minimal");
-  expect(theme.fonts.body).toContain("--font-inter");
+  expect(theme.fonts.body).toContain("--font-poppins");
   expect(theme.pageBackground).toBe("#FFFFFF");
 });
 

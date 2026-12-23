@@ -261,6 +261,10 @@ interface CustomSelectOption {
   label: string;
   /** Shows the option in the font it selects. */
   fontFamily?: string;
+  /** Secondary line under the label (e.g. an email). */
+  description?: string;
+  /** Initials shown in a round badge before the label. */
+  avatar?: string;
 }
 
 interface CustomSelectProps {
@@ -372,9 +376,15 @@ function CustomSelect({
                   onClose();
                 }}
               >
-                <span style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
+                <span className={styles.customSelectOptionMain}>
+                  {option.avatar ? <span className={styles.customSelectAvatar} aria-hidden="true">{option.avatar}</span> : null}
+                  <span className={styles.customSelectOptionText}>
+                    <span style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}>{option.label}</span>
+                    {option.description ? <small>{option.description}</small> : null}
+                  </span>
+                </span>
                 {isSelected ? (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 ) : null}
@@ -449,7 +459,10 @@ export default function CreateInvoiceDashboard() {
   const [isHydrating, setIsHydrating] = useState(true);
   const [invoiceLoadFailed, setInvoiceLoadFailed] = useState(false);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
-  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  // "Use template" from the Templates page links here with ?picker=1 so the template section opens straight away.
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(
+    () => searchParams.get("picker") === "1" && !searchParams.get("id"),
+  );
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [clientEmail, setClientEmail] = useState<string>("");
   const [invoiceNumber, setInvoiceNumber] = useState<string>("");
@@ -2223,7 +2236,12 @@ export default function CreateInvoiceDashboard() {
                         placeholder="Select a client (e.g. Olivia Rhye)"
                         isPlaceholder={!selectedClientId}
                         isError={shouldShowFormError("clientId")}
-                        options={clientOptions.map((c) => ({ value: c.id, label: c.name }))}
+                        options={clientOptions.map((c) => ({
+                          value: c.id,
+                          label: c.name,
+                          description: c.email || undefined,
+                          avatar: c.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
+                        }))}
                         open={openCustomSelect === "client"}
                         onToggle={() => setOpenCustomSelect((curr) => (curr === "client" ? null : "client"))}
                         onClose={() => setOpenCustomSelect(null)}
@@ -2823,7 +2841,7 @@ export default function CreateInvoiceDashboard() {
                         value={fontPreset}
                         options={[
                       { value: "studio", label: "Template default" },
-                      { value: "minimal", label: "Inter" },
+                      { value: "minimal", label: "Poppins" },
                       { value: "bold", label: "Archivo Black" },
                       { value: "essential", label: "IBM Plex Sans" },
                       { value: "editorial", label: "Playfair Display" },

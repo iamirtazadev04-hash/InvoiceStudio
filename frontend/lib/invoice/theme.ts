@@ -299,8 +299,8 @@ export const INVOICE_FONT_PRESETS: readonly InvoiceFontPreset[] = [
     label: "Minimal",
     accent: "#FFFFFF",
     fonts: {
-      display: fontStack("inter", "Inter", "sans-serif"),
-      body: fontStack("inter", "Inter", "sans-serif"),
+      display: fontStack("poppins", "Poppins", "sans-serif"),
+      body: fontStack("poppins", "Poppins", "sans-serif"),
       mono: fontStack("ibm-plex-mono", "IBM Plex Mono", "monospace"),
     },
   },

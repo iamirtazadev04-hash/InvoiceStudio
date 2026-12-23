@@ -108,7 +108,7 @@ export function ClassicA4Template() {
 
 export function MinimalA4Template() {
   return (
-    <A4Sheet className="bg-[#f9f6ee] p-[26px] text-[#26221c] [font-family:var(--font-inter),system-ui,sans-serif]">
+    <A4Sheet className="bg-[#f9f6ee] p-[26px] text-[#26221c] [font-family:var(--font-poppins),system-ui,sans-serif]">
       <div className="box-border flex h-full flex-col border border-[#d6c9b2] p-[6px]">
         <div className="box-border flex h-full flex-col border border-[#d6c9b2] px-[46px] py-[44px]">
           <header className="flex flex-col items-center text-center">
@@ -578,7 +578,7 @@ export function ExecutiveA4Template() {
           Invoice
         </div>
         <div className="flex h-[96px] w-[96px] items-center justify-center rounded-full border border-[#b8736a]/55 p-1.5">
-          <div className="flex h-full w-full flex-col items-center justify-center rounded-full border border-dashed border-[#b8736a]/70 text-center [font-family:var(--font-inter),sans-serif]">
+          <div className="flex h-full w-full flex-col items-center justify-center rounded-full border border-dashed border-[#b8736a]/70 text-center [font-family:var(--font-poppins),sans-serif]">
             <span className="text-[7.5px] font-semibold tracking-[0.2em] text-[#9b5b52]">
               JACKSON
             </span>
@@ -647,7 +647,7 @@ export function ExecutiveA4Template() {
       </div>
 
       <footer className="mt-auto border-t border-[#e6dfd4] pt-10 pb-4 text-center">
-        <span className="block text-[12px] font-semibold tracking-[0.22em] text-[#78716c] uppercase [font-family:var(--font-inter),sans-serif]">
+        <span className="block text-[12px] font-semibold tracking-[0.22em] text-[#78716c] uppercase [font-family:var(--font-poppins),sans-serif]">
           TOTAL DUE
         </span>
         <strong className="mt-2.5 block text-[58px] font-normal leading-none text-[#1c1917] tabular-nums">

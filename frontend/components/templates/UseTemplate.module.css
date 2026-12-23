@@ -26,8 +26,15 @@
   margin-bottom: 24px;
 }
 
-.title { margin: 0; font-size: clamp(28px, 3vw, 38px); font-weight: 650; line-height: 1.1; }
-.subtitle { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.title {
+  margin: 0 0 6px;
+  font-family: var(--display, var(--font-aclonica, "Aclonica"), Georgia, serif);
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.subtitle { margin: 0; color: #787066; font-size: 14px; }
 
 .actions { display: flex; gap: 10px; }
 
@@ -361,38 +368,39 @@
 .pickerChevron[data-open="true"] { transform: rotate(180deg); }
 .pickerList {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   left: 0;
   z-index: 30;
   box-sizing: border-box;
-  max-height: 176px;
+  max-height: 252px;
   margin: 0;
-  padding: 4px;
+  padding: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: 0 18px 40px rgba(28, 25, 22, 0.16);
+  border: 1px solid rgba(168, 144, 107, 0.4);
+  border-radius: 16px;
+  background: #faf7f2;
+  box-shadow: 0 24px 48px -16px rgba(28, 25, 22, 0.28), 0 4px 12px rgba(28, 25, 22, 0.06);
   scrollbar-width: thin;
-  scrollbar-color: #4a443b transparent;
+  scrollbar-color: #d7c5a7 transparent;
 }
 .pickerOption {
   display: flex;
-  min-height: 40px;
+  min-height: 44px;
   box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  border-radius: 8px;
-  color: var(--ink);
-  font-size: 15px;
+  border-radius: 10px;
+  color: #1c1916;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
-.pickerOption[data-active="true"] { background: rgba(168, 144, 107, 0.14); }
-.pickerOption[aria-selected="true"] { color: var(--gold); }
+.pickerOption[data-active="true"] { background: #f3ecdf; }
+.pickerOption[aria-selected="true"] { background: #efe7da; color: #1c1916; font-weight: 600; }
 
 .limitRow { display: flex; align-items: baseline; justify-content: space-between; }
 .limitCount { color: #6b645c; font-size: 11px; font-variant-numeric: tabular-nums; }

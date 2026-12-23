@@ -8,7 +8,7 @@ export interface PhoneCountry {
   dialCode: string;
 }
 
-const FONT = "[font-family:var(--font-inter),system-ui,sans-serif]";
+const FONT = "[font-family:var(--font-poppins),system-ui,sans-serif]";
 
 function IsoBadge({ iso2 }: { iso2: string }) {
   return (
@@ -119,7 +119,7 @@ export default function PhoneCodeSelect({
       </button>
 
       {open ? (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-[160] box-border w-[min(340px,80vw)] overflow-hidden rounded-xl border border-solid border-white/10 bg-[#f7f3ed] shadow-[0_20px_50px_rgba(28,25,22,0.18)]">
+        <div className="absolute left-0 top-[calc(100%+8px)] z-[160] box-border w-[min(340px,80vw)] overflow-hidden rounded-2xl border border-solid border-[#a8906b]/40 bg-[#faf7f2] shadow-[0_24px_48px_-16px_rgba(28,25,22,0.28),0_4px_12px_rgba(28,25,22,0.06)]">
           <div className="border-0 border-b border-solid border-white/10 p-2">
             <input
               type="text"
@@ -131,14 +131,14 @@ export default function PhoneCodeSelect({
               }}
               placeholder="Search country or code"
               aria-label="Search countries or calling codes"
-              className={`box-border h-9 w-full rounded-lg border border-solid border-white/10 bg-[#f7f3ed] px-3 text-[13px] text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] ${FONT}`}
+              className={`box-border h-9 w-full rounded-[10px] border border-solid border-[#a8906b]/40 bg-white px-3 text-[13px] text-[#1c1916] outline-none placeholder:text-[#6b645c] focus:border-[#a8906b] ${FONT}`}
             />
           </div>
           <ul
             ref={listRef}
             role="listbox"
             aria-label="Country calling codes"
-            className="m-0 max-h-[216px] list-none overflow-y-auto p-1.5 [scrollbar-color:#625746_transparent] [scrollbar-width:thin]"
+            className="m-0 max-h-[216px] list-none overflow-y-auto p-2 [scrollbar-color:#d7c5a7_transparent] [scrollbar-width:thin]"
           >
             {results.map((country, index) => (
               <li key={country.iso2} role="option" aria-selected={country.iso2 === value}>
@@ -147,9 +147,9 @@ export default function PhoneCodeSelect({
                   tabIndex={-1}
                   onClick={() => choose(country)}
                   onMouseEnter={() => setActive(index)}
-                  className={`flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-2.5 text-left text-[13px]! ${FONT} ${
-                    index === active ? "bg-white/[0.08]" : "bg-transparent"
-                  } ${country.iso2 === value ? "text-[#957551]" : "text-[#1c1916]"}`}
+                  className={`flex h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 px-3 text-left text-[14px]! font-medium! ${FONT} ${
+                    index === active ? "bg-[#f3ecdf]" : "bg-transparent"
+                  } ${country.iso2 === value ? "bg-[#efe7da] font-semibold! text-[#1c1916]" : "text-[#1c1916]"}`}
                 >
                   <IsoBadge iso2={country.iso2} />
                   <span className="min-w-0 flex-1 truncate">{country.name}</span>
