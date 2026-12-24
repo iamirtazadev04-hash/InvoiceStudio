@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "");
-    return [
+    const afterFiles = [
       ...(apiBaseUrl?.startsWith("http")
         ? [{ source: "/api/v1/:path*", destination: `${apiBaseUrl}/:path*` }]
         : []),
@@ -44,6 +44,12 @@ const nextConfig: NextConfig = {
         destination: "https://invoicestudio-b9ca9.firebaseapp.com/__/auth/:path*",
       },
     ];
+    // The landing page is a self-contained HTML document served as-is at "/".
+    // beforeFiles so it wins over app/page.tsx (kept in the repo, just not served).
+    return {
+      beforeFiles: [{ source: "/", destination: "/landing.html" }],
+      afterFiles,
+    };
   },
 };
 
