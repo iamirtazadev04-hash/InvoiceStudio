@@ -45,6 +45,9 @@ export default function ScrollToTopButton() {
     if (scrollTarget) scrollTarget.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // The landing page ("/") has its own scroll choreography and no floating button.
+  if (pathname === "/") return null;
+
   return (
     <button
       type="button"
