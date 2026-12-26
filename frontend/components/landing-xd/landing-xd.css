@@ -45,10 +45,29 @@ body.xd-dragging,body.xd-dragging *{cursor:grabbing!important;user-select:none;-
 /* selected text follows the theme colour, not the app-wide orange from styles/flavors.css */
 .xd ::selection{background:color-mix(in srgb,var(--theme,#2a3b8f) 28%,#fff);color:#1c1916}
 .xd .form :is(input,select):not(:focus){border-color:color-mix(in srgb,var(--theme,#2a3b8f) 38%,#fff)}
-.xd #nav[data-theme="dark"]~main #fcur{color-scheme:dark;background:var(--dark);color:var(--cream);border-color:color-mix(in srgb,var(--gold) 70%,var(--dark))}
-.xd #nav[data-theme="dark"]~main #fcur option{background:var(--dark);color:var(--cream)}
+.xd #nav[data-theme="dark"]~main #fcur{color-scheme:dark;background:color-mix(in srgb,var(--theme,#2a3b8f) 62%,#0c0e16);color:#fff;border-color:color-mix(in srgb,var(--theme,#2a3b8f) 55%,#fff)}
 .xd #nav[data-theme="light"]~main #fcur{color-scheme:light;background:#fff;color:var(--ink)}
+/* currency dropdown: a themed list where the browser can style it; elsewhere the native one stays */
+@supports (appearance:base-select){
+.xd #fcur,.xd #fcur::picker(select){appearance:base-select}
+.xd #fcur{display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-block-size:0}
+.xd #fcur::picker-icon{content:"";width:8px;height:8px;margin-right:3px;border:solid currentColor;border-width:0 2px 2px 0;translate:0 -2px;rotate:45deg;transition:rotate .2s,translate .2s}
+.xd #fcur:open::picker-icon{rotate:225deg;translate:0 2px}
+.xd #fcur::picker(select){min-inline-size:anchor-size(width);position-area:block-start span-inline-end;position-try-fallbacks:flip-block;margin-block:6px;padding:6px;border:1px solid color-mix(in srgb,var(--theme,#2a3b8f) 30%,transparent);border-radius:16px;background:#fffdf9;color:var(--ink);box-shadow:0 22px 44px -18px rgba(40,28,20,.45);opacity:0;translate:0 6px;transition:opacity .18s,translate .18s,overlay .18s allow-discrete,display .18s allow-discrete}
+.xd #fcur:open::picker(select){opacity:1;translate:0 0}
+@starting-style{.xd #fcur:open::picker(select){opacity:0;translate:0 6px}}
+.xd #nav[data-theme="dark"]~main #fcur::picker(select){background:color-mix(in srgb,var(--theme,#2a3b8f) 48%,#0c0e16);color:#fff;border-color:color-mix(in srgb,var(--theme,#2a3b8f) 55%,#fff)}
+.xd #nav[data-theme="dark"]~main #fcur option:is(:hover,:focus-visible){background:rgba(255,255,255,.14)}
+.xd #nav[data-theme="dark"]~main #fcur option:checked{background:#fff;color:color-mix(in srgb,var(--theme,#2a3b8f) 80%,#000)}
+.xd #fcur option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-block-size:0;padding:8px 12px;border-radius:10px;font-weight:500;cursor:pointer;outline:0}
+.xd #fcur option:is(:hover,:focus-visible){background:color-mix(in srgb,var(--theme,#2a3b8f) 18%,transparent)}
+.xd #fcur option:checked{background:var(--theme,#2a3b8f);color:#fff;font-weight:700}
+.xd #fcur option::checkmark{order:1;content:"✓"}
+}
+@supports not (appearance:base-select){
+.xd #nav[data-theme="dark"]~main #fcur option{background:color-mix(in srgb,var(--theme,#2a3b8f) 48%,#0c0e16);color:#fff}
 .xd #nav[data-theme="light"]~main #fcur option{background:#fff;color:var(--ink)}
+}
 .xd .make input:focus-visible{outline:0}
 
 /* ---------- 4. invoice papers: one markup, twelve templates (PDF + print). Every size is a multiple of --u ---------- */
