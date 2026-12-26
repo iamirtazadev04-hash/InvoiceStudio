@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from "react";
 const START = "#make, #form";
 const FINISH = "#pdf, #wa, #mail";
 
-export default function SpeedTimer({ onWin, onUseGold }: { onWin: () => void; onUseGold: () => void }) {
+export default function SpeedTimer({ onWin, onUseGold }: { onWin: () => boolean; onUseGold: () => void }) {
   const [startedAt, setStartedAt] = useState<number>();
   const [result, setResult] = useState<number>();
+  const [granted, setGranted] = useState(false); // false once the Gold prize has been used up
   const [seconds, setSeconds] = useState(0);
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -59,7 +60,7 @@ export default function SpeedTimer({ onWin, onUseGold }: { onWin: () => void; on
   useEffect(() => {
     if (result === undefined) return;
     const open = window.setTimeout(() => {
-      if (result <= 60) win.current();
+      if (result <= 60) setGranted(win.current());
       prize.current?.showModal();
       prize.current?.querySelectorAll("i").forEach((piece, i) =>
         piece.animate(
@@ -139,7 +140,9 @@ export default function SpeedTimer({ onWin, onUseGold }: { onWin: () => void; on
               {result} seconds
             </h2>
           </div>
-          <p className="mt-4! text-[15.5px] leading-normal">Congratulations! 🎉 You have unlocked the Gold template.</p>
+          <p className="mt-4! text-[15.5px] leading-normal">
+            {granted ? "Congratulations! 🎉 You have unlocked the Gold template. You can use it for one PDF." : "Great time! 🎉 You have already used your Gold template."}
+          </p>
         </>
       ) : (
         <>
@@ -152,9 +155,11 @@ export default function SpeedTimer({ onWin, onUseGold }: { onWin: () => void; on
       <form method="dialog" className="mt-5! flex flex-col gap-2">
         {won ? (
           <>
-            <button onClick={onUseGold} className="h-12 rounded-full bg-[#d9b64a] text-[15.5px]! font-semibold! text-[#17130a]!">
-              Use Gold template
-            </button>
+            {granted && (
+              <button onClick={onUseGold} className="h-12 rounded-full bg-[#d9b64a] text-[15.5px]! font-semibold! text-[#17130a]!">
+                Use Gold template
+              </button>
+            )}
             <a
               href={share}
               target="_blank"

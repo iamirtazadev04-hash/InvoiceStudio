@@ -1,5 +1,7 @@
-import { useId, type ReactNode } from "react";
+import QRCode from "qrcode";
+import { useId, useSyncExternalStore, type ReactNode } from "react";
 import "./landing-xd.css"; // Aclonica and Archivo @font-face
+import { shareUrl } from "./shareLink";
 
 /*
  * The five hero invoices in React + Tailwind. Same 400 x 566 coordinates, colours and type as the
@@ -18,6 +20,7 @@ type Props = {
   currency?: string;
   paid?: boolean;
   logo?: string;
+  col?: string; // brand colour, carried along in the QR link
   className?: string;
 };
 
@@ -34,6 +37,23 @@ const THEMES = {
 const BODY = "font-[Archivo,Arial,sans-serif]";
 const DISPLAY = "font-[Aclonica,Georgia,serif]";
 const END = "[text-anchor:end]";
+
+/* every sheet on the page draws the same few codes, so each is worked out once */
+const codes = new Map<string, { size: number; path: string }>();
+function qrCode(text: string) {
+  let code = codes.get(text);
+  if (!code) {
+    const { modules } = QRCode.create(text, { errorCorrectionLevel: "L" });
+    let path = "";
+    for (let y = 0; y < modules.size; y++) {
+      for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) path += `M${x} ${y}h1v1h-1z`;
+    }
+    if (codes.size > 40) codes.clear();
+    codes.set(text, (code = { size: modules.size, path }));
+  }
+  return code;
+}
+const noSubscribe = () => () => {};
 
 function Art({ variant, h, id }: { variant: InvoiceVariant; h: number; id: string }): ReactNode {
   switch (variant) {
@@ -126,6 +146,7 @@ export default function InvoicePaper({
   currency = "USD",
   paid = false,
   logo,
+  col,
   className = "",
 }: Props) {
   const id = useId();
@@ -143,6 +164,22 @@ export default function InvoicePaper({
   const rowsY = tableY + 24;
   const sumY = rowsY + rowH * items.length + 20;
   const totalY = sumY + 29;
+
+  // the address only exists in the browser, so the server leaves the code out
+  const online = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const url = online
+    ? shareUrl({ v: Math.max(0, ["sunset", "indigo", "lime", "rose", "teal"].indexOf(variant)), b: brand, c: client, cur: currency, tax: taxRate, due, items, col })
+    : undefined;
+  const code = url ? qrCode(url) : undefined;
+  // "Scan to pay" panel: stacked where there is room, side by side under a long list of items
+  const pay =
+    items.length > 3
+      ? { panel: [196, 476, 180, 62], card: [201, 480, 54], title: [315, 497], button: [263, 506, 104] }
+      : { panel: [236, 432, 140, 104], card: [277, 451, 56], title: [306, 445], button: [244, 511, 124] };
+  // the system takes online payments through Safepay, which handles PKR and USD only (backend safepay.ts)
+  const safepay = currency === "PKR" || currency === "USD";
+  // the PAID stamp sits in the clear space under the total, smaller under a long list
+  const stamp = { y: (totalY + 38 + 544) / 2, scale: items.length > 3 ? 0.3 : 0.4 };
 
   return (
     <svg
@@ -206,10 +243,10 @@ export default function InvoicePaper({
         <text x="358" y={totalY + 25.5} className={`text-[19px] font-bold ${END} ${t.totalText}`}>{money(subtotal + tax)}</text>
 
         {paid && (
-          <g transform={`translate(120 ${h + 215 + rowH * items.length}) rotate(-12.6)`}>
+          <g transform={`translate(112 ${stamp.y}) rotate(-12.6)`}>
             {/* --sa / --ss let the landing page animate the stamp landing */}
             <g className="opacity-(--sa,1) [scale:var(--ss,1)]">
-            <g transform="scale(.4) translate(-190 -95)">
+            <g transform={`scale(${stamp.scale}) translate(-190 -95)`}>
             <rect x="14" y="14" width="352" height="162" rx="26" className={`fill-none stroke-[15] ${t.stamp}`} />
             <text x="190" y="137" className={`text-[118px] font-bold [text-anchor:middle] ${t.accent}`}>PAID</text>
             </g>
@@ -217,8 +254,30 @@ export default function InvoicePaper({
           </g>
         )}
 
-        <text x="26" y="548" className={`text-[8.5px] ${t.soft}`}>Pay within 14 days by bank transfer.</text>
-        <text x="374" y="548" className={`text-[8.5px] ${END} ${t.soft}`}>We appreciate your business.</text>
+        {code && (
+          <>
+            {/* scanning, or the button in the PDF, opens this invoice online; taking the payment is not built */}
+            <rect x={pay.panel[0]} y={pay.panel[1]} width={pay.panel[2]} height={pay.panel[3]} rx="10" className={t.band} />
+            <text x={pay.title[0]} y={pay.title[1]} className={`text-[10.5px] font-bold [text-anchor:middle] ${t.bandText}`}>Scan to Pay</text>
+            {[-52, 36].map((dx) => (
+              <rect key={dx} x={pay.title[0] + dx} y={pay.title[1] - 4} width="16" height="1" className={`opacity-60 ${t.bandText}`} />
+            ))}
+            <rect x={pay.card[0]} y={pay.card[1]} width={pay.card[2]} height={pay.card[2]} rx="7" className="fill-white" />
+            <path d={code.path} transform={`translate(${pay.card[0] + 4} ${pay.card[1] + 4}) scale(${(pay.card[2] - 8) / code.size})`} shapeRendering="crispEdges" className="fill-black" />
+            <g data-pay={url}>
+              <rect x={pay.button[0]} y={pay.button[1]} width={pay.button[2]} height="20" rx="6" className={t.total} />
+              <g transform={`translate(${pay.button[0] + pay.button[2] / 2 - (safepay ? 45 : 50)} ${pay.button[1] + 6})`}>
+                <rect width="11" height="8" rx="1.5" className={t.totalText} />
+                <rect y="2" width="11" height="1.6" className={t.total} />
+                <rect x="2" y="5.2" width="3.5" height="1.2" className={t.total} />
+              </g>
+              <text x={pay.button[0] + pay.button[2] / 2 + 8} y={pay.button[1] + 13.5} className={`text-[9.5px] font-semibold [text-anchor:middle] ${t.totalText}`}>{safepay ? "Pay with Safepay" : "Pay by bank transfer"}</text>
+            </g>
+          </>
+        )}
+
+        <text x="26" y="554" className={`text-[8.5px] ${t.soft}`}>Pay within 14 days by bank transfer.</text>
+        <text x="374" y="554" className={`text-[8.5px] ${END} ${t.soft}`}>We appreciate your business.</text>
       </g>
     </svg>
   );

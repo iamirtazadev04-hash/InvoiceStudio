@@ -42,6 +42,8 @@ body.xd-dragging,body.xd-dragging *{cursor:grabbing!important;user-select:none;-
 .xd :is(a,button):focus-visible{outline:3px solid var(--bronze);outline-offset:3px}
 .xd .form :is(input,select):focus,
 .xd .form :is(input,select):focus-visible{outline:2.5px solid var(--theme,#2a3b8f);outline-offset:0;border-color:transparent}
+/* selected text follows the theme colour, not the app-wide orange from styles/flavors.css */
+.xd ::selection{background:color-mix(in srgb,var(--theme,#2a3b8f) 28%,#fff);color:#1c1916}
 .xd .form :is(input,select):not(:focus){border-color:color-mix(in srgb,var(--theme,#2a3b8f) 38%,#fff)}
 .xd .make input:focus-visible{outline:0}
 

@@ -8,6 +8,7 @@ import { initLanding, type InvoiceData } from "./engine";
 import { mainColor } from "./brand";
 import SpeedTimer from "./SpeedTimer";
 import FooterXD from "./FooterXD";
+import HeroBits from "./HeroBits";
 import InvoicePaper, { type InvoiceVariant } from "./InvoicePaper";
 
 /*
@@ -42,21 +43,35 @@ export default function LandingPage() {
   const [cards, setCards] = useState<HTMLElement[]>([]);
   const [design, setDesign] = useState(0);
   const [logo, setLogo] = useState<string>();
-  const [unlocked, setUnlocked] = useState(false); // the Gold prize, remembered on this device
+  const [unlocked, setUnlocked] = useState(false); // the Gold prize: one saved PDF per browser
   const [gold, setGold] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage only exists after mount
-    if (localStorage.getItem("xd-gold")) setUnlocked(true);
+    if (localStorage.getItem("xd-gold") === "1") setUnlocked(true);
   }, []);
 
   useEffect(() => {
     host.current?.dispatchEvent(new CustomEvent("xd-gold", { detail: gold }));
   }, [gold]);
 
+  // the engine reports the PDF that used up the prize
+  useEffect(() => {
+    const element = host.current;
+    const spend = () => {
+      localStorage.setItem("xd-gold", "used");
+      setUnlocked(false);
+      setGold(false);
+    };
+    element?.addEventListener("xd-gold-used", spend);
+    return () => element?.removeEventListener("xd-gold-used", spend);
+  }, []);
+
   const unlockGold = () => {
+    if (localStorage.getItem("xd-gold") === "used") return false;
     localStorage.setItem("xd-gold", "1");
     setUnlocked(true);
+    return true;
   };
 
   const applyLogo = (brand: { logo: string; color: string } | null) => {
@@ -111,7 +126,7 @@ export default function LandingPage() {
       {/* ---------- nav ---------- */}
       <header
         id="nav"
-        className="group/nav [zoom:var(--z,1)] pointer-events-none fixed inset-x-0 top-0 z-50 flex h-[calc(94*var(--n))] min-h-[66px] items-center justify-between pr-[calc(37*var(--n))] pl-[calc(42*var(--n))] transition-colors duration-[400ms] *:pointer-events-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-[26px] before:-z-1 before:bg-[linear-gradient(var(--cream)_55%,rgba(241,236,230,0))] before:opacity-0 before:transition-opacity before:duration-[400ms] before:content-[''] data-[theme=dark]:text-(--cream) data-[theme=dark]:before:bg-[linear-gradient(var(--dark)_45%,rgba(26,23,20,0))] data-[theme=dark]:before:opacity-100 data-[theme=light]:before:opacity-100 max-[819.98px]:h-16 max-[819.98px]:min-h-16 max-[819.98px]:pr-3.5 max-[819.98px]:pl-[18px]"
+        className="group/nav [zoom:var(--z,1)] pointer-events-none fixed inset-x-0 top-0 z-50 flex h-[calc(58*var(--n))] min-h-[54px] items-center justify-between pr-[calc(37*var(--n))] pl-[calc(42*var(--n))] transition-colors duration-[400ms] *:pointer-events-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-0 before:-z-1 before:border-b before:border-white/20 before:bg-[rgba(241,236,230,.24)] before:backdrop-blur-[16px] before:opacity-100 before:transition-[background-color,opacity] before:duration-[400ms] before:content-[''] data-[theme=dark]:text-(--cream) data-[theme=dark]:before:border-white/10 data-[theme=dark]:before:bg-[rgba(26,23,20,.28)] max-[819.98px]:h-[52px] max-[819.98px]:min-h-[52px] max-[819.98px]:pr-3.5 max-[819.98px]:pl-[18px]"
       >
         <a
           className="absolute top-1/2 left-[calc(42*var(--n))] flex -translate-y-1/2 items-center gap-2.5 whitespace-nowrap [font:400_26px/1_var(--display)]! max-[819.98px]:left-[18px]"
@@ -145,27 +160,17 @@ export default function LandingPage() {
         </nav>
 
         <div className="ml-auto flex items-center gap-[9px]">
-          <a
-            id="tray"
-            href="#range"
-            aria-label="Invoices made: 0"
-            className="relative grid h-[39px] w-[46px] place-items-center rounded-full border-[1.5px] border-current"
+          <Link
+            href="/login"
+            className="grid h-[39px] place-items-center rounded-full border border-current px-5 text-[14.5px]! font-semibold! text-current transition-[transform,background-color,color] duration-250 ease-(--ease) hover:bg-white/15 hover:[transform:scale(1.05)] max-[819.98px]:px-3 max-[819.98px]:text-[13px]!"
           >
-            <svg viewBox="0 0 24 24" className={`h-[19px] w-[19px] stroke-[1.8] ${SVG_LINE}`}>
-              <path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z" />
-            </svg>
-            <b
-              id="badge"
-              className="absolute -top-[7px] -right-[5px] grid h-5 min-w-5 scale-0 place-items-center rounded-[10px] bg-(--ink) px-[5px] text-[11.5px] font-bold text-white transition-transform duration-[350ms] ease-[cubic-bezier(.3,1.6,.5,1)] group-data-[theme=dark]/nav:bg-(--gold) group-data-[theme=dark]/nav:text-(--ink) data-[on]:scale-100"
-            >
-              0
-            </b>
-          </a>
+            Log in
+          </Link>
           <Link
             href="/signup"
-            className="grid h-[39px] place-items-center rounded-full bg-(--ink) px-5 text-[14.5px]! font-semibold! text-white! transition-[transform,background-color,color] duration-250 ease-(--ease) group-data-[theme=dark]/nav:bg-(--gold) group-data-[theme=dark]/nav:text-(--ink)! hover:[transform:scale(1.05)]"
+            className="grid h-[39px] place-items-center rounded-full bg-(--ink) px-5 text-[14.5px]! font-semibold! text-white! transition-[transform,background-color,color] duration-250 ease-(--ease) group-data-[theme=dark]/nav:bg-(--gold) group-data-[theme=dark]/nav:text-(--ink)! hover:[transform:scale(1.05)] max-[819.98px]:px-3 max-[819.98px]:text-[13px]!"
           >
-            Get Started
+            Sign up
           </Link>
         </div>
       </header>
@@ -174,6 +179,7 @@ export default function LandingPage() {
         {/* ---------- 1 hero ---------- */}
         <section id="flavors" className="relative h-svh min-h-[300px] overflow-hidden bg-(--flav)">
           <div id="arc" className="arc absolute inset-0 cursor-grab touch-pan-y" />
+          <HeroBits />
           <p
             id="title"
             aria-live="polite"
@@ -230,11 +236,11 @@ export default function LandingPage() {
         <section id="inside" aria-label="Inside every invoice" className="h-[480vh] bg-(--flav)">
           <div className="sticky top-0 h-svh overflow-hidden">
             <div id="dark" className="absolute inset-0 bg-[#1a0f08] opacity-0" />
-            <div className="absolute top-1/2 left-1/2 h-[900px] w-[1440px] [transform:translate(-50%,-50%)_scale(var(--k,1))] max-[819.98px]:h-[780px] max-[819.98px]:w-[390px]">
+            <div className="[--out:max(0px,calc((100vw/var(--k,1)_-_1440px)/2))] absolute top-1/2 left-1/2 h-[900px] w-[1440px] [transform:translate(-50%,-50%)_scale(var(--k,1))] max-[819.98px]:h-[780px] max-[819.98px]:w-[390px]">
               <div
                 id="num"
                 aria-hidden="true"
-                className={`${DISP} absolute top-[235px] left-[985px] w-[420px] text-center text-[330px] leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(255,255,255,.95)] max-[819.98px]:hidden`}
+                className={`${DISP} absolute top-[235px] right-[calc(40px_-_var(--out))] whitespace-nowrap text-[330px] leading-none text-transparent [-webkit-text-stroke:1.8px_rgba(255,255,255,.95)] max-[819.98px]:hidden`}
               >
                 01
               </div>
@@ -249,19 +255,19 @@ export default function LandingPage() {
         <div id="inFront" className="pointer-events-none invisible fixed top-0 left-0 z-3 h-svh w-screen overflow-hidden">
           <div
             id="fr"
-            className="absolute top-1/2 left-1/2 h-[900px] w-[1440px] [transform:translate(-50%,-50%)_scale(var(--k,1))] max-[819.98px]:h-[780px] max-[819.98px]:w-[390px]"
+            className="[--out:max(0px,calc((100vw/var(--k,1)_-_1440px)/2))] absolute top-1/2 left-1/2 h-[900px] w-[1440px] [transform:translate(-50%,-50%)_scale(var(--k,1))] max-[819.98px]:h-[780px] max-[819.98px]:w-[390px]"
           >
             <h2
               id="head"
-              className={`${DISP} absolute top-[262px] left-[52px] text-[80px] leading-[1.04] whitespace-nowrap text-(--ink) max-[819.98px]:top-[86px] max-[819.98px]:left-[22px] max-[819.98px]:text-[44px]`}
+              className={`${DISP} absolute top-[262px] left-[calc(52px_-_var(--out))] text-[80px] leading-[1.04] whitespace-nowrap text-(--ink) max-[819.98px]:top-[86px] max-[819.98px]:left-[22px] max-[819.98px]:text-[44px]`}
             />
             <p
               id="cap"
-              className="absolute top-[452px] left-[54px] w-[380px] text-[21px] leading-[1.45] font-medium max-[819.98px]:top-[184px] max-[819.98px]:right-[22px] max-[819.98px]:left-[22px] max-[819.98px]:w-auto max-[819.98px]:text-[16.5px]"
+              className="absolute top-[452px] left-[calc(54px_-_var(--out))] w-[380px] text-[21px] leading-[1.45] font-medium max-[819.98px]:top-[184px] max-[819.98px]:right-[22px] max-[819.98px]:left-[22px] max-[819.98px]:w-auto max-[819.98px]:text-[16.5px]"
             />
             <div
               id="icons"
-              className="absolute top-[556px] left-[52px] flex gap-2.5 max-[819.98px]:top-[650px] max-[819.98px]:right-0 max-[819.98px]:left-0 max-[819.98px]:justify-center [@media(max-height:620px)_and_(max-width:819.98px)]:top-[616px]"
+              className="absolute top-[556px] left-[calc(52px_-_var(--out))] flex gap-2.5 max-[819.98px]:top-[650px] max-[819.98px]:right-0 max-[819.98px]:left-0 max-[819.98px]:justify-center [@media(max-height:620px)_and_(max-width:819.98px)]:top-[616px]"
             >
               {[
                 ["Type it once", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"],

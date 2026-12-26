@@ -51,7 +51,10 @@ export default function FooterXD() {
   return (
     <footer className="col-[1/-1] grid grid-cols-[minmax(0,2.4fr)_repeat(3,minmax(0,1fr))] gap-8 border-t border-white/14 pt-10 pb-6 text-[#cfc4b4] max-[819.98px]:mt-10 max-[819.98px]:grid-cols-2 max-[819.98px]:px-1.5">
       <div className="max-[819.98px]:col-span-2">
-        <p className="font-(family-name:--display) text-[30px] leading-tight text-(--cream)">Invoice Studio</p>
+        <p className="flex items-center gap-2.5 font-(family-name:--display) text-[30px] leading-tight text-(--cream)">
+          <i aria-hidden="true" className="xd-mark block h-[25px] w-[36px] shrink-0 bg-current" />
+          <span>Invoice XD</span>
+        </p>
         <p className="mt-4! text-[14.5px] leading-relaxed">
           Simple invoicing. Smarter sending.
           <br />
@@ -59,8 +62,8 @@ export default function FooterXD() {
           <br className="max-[819.98px]:hidden" /> send them wherever your clients are.
         </p>
         <form onSubmit={submit} noValidate aria-label="Email signup" className="mt-6! max-w-[320px]">
-          <div className="flex items-center gap-2.5 border-b border-white/30 pb-2 focus-within:border-(--cream)">
-            <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 bg-current" style={{ mask: "url(/figma/footer-email.svg) center / contain no-repeat" }} />
+          <div className="flex items-center gap-3 border-b border-white/80 pb-[11px] text-white focus-within:border-white">
+            <span aria-hidden="true" className="h-4 w-4 shrink-0 bg-current" style={{ mask: "url(/figma/footer-email.svg) center / contain no-repeat" }} />
             <input
               type="email"
               value={email}
@@ -71,14 +74,16 @@ export default function FooterXD() {
               placeholder="Enter your email"
               aria-label="Email address for product updates"
               aria-invalid={Boolean(error)}
-              className="min-w-0 flex-1 border-0! bg-transparent p-0! text-[15px] text-(--cream) outline-none placeholder:text-[#cfc4b4]"
+              className="min-w-0 flex-1 border-0! bg-transparent p-0! text-[16px] text-white outline-none placeholder:text-white"
             />
             <button
               type="submit"
               aria-label="Continue to signup"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-(--cream) text-[18px]! text-(--ink)! [transition:transform_.25s_var(--ease)] hover:[transform:translateX(3px)]"
+              className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-white text-(--ink)! [transition:transform_.25s_var(--ease)] hover:[transform:translateX(3px)]"
             >
-              →
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none">
+                <path d="M4 12h16m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           </div>
           {error && (

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { backdrop, paperVars, recolor } from './brand';
-import { savePdf } from './savePdf';
+import { downloadPaperPdf, paperPdfFile } from './paperPdf';
+import { shareUrl } from './shareLink';
 /*
  * Landing page engine, ported from the original standalone landing script.
  *
@@ -13,7 +14,7 @@ import { savePdf } from './savePdf';
  *
  * @ts-nocheck: the code is dense untyped DOM + WebGL and was moved over as it was written.
  */
-export type InvoiceData = { brand: string; client: string; currency: string; taxRate: number; due: string; logo?: string; items: [string, number, number][] };
+export type InvoiceData = { col?: string; brand: string; client: string; currency: string; taxRate: number; due: string; logo?: string; items: [string, number, number][] };
 type Hooks = { onData: (data: InvoiceData) => void; onCards: (holders: HTMLElement[]) => void; onDesign: (design: number) => void };
 
 export type Brand = { logo: string; color: string } | null;
@@ -70,7 +71,6 @@ function back(cv,i,W){var t=F[i],c=cv.getContext('2d'),A='Aclonica, Georgia, ser
   tx(c,'Invoice facts',44,76,40,400,'#1c1916','left',312,A);tx(c,'Serving size: 1 client, 1 page',44,98,12.5,500,'#5c554c');c.fillStyle='#1c1916';c.fillRect(44,110,312,9);
   var y=119;[['Setup time','60 seconds',1],['Totals','Automatic',1],['Tax','Automatic'],['Format','A4 PDF'],['Sends by','WhatsApp, email'],['Signup needed','None'],['Price','Free',1]].forEach(function(r){tx(c,r[0],44,y+24,r[2]?17:15.5,r[2]?700:500,'#1c1916');tx(c,r[1],356,y+24,r[2]?17:15.5,700,'#1c1916','right');y+=35;c.fillStyle='#d9cfc0';c.fillRect(44,y,312,1)});
   c.fillStyle='#1c1916';c.fillRect(44,y,312,5);tx(c,'Ingredients',44,y+29,12.5,700,'#1c1916');tx(c,'Your name, your client, your prices.',44,y+46,12.5,500,'#5c554c');tx(c,'No spreadsheets added.',44,y+62,12.5,500,'#5c554c');
-  var x=44,k=i*7+3;c.fillStyle='#1c1916';while(x<222){k=(k*37+11)%101;var w=1+k%4;c.fillRect(x,466,w,42);x+=w+1.5+k%3}tx(c,'0 042 2026 '+(i+1),44,522,10,500,'#1c1916');
   if(logo.width){var o=document.createElement('canvas');o.width=260;o.height=170;var q=o.getContext('2d');q.drawImage(logo,0,0,260,170);q.globalCompositeOperation='source-in';q.fillStyle=t.sw;q.fillRect(0,0,260,170);c.drawImage(o,268,458,90,59)}}
 /* PDF: real text, so it prints as vectors */
 function paper(i){var t=F[i],p=el('div','pp p-'+(gold?'gold':t.id)),s=sums(),h=el('div','hd'),art=el('i','art');
@@ -102,10 +102,10 @@ F.forEach(function(f){f.cv=hex(f.c)});
 function drawShadow(s){var o=.5*s.op*s.sh;if(o<.01)return;var p=P.shadow,w=s.h/1.415;gl.useProgram(p.p);gl.bindBuffer(gl.ARRAY_BUFFER,P.qb);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.uniform2f(p.V,vw,vh);gl.uniform1f(p.D,D);
   gl.uniform3f(p.pos,s.x-vw/2,vh/2-s.y-.07*s.h,s.z-.2*s.h);gl.uniform2f(p.S,w*1.5*Math.max(.25,Math.abs(Math.cos(s.ry*Math.PI/180))),s.h*1.3);gl.uniform1f(p.rz,-s.rz*Math.PI/180);gl.uniform1f(p.op,o);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
 /* same maths as the old WebGL sheets: perspective D from the viewport centre, y pointing down */
-function place(list){var used=[];list.forEach(function(q,z){var s=q.s;if(s.op<.01)return;var n=mod(q.j,slots.length),e=slots[n],st=e.style,W=H0*400/566,k=s.h/H0;used[n]=true;
+function place(list){var used=[],lift=calm?0:clamp(1-scrollY/(vh*.3)); /* idle float: fades out as soon as the page is scrolled */list.forEach(function(q,z){var s=q.s;if(s.op<.01)return;var n=mod(q.j,slots.length),e=slots[n],st=e.style,W=H0*400/566,k=s.h/H0;used[n]=true;var y=s.y+Math.sin(now/850+n*1.7)*s.h*.025*lift;
   st.visibility='visible';st.zIndex=z+1;
   var flat=Math.abs(s.ry%360)<.05&&Math.abs(s.rx)<.05&&Math.abs(s.z)<.5;
-  st.transform=flat?'translate('+(s.x-W/2)+'px,'+(s.y-H0/2)+'px) rotate('+s.rz+'deg) scale('+k*(s.sx||1)+','+k*(s.sy||1)+')':'translate3d('+(s.x-W/2)+'px,'+(s.y-H0/2)+'px,'+s.z+'px) rotateZ('+s.rz+'deg) rotateY('+s.ry+'deg) rotateX('+-s.rx+'deg) scale('+k*(s.sx||1)+','+k*(s.sy||1)+')';
+  st.transform=flat?'translate('+(s.x-W/2)+'px,'+(y-H0/2)+'px) rotate('+s.rz+'deg) scale('+k*(s.sx||1)+','+k*(s.sy||1)+')':'translate3d('+(s.x-W/2)+'px,'+(y-H0/2)+'px,'+s.z+'px) rotateZ('+s.rz+'deg) rotateY('+s.ry+'deg) rotateX('+-s.rx+'deg) scale('+k*(s.sx||1)+','+k*(s.sy||1)+')';
   st.setProperty('--op',s.op);st.setProperty('--sa',s.sa||0);st.setProperty('--ss',s.ss||1);
   var p=s.pr==null?1:s.pr,hy=(F[n%N].hh+36)/PH;st.setProperty('--print',(hy+(1-hy)*p)*100+'%');st.setProperty('--printing',p<1?1:0)});
   slots.forEach(function(e,n){if(!used[n])e.style.visibility='hidden'})}
@@ -180,11 +180,14 @@ on(window,'keydown',function(e){if(/INPUT|SELECT/.test(e.target.tagName)||scroll
 var head=$('head'),cap=$('cap'),num=$('num'),step=-1,ang=0,flip=null,icons=$('icons').children;
 var ST=[[['Type','it once'],'Client, items, prices. Totals and tax add themselves up.',0],[['Read','the back'],'Every fact about it, printed like a snack label.',180],[['Sent.','Then paid.'],'One tap to WhatsApp or email. The client gets a clean page.',360],[null,'Print-ready PDF, no signup, in the look you picked.',720]];
 function setHead(s){var l=ST[s][0]||F[sel()].n;head.replaceChildren(l[0],el('br'),l[1])}
-function setStep(s,first){if(s===step)return;var back2=step;step=s;[].forEach.call(icons,function(b,i){b.toggleAttribute('data-act',i===s)});var to=ST[s][2],go=function(){};
+function setStep(s,first){if(s===step)return;var back2=step;step=s;host.dataset.step=s;[].forEach.call(icons,function(b,i){b.toggleAttribute('data-act',i===s)});var to=ST[s][2],go=function(){};
   if(first||calm){ang=to;flip=null;setHead(s);cap.textContent=ST[s][1];num.textContent='0'+(s+1);return}
   var dd=720*clamp(Math.abs(to-ang)/180,.5,2);flip={a:ang,b:to,t0:now,d:dd};clearTimeout(setStep.t);
-  setStep.t=setTimeout(function(){swap(head,function(){setHead(step)},220,460);swap(num,function(){num.textContent='0'+(step+1)},220,460);swap(cap,function(){cap.textContent=ST[step][1]},220,460)},120);if(s===2)stamp2=now+dd*.9}
-var stamp2=1e12;
+  setStep.t=setTimeout(function(){swap(head,function(){setHead(step)},220,460);swap(num,function(){num.textContent='0'+(step+1)},220,460);swap(cap,function(){cap.textContent=ST[step][1]},220,460)},120)}
+var stamp2=1e12; /* PAID is stamped once the demo payment is made */
+var payNext;on(host,'xd-pay',function(e){stamp2=e.detail?performance.now():1e12;clearTimeout(payNext);
+  /* let the stamp land, then carry on to the next step without any scrolling */
+  if(e.detail)payNext=setTimeout(function(){if(!dead&&step===2)icons[3].click()},1400)});
 [].forEach.call(icons,function(b,i){b.onclick=function(){var r=$('inside').getBoundingClientRect();glideTo(scrollY+r.top+(r.height-vh)*(.19*i+.095))}});
 var pcs=[],seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
 for(var i=0;i<20;i++){var e=el('div',C.pc);e.innerHTML=BITS[Math.floor(rnd()*5)];$('storm').append(e);pcs.push({e:e,a:i/20*6.283*3+rnd()*1.2,ph:i/20+rnd()*.03,sp:(rnd()*2-1)*360,f:.7+rnd()*.7,o:false})}
@@ -200,8 +203,8 @@ F.forEach(function(f,i){var b=el('button',C.sw);b.type='button';b.style.backgrou
 
 /* ---------- the user's data goes to React, which renders every invoice ---------- */
 var live=$('live');
-function redraw(){hooks.onData({logo:d.mark,brand:d.z,client:d.c,currency:d.cur,taxRate:+d.tax||0,due:due,items:d.items.map(function(r){return[r[0]||'Item',+r[1]||0,+r[2]||0]})});links()}
-function links(){var m='Invoice INV-0042 from '+d.z+' to '+d.c+'\n'+d.items.map(function(i){return(i[0]||'Item')+': '+money(i[1]*i[2])}).join('\n')+'\nTotal due: '+money(sums().t)+'\nDue: '+due;$('wa').href='https://wa.me/?text='+encodeURIComponent(m);$('mail').href='mailto:?subject='+encodeURIComponent('Invoice INV-0042 from '+d.z)+'&body='+encodeURIComponent(m)}
+function redraw(){hooks.onData({col:brandColor||undefined,logo:d.mark,brand:d.z,client:d.c,currency:d.cur,taxRate:+d.tax||0,due:due,items:d.items.map(function(r){return[r[0]||'Item',+r[1]||0,+r[2]||0]})});links()}
+function links(){var url=shareUrl({v:sel(),b:d.z,c:d.c,cur:d.cur,tax:+d.tax||0,due:due,items:d.items.map(function(r){return[r[0]||'Item',+r[1]||0,+r[2]||0]}),col:brandColor||undefined});var m='Invoice INV-0042 from '+d.z+' to '+d.c+'\n'+d.items.map(function(i){return(i[0]||'Item')+': '+money(i[1]*i[2])}).join('\n')+'\nTotal due: '+money(sums().t)+'\nDue: '+due+'\n\nView and download PDF:\n'+url;$('wa').href='https://wa.me/?text='+encodeURIComponent(m);$('mail').href='mailto:?subject='+encodeURIComponent('Invoice INV-0042 from '+d.z)+'&body='+encodeURIComponent(m)}
 
 /* ---------- maker ---------- */
 var biz=$('biz'),fz=$('fz');
@@ -210,7 +213,7 @@ biz.oninput=function(){touched=now+4000;name(biz.value,biz)};biz.onfocus=functio
 $('make').onsubmit=function(e){e.preventDefault();biz.blur();toMaker()};
 /* "Make mine" travels at one steady pace (1.6s per screen height, soft start and stop), so every step on the way can be seen */
 function cruise(q){var a=.08,n=2*a*(1-a);return q<a?q*q/n:q>1-a?1-(1-q)*(1-q)/n:(q-a/2)/(1-a)}
-function toMaker(){var r=$('range').getBoundingClientRect();glideTo(scrollY+r.top);if(tour){tour.d=Math.max(900,Math.abs(tour.b-tour.a)/vh*1600);tour.ease=cruise}}
+function toMaker(){travel(scrollY+$('range').getBoundingClientRect().top)}
 $('fc').value=d.c;$('ftax').value=d.tax;
 $('fc').oninput=function(){d.c=this.value.trim()||'Your client';redraw()};$('fcur').onchange=function(){d.cur=this.value;redraw()};$('ftax').oninput=function(){d.tax=Math.max(0,+this.value||0);redraw()};$('form').onsubmit=function(e){e.preventDefault()};
 function rows(){$('items').replaceChildren.apply($('items'),d.items.map(function(it,n){var r=el('div',C.it);[['text','Description'],['number','Quantity'],['number','Price']].forEach(function(q,j){var i=el('input',C.inp);i.type=q[0];i.value=it[j];i.setAttribute('aria-label',q[1]+', line '+(n+1));if(j){i.min=0;i.step='any';i.inputMode='decimal'}else i.maxLength=40;i.oninput=function(){it[j]=i.value;redraw()};r.append(i)});
@@ -218,8 +221,8 @@ function rows(){$('items').replaceChildren.apply($('items'),d.items.map(function
 $('add').onclick=function(){d.items.push(['',1,0]);rows();redraw();$('items').lastChild.querySelector('input').focus()};
 /* sending: the page folds into a paper plane and flies into the tray in the nav */
 var made=0,flying=false;
-function landed(){made++;$('badge').textContent=made;$('badge').setAttribute('data-on','');$('tray').setAttribute('aria-label','Invoices made: '+made);if(!calm)$('tray').animate([{scale:1},{scale:1.35},{scale:1}],{duration:380,easing:'ease-out'})}
-function fly(after){if(calm||flying){if(!flying)landed();after&&after();return}flying=true;var b=$('sheet').getBoundingClientRect(),t=$('tray').getBoundingClientRect(),x=b.left+b.width/2,y=clamp(b.top+b.height/2,90,vh-90),X=t.left+t.width/2,Y=t.top+t.height/2,f=F[sel()];
+function landed(){if(!$('tray'))return;made++;$('badge').textContent=made;$('badge').setAttribute('data-on','');$('tray').setAttribute('aria-label','Invoices made: '+made);if(!calm)$('tray').animate([{scale:1},{scale:1.35},{scale:1}],{duration:380,easing:'ease-out'})}
+function fly(after){if(calm||flying){if(!flying)landed();after&&after();return}flying=true;var b=$('sheet').getBoundingClientRect(),t=$('tray')?$('tray').getBoundingClientRect():{left:vw-60,top:20,width:36,height:36},x=b.left+b.width/2,y=clamp(b.top+b.height/2,90,vh-90),X=t.left+t.width/2,Y=t.top+t.height/2,f=F[sel()];
   var a=live.animate([{transform:'none',opacity:1},{transform:'perspective(1200px) rotateX(58deg) rotateZ(-24deg) scale(.6)',opacity:1,offset:.6},{transform:'perspective(1200px) rotateX(74deg) rotateZ(-40deg) scale(.2)',opacity:0}],{duration:600,easing:'cubic-bezier(.6,0,.8,.6)',fill:'forwards'});
   var p=el('div',C.fly);p.innerHTML='<svg viewBox="0 0 150 110"><path d="M4 58 146 4 62 72z" fill="#fff"/><path d="M146 4 62 72l8 34z" fill="'+f.sw+'"/><path d="M62 72l8 34 14-22z" fill="'+f.ac+'"/><path d="M146 4 62 72l40 26z" fill="#efe6d8"/></svg>';body.append(p);
   var T=function(a,c,r,s){return'translate('+(a-65)+'px,'+(c-48)+'px) rotate('+r+'deg) scale('+s+')'};
@@ -238,17 +241,40 @@ function setBrand(b){brandColor=b?b.color:null;d.mark=b?b.logo:undefined;
   rev=null;flav(Math.max(0,shown));redraw()}
 on(host,'xd-brand',function(e){setBrand(e.detail)});
 
-$('pdf').onclick=function(){var i=sel();savePdf($('print'),function(){$('print').replaceChildren(paper(i))},'Invoice-INV-0042-'+d.z+'.pdf').then(function(ok){if(ok)fly()},function(){$('print').replaceChildren(paper(i));print()})};
-$('wa').onclick=$('mail').onclick=function(){fly()};
+var saving=false; /* one save at a time, so the one-time Gold sheet cannot be saved twice */
+$('pdf').onclick=function(){if(saving)return;saving=true;var i=sel(),used=gold;
+  function spend(){if(used)host.dispatchEvent(new CustomEvent('xd-gold-used'))}
+  downloadPaperPdf(live.querySelector('svg'),'Invoice-INV-0042-'+d.z+'.pdf').then(function(){spend();fly()},
+    function(){$('print').replaceChildren(paper(i));print();spend()}).finally(function(){saving=false})};
+$('mail').onclick=function(){fly()};
+/* WhatsApp: the PDF itself, through the share sheet. Where the browser cannot share files, the chat link opens
+   with the message and the invoice link, and the PDF is downloaded so it can be attached. */
+$('wa').onclick=function(e){
+  var name='Invoice-INV-0042-'+d.z+'.pdf',svg=live.querySelector('svg'),used=gold;
+  function sent(){if(used)host.dispatchEvent(new CustomEvent('xd-gold-used'));fly()}
+  var files=!!(navigator.canShare&&navigator.canShare({files:[new File([''],'i.pdf',{type:'application/pdf'})]}));
+  if(!files){downloadPaperPdf(svg,name).then(sent,function(){fly()});return}
+  e.preventDefault();if(saving)return;saving=true;
+  var link=$('wa').href,text=decodeURIComponent(link.split('text=')[1]);
+  paperPdfFile(svg,name).then(function(file){return navigator.share({files:[file],text:text})}).then(sent,
+    function(err){if(err.name!=='AbortError')location.href=link}).finally(function(){saving=false})};
 
 /* ---------- scrolling: the wheel feeds a target, the page glides to it ---------- */
 var sTo=scrollY,sCur=scrollY,gliding=false,tour=null;
 function maxY(){return root.scrollHeight-vh}
 function glideTo(y,dur){y=clamp(y,0,maxY());if(calm){scrollTo(0,y);return}tour={a:scrollY,b:y,t0:now,d:dur||clamp(Math.abs(y-scrollY)*.55,700,1800)};gliding=false}
+/* long journeys travel at one steady pace (soft start and stop), up or down; pace is ms per screen height */
+function travel(y,pace){glideTo(y);if(tour){tour.d=Math.max(900,Math.abs(tour.b-tour.a)/vh*(pace||1600));tour.ease=cruise}}
+/* The "inside" section is pinned: the page scrolls but the screen seems to stand still. A journey that passes
+   through it covers that stretch 3x faster, so it never looks stopped. */
+function brisk(){var r=$('inside').getBoundingClientRect(),a=tour.a,L=Math.abs(tour.b-a),up=tour.b<a,w=1/3,
+  from=r.top+scrollY,to=from+r.height-vh,p0=clamp(up?a-to:from-a,0,L),len=clamp(up?a-from:to-a,0,L)-p0,cost=L-(1-w)*len;
+  if(len<=0)return;tour.d*=cost/L;
+  tour.ease=function(q){var u=cruise(q)*cost;return(u<=p0?u:u<=p0+len*w?p0+(u-p0)/w:u+(1-w)*len)/L}}
 function native(){gliding=false;tour=null}
 on(window,'wheel',function(e){if(e.ctrlKey||calm||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;if(touch)return;e.preventDefault();tour=null;if(!gliding){sTo=sCur=scrollY;gliding=true}sTo=clamp(sTo+e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?vh:1),0,maxY())},{passive:false});
 on(window,'touchstart',native,{passive:true});on(window,'keydown',function(e){if(/^(Page|Home|End|Arrow| |Tab)/.test(e.key))native()});on(window,'pointerdown',function(e){if(e.clientX>=root.clientWidth)native()});
-document.querySelectorAll('a[href^="#"]').forEach(function(a){on(a,'click',function(e){e.preventDefault();var t=document.querySelector(a.getAttribute('href')).getBoundingClientRect().top+scrollY;glideTo(t+(a.hash==='#inside'?2:0))})});
+document.querySelectorAll('a[href^="#"]').forEach(function(a){on(a,'click',function(e){e.preventDefault();var t=document.querySelector(a.getAttribute('href')).getBoundingClientRect().top+scrollY;travel(t+(a.hash==='#inside'?2:0),1000);if(tour)brisk()})});
 
 /* ---------- nav ---------- */
 var nav=$('nav'),pl=$('pill'),as=[].slice.call(pl.querySelectorAll('a')),hl=pl.querySelector('.hl'),secs=['flavors','inside','shop','range'].map($),actN=-1;
@@ -320,15 +346,14 @@ function frame(t){if(dead)return;requestAnimationFrame(frame);var dt=Math.min(t-
       S=lerpS(S,C,IO(p3));if(k>=0&&k<1){var w=Math.sin(k*Math.PI*3)*(1-k);S.sx=1+.07*w;S.sy=1-.08*w}
       if(p4>0){var G=box(sheet);G={x:G.x,y:G.y,h:G.h,rz:0,ry:flat+360,rx:0,z:0,op:1,sh:.5,bx:0,by:0,fl:0};var e4=IO(p4),arcU=Math.sin(Math.PI*e4);S=lerpS(S,G,e4);S.z=arcU*160;S.rz=arcU*-14;S.fl=arcU*.9;S.bx=arcU*.7}
       S.shine=1-Math.max(p3,p4)*.9}
-    if(!calm){var h1=clamp((t-stampAt)/260),st1=t>stampAt&&y<vh*.6&&!tw?1:0,h2=step===2&&t>stamp2&&q2===0&&p1===1?1:0;if(h2){var z2=clamp((t-stamp2)/260);S.sa=z2;S.ss=mix(3,1,SOFT(z2))}else if(st1){S.sa=h1*(1-clamp(p1*3));S.ss=mix(3,1,SOFT(h1))}}
+    if(calm&&step>=2&&stamp2<1e12&&p1===1){S.sa=1;S.ss=1}
+    if(!calm){var h1=clamp((t-stampAt)/260),st1=t>stampAt&&y<vh*.6&&!tw?1:0,h2=step>=2&&t>stamp2&&q2===0&&p1===1?1:0;if(h2){var z2=clamp((t-stamp2)/260);S.sa=z2;S.ss=mix(3,1,SOFT(z2))}else if(st1){S.sa=h1*(1-clamp(p1*3));S.ss=mix(3,1,SOFT(h1))}}
     vis.push({s:S,j:jT})}
   if(gl)for(j=0;j<vis.length;j++)drawShadow(vis[j].s);place(vis);
   if(pr>1&&entered&&t-born>4000){slow=dt>26?slow+1:Math.max(0,slow-2);if(slow>60){slow=0;pr=1;cvs.width=vw;cvs.height=vh}}}
 
 /* ---------- start ---------- */
-[[.10,.21,104,-18,0],[.875,.17,92,22,1],[.055,.60,82,12,3],[.70,.115,74,-10,4],[.235,.865,70,16,2]].forEach(function(b,i){var e=el('div',C.bit);e.innerHTML=BITS[b[4]];var s='calc('+b[2]+'*var(--u))';if(innerWidth<820){if(i===1||i>2)return;s=b[2]*.55+'px'}e.style.cssText='left:'+b[0]*100+'%;top:'+b[1]*100+'%;width:'+s+';height:'+s+';rotate:'+b[3]+'deg';$('flavors').append(e);e._i=i});
 function enter(){if(entered||dead)return;entered=true;born=now;touched=now+1200;
-  document.querySelectorAll('.bit').forEach(function(e){var i=e._i;e.animate([{opacity:0},{opacity:.85}],{duration:900,delay:300+90*i,fill:'forwards'});if(!calm)e.animate([{transform:'none'},{transform:'translate('+(i%2?14:-12)+'px,'+-(22+3*i)+'px) rotate('+(i%2?12:-10)+'deg)'}],{duration:3500+450*i,direction:'alternate',iterations:Infinity,easing:'ease-in-out'})});
   if(calm){change(1);return}
   pos=-3.2;target=0;tw={a:-3.2,b:0,t0:now,d:1900,dir:1,done:false,ease:SOFT}}
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.setAttribute('data-seen','');io.unobserve(e.target)}})},{threshold:.12});io.observe(RS);io.observe(RR);
