@@ -17,7 +17,7 @@ const FloatingBits = memo(function FloatingBits() {
     const side = small ? size * 0.55 + 'px' : `calc(${size}*var(--u))`;
     const style = { left: left * 100 + '%', top: top * 100 + '%', width: side, height: side, rotate: turn + 'deg' };
     return (
-      <div className="bit" data-i={i} key={i} style={style}>
+      <div className="bit blur-none" data-i={i} key={i} style={style}>
         <Bit kind={kind} />
       </div>
     );

@@ -18,6 +18,6 @@ h1{position:absolute;z-index:60;left:max(24px,calc(50% - 680*var(--u)));top:calc
 #auto{position:absolute;z-index:60;right:max(24px,calc(50% - 680*var(--u)));top:calc(50% + 172*var(--u));display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;min-height:44px}
 #auto i{width:28px;height:28px;border:1.6px solid currentColor;border-radius:50%;display:grid;place-items:center}
 #auto svg{width:11px;height:11px;fill:currentColor}
-.bit{position:absolute;z-index:3;filter:blur(1.5px);opacity:0;pointer-events:none}
+.bit{position:absolute;z-index:3;opacity:0;pointer-events:none}
 .bit svg,.pc svg{display:block;width:100%;height:100%}
 

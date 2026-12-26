@@ -38,7 +38,7 @@ var C={
  it:'it mt-[7px] grid grid-cols-[minmax(0,1fr)_62px_98px_30px] gap-[7px] max-[819.98px]:grid-cols-[minmax(0,1fr)_48px_78px_26px] max-[819.98px]:gap-1.5 max-[359.98px]:grid-cols-[minmax(0,1fr)_46px_74px_26px]',
  inp:'h-[42px] w-full rounded-[11px] border border-[#d9cebd] bg-white px-3 text-[15.5px] font-medium text-(--ink) max-[819.98px]:text-base max-[819.98px]:px-[9px]',
  x:'rounded-lg text-[20px]! text-(--muted)! hover:bg-[#f5e3de] hover:text-[#a3322a]!',
- bit:'xd-tmp pointer-events-none absolute z-3 opacity-0 blur-[1.5px] [&_svg]:block [&_svg]:h-full [&_svg]:w-full',
+ bit:'xd-tmp pointer-events-none absolute z-3 opacity-0 blur-none [&_svg]:block [&_svg]:h-full [&_svg]:w-full',
  pc:'invisible absolute top-0 left-0 will-change-transform [&_svg]:block [&_svg]:h-full [&_svg]:w-full',
  fly:'xd-tmp pointer-events-none fixed top-0 left-0 z-70 w-[130px]',
  cf:'xd-tmp pointer-events-none fixed top-0 left-0 z-69 rounded-[2px]'

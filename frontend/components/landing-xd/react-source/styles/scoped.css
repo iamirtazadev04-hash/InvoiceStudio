@@ -74,7 +74,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 .xd-reference #auto{position:absolute;z-index:60;right:max(24px,calc(50% - 680*var(--u)));top:calc(50% + 172*var(--u));display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;min-height:44px}
 .xd-reference #auto i{width:28px;height:28px;border:1.6px solid currentColor;border-radius:50%;display:grid;place-items:center}
 .xd-reference #auto svg{width:11px;height:11px;fill:currentColor}
-.xd-reference .bit{position:absolute;z-index:3;filter:blur(1.5px);opacity:0;pointer-events:none}
+.xd-reference .bit{position:absolute;z-index:3;opacity:0;pointer-events:none}
 .xd-reference .bit svg,.xd-reference .pc svg{display:block;width:100%;height:100%}
 
 
