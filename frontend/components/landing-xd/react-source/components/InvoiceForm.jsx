@@ -77,7 +77,7 @@ export default function InvoiceForm({ form, template, onChange, onTemplate }) {
       <div className="f2">
         <label>
           Your business
-          <input id="fz" maxLength={32} placeholder="Northline Studio" value={form.business} onChange={set('business')} />
+          <input id="fz" maxLength={32} placeholder="Invoice XD" value={form.business} onChange={set('business')} />
         </label>
         <label>
           Client

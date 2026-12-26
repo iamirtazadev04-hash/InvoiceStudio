@@ -270,7 +270,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 
 
 .xd-reference .pp{font-family:Archivo,Arial,sans-serif}
-.xd-reference .pp .bz{font-size:calc(22*var(--u))}.xd-reference .pp .tt{font-size:calc(27*var(--u))}
+.xd-reference .pp .bz{font-size:calc(22*var(--u));font-family:Aclonica,Georgia,serif}.xd-reference .pp .tt{font-size:calc(27*var(--u))}
 #print{display:none}
 @page{size:A4;margin:0}
 @media print{

@@ -1,4 +1,4 @@
-export const SAMPLE = 'Northline Studio';
+export const SAMPLE = 'Invoice XD';
 export const NUMBER = 'INV-0042';
 export const CURRENCIES = ['USD', 'PKR', 'EUR', 'GBP', 'AED', 'INR'];
 export const MAX_LINES = 5;

@@ -120,7 +120,7 @@ export function front(cv, i, W, d) {
   var L = 26,
     Rr = 374,
     by = h - (i === 0 ? 48 : i === 2 ? 46 : i === 4 ? 34 : 20);
-  tx(c, d.business, L, 44, 25, 700, t.hc, 'left', i === 3 ? 230 : 300);
+  tx(c, d.business, L, 44, 25, 700, t.hc, 'left', i === 3 ? 230 : 300, 'Aclonica, Georgia, serif');
   tx(c, 'Invoice', L, by, 30, 400, t.hc, 'left', 0, 'Aclonica, Georgia, serif');
   tx(c, 'INV-0042', Rr, by, 11, 700, t.nc, 'right');
   var y = h + 28;

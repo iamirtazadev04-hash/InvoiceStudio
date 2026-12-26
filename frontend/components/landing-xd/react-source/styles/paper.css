@@ -73,7 +73,7 @@
 
 
 .pp{font-family:Archivo,Arial,sans-serif}
-.pp .bz{font-size:calc(22*var(--u))}.pp .tt{font-size:calc(27*var(--u))}
+.pp .bz{font-size:calc(22*var(--u));font-family:Aclonica,Georgia,serif}.pp .tt{font-size:calc(27*var(--u))}
 #print{display:none}
 @page{size:A4;margin:0}
 @media print{
