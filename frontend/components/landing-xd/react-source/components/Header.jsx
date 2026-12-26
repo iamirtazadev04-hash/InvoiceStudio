@@ -46,17 +46,8 @@ export default function Header({ nav, made, onNavigate }) {
         ))}
       </nav>
       <div className="rt">
-        <a className="tray" id="tray" href="#range" aria-label={`Invoices made: ${made}`} onClick={go('range')}>
-          <svg viewBox="0 0 24 24">
-            <path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z" />
-          </svg>
-          <b className={made ? 'badge on' : 'badge'} id="badge">
-            {made}
-          </b>
-        </a>
-        <a className="start" href="https://www.invoicexd.com/signup">
-          Get Started
-        </a>
+        <a className="login" href="https://www.invoicexd.com/login">Log in</a>
+        <a className="start" href="https://www.invoicexd.com/signup">Sign up</a>
       </div>
     </header>
   );
