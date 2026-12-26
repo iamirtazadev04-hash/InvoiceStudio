@@ -1,34 +1,18 @@
-import Navbar from "../components/landing/Navbar";
-import Hero from "../components/landing/Hero";
-import Stats from "../components/landing/Stats";
-import InvoiceBuilderShowcase from "../components/landing/InvoiceBuilderShowcase";
-import CorePillars from "../components/landing/CorePillars";
-import OneInvoice from "../components/landing/OneInvoice";
-import TemplateGallery from "../components/landing/TemplateGallery";
-import Faq from "../components/landing/Faq";
-import CtaBanner from "../components/landing/CtaBanner";
-import Footer from "../components/landing/Footer";
-import LandingMotion from "../components/landing/LandingMotion";
-import PageLoadOverlay from "../components/ui/PageLoadOverlay";
+import type { Metadata, Viewport } from "next";
+import LandingPage from "../components/landing-xd/LandingPage";
+
+export const metadata: Metadata = {
+  title: "Invoice XD: free invoices, ready in 60 seconds",
+  description: "Pick a template, put your name on it and send a finished invoice by WhatsApp, email or PDF.",
+};
+
+// The landing page pads for the phone's home-indicator area (env(safe-area-inset-bottom)).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export default function HomePage() {
-  return (
-    <LandingMotion>
-      <PageLoadOverlay />
-      <div className="landing-frame">
-        <Navbar />
-        <main className="landing-main">
-          <Hero />
-          <Stats />
-          <InvoiceBuilderShowcase />
-          <CorePillars />
-          <OneInvoice />
-          <TemplateGallery />
-          <Faq />
-          <CtaBanner />
-        </main>
-        <Footer />
-      </div>
-    </LandingMotion>
-  );
+  return <LandingPage />;
 }

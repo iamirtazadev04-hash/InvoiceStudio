@@ -1,0 +1,33 @@
+/* Landing-page "flavor" colours, shared by every page.
+   soft = card / panel backgrounds (ink text reads on all of them), deep = strokes, dots and chart lines. */
+:root {
+  --flav-sunset: #f6a56f;
+  --flav-indigo: #98a5f2;
+  --flav-lime: #c4df6c;
+  --flav-rose: #eba0ae;
+  --flav-teal: #72c9ba;
+  --flav-sunset-deep: #e8743b;
+  --flav-indigo-deep: #3a4fc4;
+  --flav-lime-deep: #6f9a1f;
+  --flav-rose-deep: #a84d65;
+  --flav-teal-deep: #2f9384;
+}
+
+/* Landing theme: global focus ring, selection, easing */
+:root {
+  --landing-ink: #1c1916;
+  --landing-cream: #f1ece6;
+  --landing-gold: #a8906b;
+  --landing-bronze: #8c6c48;
+  --landing-line: #d9cebd;
+  --landing-ease: cubic-bezier(.22, .8, .24, 1);
+}
+::selection { background: var(--flav-sunset); color: var(--landing-ink); }
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2.5px solid var(--landing-gold);
+  outline-offset: 2px;
+}
