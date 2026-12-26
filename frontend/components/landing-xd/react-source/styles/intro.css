@@ -1,0 +1,7 @@
+/* ---------- intro ---------- */
+#intro{position:fixed;inset:0;z-index:100;background:var(--cream);display:grid;place-items:center;color:var(--gold);transition:opacity .45s,visibility .45s}
+#intro.off{opacity:0;visibility:hidden}
+.stamp{display:flex;align-items:center;gap:calc(26*var(--u));font:400 max(38px,calc(76*var(--u)))/1 var(--display);animation:pop .5s ease-out both}
+.stamp .mark{width:max(76px,calc(150*var(--u)));height:max(50px,calc(98*var(--u)))}
+@keyframes pop{0%{transform:scale(.72);opacity:0}70%{transform:scale(1.04);opacity:1}}
+

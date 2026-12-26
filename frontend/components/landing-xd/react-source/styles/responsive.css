@@ -1,0 +1,43 @@
+/* ---------- phone ---------- */
+@media(max-width:819.98px){
+  .nav{height:64px;min-height:64px;padding:0 14px 0 18px}
+  .nav .pill{position:fixed;top:auto;bottom:calc(14px + env(safe-area-inset-bottom));background:#fff!important;border-color:#fff!important;color:var(--ink);box-shadow:0 10px 30px -10px rgba(40,28,20,.5)}
+  .pill a{height:36px;padding:0 14px}
+  .pill .hl{background:var(--flav)}
+  h1{left:20px;right:20px;top:76px;text-align:center;font-size:21px}h1 br{display:none}
+  #title{top:auto;bottom:calc(138px + env(safe-area-inset-bottom));font-size:clamp(34px,11vw,60px)}
+  .make{top:auto;bottom:calc(78px + env(safe-area-inset-bottom))}
+  .next{top:auto;bottom:calc(214px + env(safe-area-inset-bottom));width:48px;margin-left:-24px}
+  #auto{top:auto;bottom:calc(216px + env(safe-area-inset-bottom));right:18px}#auto span{display:none}
+  #count{top:auto;bottom:calc(208px + env(safe-area-inset-bottom));right:auto;left:18px;font-size:54px}
+  .frame{width:390px;height:780px}
+  .in-num{display:none}
+  .in-head{left:22px;top:86px;font-size:44px}
+  .in-cap{left:22px;right:22px;width:auto;top:184px;font-size:16.5px}
+  #inBar{left:72px;top:262px;width:246px;height:348px}
+  .in-icons{left:0;right:0;justify-content:center;top:650px}.in-icons button{width:50px;height:50px}.in-icons svg{width:22px;height:22px}
+  #shop{padding:84px 0 60px}
+  #shop h2{font-size:clamp(44px,14.5vw,66px);padding:0 20px}
+  #shop .cap{position:static;width:auto;padding:18px 20px 0;font-size:16px}
+  .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding:6px 16vw 26px;margin-top:18px;scrollbar-width:none}
+  .cards::-webkit-scrollbar{display:none}
+  .card{flex:0 0 min(68vw,300px);height:min(112vw,470px);border-radius:20px;scroll-snap-align:center}
+  .card h3{font-size:25px;margin-top:20px}
+  .pk{top:19%;width:66%;margin-left:-33%}.pk canvas{border-radius:5px}
+  .add{height:44px;right:12px;bottom:12px;font-size:15px;padding:0 18px}
+  #range{display:block;padding:84px 14px 100px}
+  #range h2{font-size:clamp(28px,10vw,54px);margin:0 6px 20px}
+  .form{padding:18px 15px 20px}.form input,.form select{font-size:16px}
+  .it{grid-template-columns:minmax(0,1fr) 48px 78px 26px;gap:6px}.it input{padding:0 9px}
+  .out{margin:34px 0 30px}
+  #sheet{height:auto;width:min(86%,360px)}
+  .act3>*{font-size:15px}
+}
+@media(max-width:359.98px){.pill a{padding:0 10px;font-size:13px}.brand span{display:none}.it{grid-template-columns:minmax(0,1fr) 46px 74px 26px}}
+@media(max-height:480px) and (max-width:900px){
+  h1,#count,#auto{display:none}
+  #title{top:auto;bottom:62px;font-size:30px}.make{top:auto;bottom:10px;height:44px}.next{left:auto;right:24px;top:42%;margin:0}
+  .nav .pill{top:14px;bottom:auto}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+

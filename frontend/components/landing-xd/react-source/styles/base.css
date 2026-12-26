@@ -1,0 +1,16 @@
+:root{--ink:#1c1916;--cream:#f1ece6;--dark:#1a1714;--gold:#a8906b;--bronze:#8c6c48;--muted:#5c554c;--flav:#f4a26c;
+  --display:Aclonica,Georgia,serif;--body:Archivo,Arial,sans-serif;--logo:url(../assets/logo.png);
+  --ease:cubic-bezier(.22,.8,.24,1);--u:min(100vw/1440,100svh/900);--w:calc(100vw/1440);--n:min(100vw/1440,1px)}
+*{margin:0;padding:0;box-sizing:border-box}
+html{overflow-x:clip;background:var(--cream)}
+body{overflow-x:clip;font-family:var(--body);color:var(--ink);background:var(--cream);-webkit-font-smoothing:antialiased}
+body.locked{overflow:hidden}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+a{text-decoration:none;color:inherit}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid var(--bronze);outline-offset:3px}
+.disp{font-family:var(--display);font-weight:400;letter-spacing:-.015em;line-height:.98}
+.mark{display:block;background:currentColor;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2;pointer-events:none}
+

@@ -1,0 +1,23 @@
+/* ---------- 1 hero. No z-index and no isolation here: the title must paint above the canvas, the colour below it ---------- */
+#flavors{position:relative;height:100svh;min-height:300px;overflow:hidden;background:var(--flav)}
+.arc{position:absolute;inset:0;touch-action:pan-y;cursor:grab}
+.next{position:absolute;z-index:60;left:50%;top:calc(50% + 192*var(--u));width:max(46px,calc(54*var(--u)));aspect-ratio:1;margin-left:calc(max(46px,54*var(--u))/-2);border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgba(40,28,20,.16);transition:transform .3s var(--ease)}
+.next svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--ease)}
+.next:hover{transform:scale(1.08)}.next:hover svg{transform:translateX(2px)}.next:active{transform:scale(.94)}
+#title{position:absolute;z-index:60;left:0;right:0;top:calc(50% + 260*var(--u));text-align:center;font-size:calc(84*var(--u));line-height:1.08;pointer-events:none}
+#title .wd{display:inline-block;white-space:nowrap;overflow:hidden;padding:.04em .03em .12em;margin:-.04em -.03em -.12em}
+#title .lt{display:inline-block;will-change:transform}
+.make{position:absolute;z-index:60;left:50%;top:calc(50% + 366*var(--u));transform:translateX(-50%);display:flex;width:min(410px,calc(100vw - 36px));height:max(48px,calc(52*var(--u)));background:#fff;border-radius:99px;padding:5px;box-shadow:0 12px 34px -14px rgba(40,28,20,.5)}
+.make input{flex:1;min-width:0;border:0;outline:0;background:none;padding:0 8px 0 20px;font-size:16px;font-weight:500}
+.make input::placeholder{color:#6d6559;opacity:1}
+.make:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.make button{border-radius:99px;background:var(--ink);color:#fff;padding:0 22px;font-size:15px;font-weight:600;white-space:nowrap;transition:transform .25s var(--ease)}
+.make button:hover{transform:scale(1.04)}
+h1{position:absolute;z-index:60;left:max(24px,calc(50% - 680*var(--u)));top:calc(50% + 232*var(--u));font-size:calc(35*var(--u));line-height:1.16!important;pointer-events:none}
+#count{position:absolute;z-index:1;right:max(24px,calc(50% - 692*var(--u)));top:calc(50% + 214*var(--u));font-size:calc(180*var(--u));line-height:1;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.95);pointer-events:none;z-index:3}
+#auto{position:absolute;z-index:60;right:max(24px,calc(50% - 680*var(--u)));top:calc(50% + 172*var(--u));display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;min-height:44px}
+#auto i{width:28px;height:28px;border:1.6px solid currentColor;border-radius:50%;display:grid;place-items:center}
+#auto svg{width:11px;height:11px;fill:currentColor}
+.bit{position:absolute;z-index:3;filter:blur(1.5px);opacity:0;pointer-events:none}
+.bit svg,.pc svg{display:block;width:100%;height:100%}
+

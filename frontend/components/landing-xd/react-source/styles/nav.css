@@ -1,0 +1,24 @@
+/* ---------- nav ---------- */
+.nav{position:fixed;left:0;right:0;top:0;z-index:50;height:calc(94*var(--n));min-height:66px;padding:0 calc(37*var(--n)) 0 calc(42*var(--n));display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:color .4s}
+.nav>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:10px;font:400 21px/1 var(--display);white-space:nowrap}
+.brand .mark{width:38px;height:25px}
+.pill{position:absolute;left:50%;transform:translateX(-50%);display:flex;padding:5px;border-radius:99px;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.2);transition:border-color .4s,background .4s}
+.pill a{position:relative;z-index:1;padding:0 17px;height:36px;display:grid;place-items:center;font-size:14.5px;font-weight:500;border-radius:99px;white-space:nowrap}
+.pill a.act{font-weight:600;color:var(--ink)}
+.pill .hl{position:absolute;top:5px;height:36px;border-radius:99px;background:#fff;left:0;width:0;transition:left .5s var(--ease),width .5s var(--ease)}
+.nav.light .pill{border-color:rgba(28,25,22,.16);background:rgba(255,255,255,.55)}
+.nav.dark{color:var(--cream)}
+.nav.dark .pill{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.1)}
+.nav::before{content:"";position:absolute;inset:0 0 -26px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s;background:linear-gradient(var(--cream) 55%,rgba(241,236,230,0))}
+.nav.light::before{opacity:1}.nav.dark::before{opacity:1;background:linear-gradient(var(--dark) 45%,rgba(26,23,20,0))}
+.rt{display:flex;align-items:center;gap:9px}
+.tray{position:relative;width:46px;height:39px;border-radius:99px;border:1.5px solid currentColor;display:grid;place-items:center}
+.tray svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;right:-5px;top:-7px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.nav.dark .badge{background:var(--gold);color:var(--ink)}
+.badge.on{transform:none}
+.start{height:39px;padding:0 20px;border-radius:99px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:14.5px;font-weight:600;transition:transform .25s var(--ease),background .4s,color .4s}
+.start:hover{transform:scale(1.05)}
+.nav.dark .start{background:var(--gold);color:var(--ink)}
+

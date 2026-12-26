@@ -1,0 +1,17 @@
+/* ---------- 2 inside ---------- */
+#inside{height:480vh;background:var(--flav)}
+.pin{position:sticky;top:0;height:100svh;overflow:hidden}
+.in-dark{position:absolute;inset:0;background:#1a0f08;opacity:0}
+.frame{position:absolute;left:50%;top:50%;width:1440px;height:900px;transform:translate(-50%,-50%) scale(var(--k,1))}
+.in-num{position:absolute;left:985px;top:235px;width:420px;text-align:center;font-size:330px;line-height:1;color:transparent;-webkit-text-stroke:1.8px rgba(255,255,255,.95)}
+#inBar{position:absolute;left:545px;top:126px;width:442px;height:625px}
+#inFront{position:fixed;left:0;top:0;width:100vw;height:100svh;z-index:3;pointer-events:none;overflow:hidden;visibility:hidden}
+.in-head{position:absolute;left:52px;top:262px;font-size:80px;line-height:1.04;color:var(--ink);white-space:nowrap}
+.in-cap{position:absolute;left:54px;top:452px;font-size:21px;line-height:1.45;font-weight:500;width:380px}
+.in-icons{position:absolute;left:52px;top:556px;display:flex;gap:10px}
+.in-icons button{width:62px;height:62px;border-radius:50%;border:1.6px solid var(--ink);display:grid;place-items:center;transition:background .4s,color .4s,transform .3s var(--ease)}
+.in-icons button:hover{transform:scale(1.07)}
+.in-icons button.act{background:var(--ink);color:#fff}
+.in-icons svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pc{position:absolute;left:0;top:0;visibility:hidden;will-change:transform}
+
