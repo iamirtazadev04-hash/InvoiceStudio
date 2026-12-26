@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import AuthShell from "../../../components/auth/AuthShell";
+import { Heading } from "../../../components/auth/AuthUi";
+import styles from "../../../components/auth/Auth.module.css";
 import { logoutAuthUser } from "../../../lib/auth/auth-api";
 
 export default function LogoutPageClient() {
@@ -11,19 +12,14 @@ export default function LogoutPageClient() {
   }, []);
 
   return (
-    <AuthShell
-      variant="login"
-      title="You’re signed out."
-      description="You’ve left Invoice XD. Your next invoice will be ready when you are."
-    >
-      <div className="auth-form auth-logout-actions">
-        <Link className="auth-submit" href="/login">
-          Log in again
-        </Link>
-        <Link className="auth-home-link" href="/">
-          Return to Invoice XD
-        </Link>
+    <>
+      <Heading title="You’re signed out">
+        You’ve left Invoice XD. Your next invoice will be ready when you are.
+      </Heading>
+      <div className={styles.form}>
+        <Link className={styles.submit} href="/login">Sign in again</Link>
+        <Link className={styles.secondary} href="/">Return to Invoice XD</Link>
       </div>
-    </AuthShell>
+    </>
   );
 }

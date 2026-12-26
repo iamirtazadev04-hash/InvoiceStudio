@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import AuthShell from "../../../components/auth/AuthShell";
 import VerifyEmailPanel from "../../../components/auth/VerifyEmailPanel";
 
 export const metadata: Metadata = {
@@ -8,13 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function VerifyEmailPage() {
-  return (
-    <AuthShell
-      variant="verify"
-      title="Change Your Email"
-      description="We're making sure your account is linked to the right email. Verify your address to complete registration."
-    >
-      <VerifyEmailPanel />
-    </AuthShell>
-  );
+  return <VerifyEmailPanel />;
 }

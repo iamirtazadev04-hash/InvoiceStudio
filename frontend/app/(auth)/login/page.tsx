@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import LoginPageClient from "../_login-client";
+import LoginForm from "../../../components/auth/LoginForm";
 
 export const metadata: Metadata = {
   title: "Log in | Invoice XD",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  return <LoginPageClient />;
+  return <LoginForm />;
 }

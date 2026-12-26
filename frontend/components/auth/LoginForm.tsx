@@ -4,36 +4,63 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AuthLoadingOverlay from "../ui/AuthLoadingOverlay";
-import {
-  getPostLoginRedirect,
-  loginAuthUser,
-  socialLoginAuthUser,
-} from "../../lib/auth/auth-api";
-import {
-  signInWithGooglePopup,
-  signInWithGithubPopup,
-  formatFirebaseAuthError,
-} from "../../lib/auth/firebase";
 import { useToast } from "../ui/ToastProvider";
+import { getPostLoginRedirect, loginAuthUser } from "../../lib/auth/auth-api";
+import { emailError } from "../../lib/auth/field-validation";
+import { EmailField, FormError, Heading, PasswordInput, SocialButtons, SubmitButton, TrustList } from "./AuthUi";
+import { useSocialAuth } from "./useSocialAuth";
+import styles from "./Auth.module.css";
+
+/* "Remember me" keeps only the email address, never the password. */
+const REMEMBERED_EMAIL = "xd-login-email";
+
+function readRememberedEmail() {
+  try {
+    return localStorage.getItem(REMEMBERED_EMAIL) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveRememberedEmail(email: string) {
+  try {
+    if (email) localStorage.setItem(REMEMBERED_EMAIL, email);
+    else localStorage.removeItem(REMEMBERED_EMAIL);
+  } catch {
+    // storage is blocked: signing in still works
+  }
+}
 
 export default function LoginForm() {
   const router = useRouter();
   const showToast = useToast();
-  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [checked, setChecked] = useState({ email: false, password: false });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const signedInRef = useRef(false);
-  const [socialSubmitting, setSocialSubmitting] = useState(false);
   const [signupHref, setSignupHref] = useState("/signup");
-  const loginFormRef = useRef<HTMLFormElement>(null);
-  const oauthPopupPendingRef = useRef(false);
-  const popupFocusTimerRef = useRef<number | null>(null);
+  const social = useSocialAuth({
+    action: "sign-in",
+    onStart: () => setError(""),
+    onSuccess: (provider) => continueToApp(`You have been signed in with ${provider}.`),
+    onError: setError,
+  });
 
   useEffect(() => {
-    const clearLoginFields = () => loginFormRef.current?.reset();
-    clearLoginFields();
-    window.addEventListener("pageshow", clearLoginFields);
-    return () => window.removeEventListener("pageshow", clearLoginFields);
+    const remembered = readRememberedEmail();
+    if (remembered) {
+      setEmail(remembered);
+      setRemember(true);
+    }
+    // Coming back with the browser's Back button must not show the typed password.
+    const clearPassword = (event: PageTransitionEvent) => {
+      if (event.persisted) setPassword("");
+    };
+    window.addEventListener("pageshow", clearPassword);
+    return () => window.removeEventListener("pageshow", clearPassword);
   }, []);
 
   useEffect(() => {
@@ -57,33 +84,7 @@ export default function LoginForm() {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [showToast]);
 
-  useEffect(() => {
-    function handleWindowFocus() {
-      if (!oauthPopupPendingRef.current) return;
-      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
-      popupFocusTimerRef.current = window.setTimeout(() => {
-        popupFocusTimerRef.current = null;
-        if (oauthPopupPendingRef.current) {
-          oauthPopupPendingRef.current = false;
-          setSocialSubmitting(false);
-        }
-      }, 350);
-    }
-
-    window.addEventListener("focus", handleWindowFocus);
-    return () => {
-      window.removeEventListener("focus", handleWindowFocus);
-      if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
-    };
-  }, []);
-
-  function stopPopupCloseWatch() {
-    oauthPopupPendingRef.current = false;
-    if (popupFocusTimerRef.current) window.clearTimeout(popupFocusTimerRef.current);
-    popupFocusTimerRef.current = null;
-  }
-
-  async function showLoginSuccessAndContinue(message: string) {
+  function continueToApp(message: string) {
     showToast(message, { type: "success", duration: 3500 });
     router.push(getPostLoginRedirect());
   }
@@ -91,177 +92,89 @@ export default function LoginForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setChecked({ email: true, password: true });
+    const invalidField = emailError(email) ? "login-email" : password ? null : "login-password";
+    if (invalidField) {
+      document.getElementById(invalidField)?.focus();
+      return;
+    }
+
     setSubmitting(true);
-    const formData = new FormData(event.currentTarget);
     try {
-      await loginAuthUser(
-        String(formData.get("email") ?? "").trim(),
-        String(formData.get("password") ?? ""),
-      );
+      await loginAuthUser(email.trim(), password);
+      saveRememberedEmail(remember ? email.trim() : "");
       signedInRef.current = true;
-      await showLoginSuccessAndContinue("You have been signed in successfully.");
+      continueToApp("You have been signed in successfully.");
     } catch (submitError) {
-      const message = submitError instanceof Error
-        ? submitError.message
-        : "We could not log you in. Please try again.";
-      setError(message);
-      showToast(message, { type: "error" });
+      setError(submitError instanceof Error ? submitError.message : "We could not log you in. Please try again.");
     } finally {
       // After a successful sign-in keep the loader up until the next page replaces this one.
       if (!signedInRef.current) setSubmitting(false);
     }
   }
 
-  async function handleGoogleLogin() {
-    setError("");
-    oauthPopupPendingRef.current = true;
-    setSocialSubmitting(true);
-    try {
-      const googleProfile = await signInWithGooglePopup();
-      stopPopupCloseWatch();
-      await socialLoginAuthUser(googleProfile.idToken, googleProfile);
-      await showLoginSuccessAndContinue("You have been signed in with Google.");
-    } catch (submitError: unknown) {
-      const msg = formatFirebaseAuthError(submitError, "Google sign-in failed.");
-      if (msg) {
-        setError(msg);
-        showToast(msg, { type: "error" });
-      }
-    } finally {
-      stopPopupCloseWatch();
-      setSocialSubmitting(false);
-    }
-  }
-
-  async function handleGithubLogin() {
-    setError("");
-    oauthPopupPendingRef.current = true;
-    setSocialSubmitting(true);
-    try {
-      const idToken = await signInWithGithubPopup();
-      stopPopupCloseWatch();
-      await socialLoginAuthUser(idToken);
-      await showLoginSuccessAndContinue("You have been signed in with GitHub.");
-    } catch (submitError: unknown) {
-      const msg = formatFirebaseAuthError(submitError, "GitHub sign-in failed.");
-      if (msg) {
-        setError(msg);
-        showToast(msg, { type: "error" });
-      }
-    } finally {
-      stopPopupCloseWatch();
-      setSocialSubmitting(false);
-    }
-  }
-
   return (
-    <form ref={loginFormRef} className="auth-form" onSubmit={handleSubmit}>
-      {submitting && <AuthLoadingOverlay label="Signing you in…" />}
-      {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
-      <label className="auth-field" htmlFor="login-email">
-        <span>Email Address</span>
-        <span className="auth-input-wrap">
-          <img className="auth-input-icon" src="/figma/1c030.svg" alt="" />
-          <input
-            id="login-email"
-            type="email"
-            name="email"
-            placeholder="Email address"
-            autoComplete="email"
-            required
-            onChange={() => setError("")}
-          />
-        </span>
-      </label>
+    <>
+      <Heading title="Welcome back">Sign in to continue to your invoices.</Heading>
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {submitting && <AuthLoadingOverlay label="Signing you in…" />}
+        {social.pending && <div className={styles.backdrop} aria-hidden="true" />}
 
-      <label className="auth-field" htmlFor="login-password">
-        <span>Password</span>
-        <span className="auth-password-wrap">
-          <img
-            className="auth-input-icon"
-            src="/figma/dc2e2.svg"
-            alt=""
-          />
-          <input
-            id="login-password"
-            type={passwordVisible ? "text" : "password"}
-            name="password"
-            placeholder="Type your password"
-            autoComplete="current-password"
-            required
-            onChange={() => setError("")}
-          />
-          <button
-            className="auth-password-toggle"
-            type="button"
-            aria-label={passwordVisible ? "Hide password" : "Show password"}
-            aria-pressed={passwordVisible}
-            onClick={() => setPasswordVisible((visible) => !visible)}
-          >
-            <img src="/figma/998c4.svg" alt="" />
-          </button>
-        </span>
-      </label>
+        <EmailField
+          id="login-email"
+          value={email}
+          error={checked.email ? emailError(email) : ""}
+          onChange={(value) => {
+            setEmail(value);
+            setChecked((current) => ({ ...current, email: true }));
+            setError("");
+          }}
+        />
+        <PasswordInput
+          id="login-password"
+          value={password}
+          error={checked.password && !password ? "Enter your password." : ""}
+          onChange={(value) => {
+            setPassword(value);
+            setError("");
+          }}
+          autoComplete="current-password"
+        />
 
-      <div className="auth-login-options">
-        <label className="auth-remember">
-          <input type="checkbox" name="remember" />
-          <span>Remember me</span>
-        </label>
-        <Link href="/forgot-password">Forgot password?</Link>
-      </div>
+        <div className={styles.options}>
+          <div className={styles.terms}>
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+            />
+            <label htmlFor="login-remember">Remember me</label>
+          </div>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </div>
 
-      {error && (
-        <p className="auth-form-error" role="alert">
-          {error}
+        <FormError>
+          {error && (
+            <>
+              {error}
+              {/verify your email/i.test(error) && (
+                <> <Link href={`/verify-email?email=${encodeURIComponent(email.trim())}`}>Send a new link</Link></>
+              )}
+            </>
+          )}
+        </FormError>
+        <SubmitButton busy={submitting}>{submitting ? "Signing in…" : "Sign in"}</SubmitButton>
+        <SocialButtons label="Or sign in with" disabled={submitting || social.pending} onSelect={social.start} />
+        <TrustList />
+        <p className={styles.signin}>
+          Don&apos;t have an account? <Link href={signupHref}>Sign up</Link>
         </p>
-      )}
-      {error.toLowerCase().includes("verify your email") && (
-        <p className="auth-switch">
-          Need a new verification email? <Link href="/verify-email">Resend it</Link>
+        <p className={styles.legal}>
+          By continuing, you agree to our <a href="/terms">Terms of Service</a> and{" "}
+          <a href="/privacy-policy">Privacy Policy</a>.
         </p>
-      )}
-
-      <button className="auth-submit" type="submit" disabled={submitting}>
-        {submitting ? "Signing in…" : "Sign In"}
-      </button>
-
-      <div className="auth-social-divider">
-        <span />
-        <span>Or sign in with</span>
-        <span />
-      </div>
-      <div className="auth-social-actions">
-        <button
-          type="button"
-          aria-label="Continue with Google"
-          onClick={handleGoogleLogin}
-          disabled={submitting || socialSubmitting}
-        >
-          <img src="/figma/351aa.svg" alt="" />
-          <span>Google</span>
-        </button>
-        <button
-          type="button"
-          aria-label="Continue with GitHub"
-          onClick={handleGithubLogin}
-          disabled={submitting || socialSubmitting}
-        >
-          <img src="/figma/github.svg" alt="" />
-          <span>GitHub</span>
-        </button>
-      </div>
-
-      <div className="auth-switch">
-        <span>Don't have an account?</span>
-        <Link href={signupHref}>
-          Sign Up <img src="/figma/7348c.svg" alt="" />
-        </Link>
-      </div>
-      <p className="auth-legal-copy">
-        By continuing, you agree to our <a href="/terms">Terms of Service</a> and{" "}
-        <a href="/privacy">Privacy Policy</a>.
-      </p>
-    </form>
+      </form>
+    </>
   );
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import AuthShell from "../../../components/auth/AuthShell";
 import ForgotPasswordForm from "../../../components/auth/ForgotPasswordForm";
 
 export const metadata: Metadata = {
@@ -8,13 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ForgotPasswordPage() {
-  return (
-    <AuthShell
-      variant="reset"
-      title="Reset your password"
-      description="Enter your email address, and we'll send you a secure link to reset your password and regain access to your account."
-    >
-      <ForgotPasswordForm />
-    </AuthShell>
-  );
+  return <ForgotPasswordForm />;
 }

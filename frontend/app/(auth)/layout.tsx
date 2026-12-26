@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from "react";
-import "../../styles/auth.css";
+import AuthShell from "../../components/auth/AuthShell";
 
 export default function AuthLayout({ children }: PropsWithChildren) {
-  return children;
+  return <AuthShell>{children}</AuthShell>;
 }

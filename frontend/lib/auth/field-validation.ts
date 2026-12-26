@@ -22,6 +22,29 @@ export function emailError(value: string): string {
   return "";
 }
 
+const DOMAIN_TYPOS: Record<string, string> = {
+  "gmial.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gmil.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gnail.com": "gmail.com",
+  "gmail.co": "gmail.com",
+  "gmail.con": "gmail.com",
+  "hotmial.com": "hotmail.com",
+  "hotmail.con": "hotmail.com",
+  "yaho.com": "yahoo.com",
+  "yahoo.con": "yahoo.com",
+  "outlok.com": "outlook.com",
+  "outlook.con": "outlook.com",
+};
+
+/** The address with a common domain typo corrected, or "". A mistyped address never gets its verification email. */
+export function emailSuggestion(value: string): string {
+  const [name, domain, ...rest] = value.trim().split("@");
+  const fixed = domain && !rest.length ? DOMAIN_TYPOS[domain.toLowerCase()] : undefined;
+  return name && fixed ? `${name}@${fixed}` : "";
+}
+
 const MISSING: Record<(typeof PASSWORD_RULES)[number]["id"], string> = {
   length: "8 to 128 characters",
   uppercase: "an uppercase letter",

@@ -144,6 +144,7 @@
 }
 
 .field {
+  position: relative;
   display: block;
   margin-bottom: calc(21 * var(--u));
 }
@@ -165,7 +166,7 @@
 .control input {
   width: 100%;
   height: 100%;
-  padding: 0 calc(63 * var(--u));
+  padding: 0 calc(20 * var(--u));
   border: 1px solid #e5e6ec;
   border-radius: calc(12 * var(--u));
   outline: none;
@@ -173,8 +174,13 @@
   box-shadow: inset 0 2px 6px rgba(28, 25, 22, 0.035);
   color: #1c1916;
   font: inherit;
-  font-size: calc(17 * var(--u));
+  font-size: max(16px, calc(20 * var(--u)));
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+/* room for the show/hide button */
+.control input:has(+ button) {
+  padding-right: calc(63 * var(--u));
 }
 
 .control input::placeholder {
@@ -206,22 +212,50 @@
   margin-top: calc(6 * var(--u));
 }
 
+.fieldError a,
+.error a,
+.hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.hint,
+.note {
+  margin: calc(6 * var(--u)) 0 0;
+  color: #5c554c;
+  font-size: max(12px, calc(14 * var(--u)));
+  line-height: 1.3;
+}
+
+.note {
+  margin: 0;
+}
+
+/* beside the label, so nothing moves when it goes away on blur */
+.capsLock {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #5c554c;
+  font-size: max(12px, calc(14 * var(--u)));
+  line-height: calc(20 * var(--u));
+}
+
+.subtitle strong {
+  color: #1c1916;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .control input:-webkit-autofill,
 .control input:-webkit-autofill:hover,
 .control input:-webkit-autofill:focus {
   -webkit-text-fill-color: #1c1916;
   box-shadow: inset 0 0 0 1000px #fff;
-}
-
-.icon {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  left: calc(22 * var(--u));
-  width: calc(22 * var(--u));
-  height: calc(22 * var(--u));
-  pointer-events: none;
-  transform: translateY(-50%);
 }
 
 .toggle {
@@ -272,6 +306,10 @@
   cursor: pointer;
 }
 
+.terms input[aria-invalid="true"] {
+  border-color: #c62828;
+}
+
 .terms input:checked {
   border-color: var(--indigo);
   background: var(--indigo);
@@ -291,6 +329,22 @@
 }
 
 .terms a {
+  border-bottom: 1px solid currentColor;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+/* "Remember me" and "Forgot password?" on one line */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u)) calc(16 * var(--u));
+  font-size: max(12.5px, calc(15 * var(--u)));
+}
+
+.options > a {
   border-bottom: 1px solid currentColor;
   color: var(--navy);
   font-weight: 700;
@@ -339,6 +393,28 @@
 .submit svg {
   width: calc(36 * var(--u));
   height: calc(16 * var(--u));
+}
+
+.submit + .secondary {
+  margin-top: calc(12 * var(--u));
+}
+
+.secondary {
+  display: flex;
+  height: calc(56 * var(--u));
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #72c9ba;
+  border-radius: calc(12 * var(--u));
+  background: #fff;
+  color: #1c1916;
+  font-size: calc(18 * var(--u));
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.secondary:hover {
+  background: #f3fcfa;
 }
 
 /* ---------- alternatives ---------- */
@@ -437,6 +513,29 @@
   font-weight: 600;
 }
 
+.legal {
+  margin: calc(12 * var(--u)) 0 0;
+  color: #5c554c;
+  font-size: max(12px, calc(14 * var(--u)));
+  line-height: 1.4;
+  text-align: center;
+}
+
+.legal a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* covers the page while a Google or GitHub popup is open */
+.backdrop {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  background: rgba(28, 25, 22, 0.42);
+  backdrop-filter: blur(3px);
+}
+
 .page a:focus-visible,
 .page button:focus-visible,
 .terms input:focus-visible {
@@ -477,11 +576,6 @@
   .subtitle {
     font-size: 17px;
     line-height: 1.4;
-  }
-
-  /* 16px stops iOS zooming into a focused field */
-  .control input {
-    font-size: 16px;
   }
 
   .topShapes {

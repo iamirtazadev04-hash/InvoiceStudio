@@ -1,41 +1,35 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { postAuthAction } from "../../lib/auth/auth-api";
-import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
-import PasswordField from "./PasswordField";
-import PasswordRequirements from "./PasswordRequirements";
-import { useToast } from "../ui/ToastProvider";
+import { passwordError } from "../../lib/auth/field-validation";
+import { FormError, Heading, PasswordInput, SubmitButton } from "./AuthUi";
+import styles from "./Auth.module.css";
 
 export default function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
-  const showToast = useToast();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const [checked, setChecked] = useState({ password: false, confirm: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [linkExpired, setLinkExpired] = useState(!token);
 
-  useEffect(() => {
-    if (!token) showToast("This reset link is invalid or expired.", { type: "error" });
-  }, [showToast, token]);
+  const confirmError = !confirmPassword
+    ? "Enter your new password again."
+    : confirmPassword !== password
+      ? "Passwords do not match."
+      : "";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-
-    if (!passwordMeetsRequirements(password)) {
-      const message = "Please meet every password requirement before continuing.";
-      setError(message);
-      showToast("Please meet all password requirements.", { type: "warning" });
-      return;
-    }
-    if (password !== confirmPassword) {
-      const message = "Your passwords do not match.";
-      setError(message);
-      showToast("Your passwords do not match.", { type: "error" });
+    setChecked({ password: true, confirm: true });
+    const invalidField = passwordError(password) ? "new-password" : confirmError ? "confirm-password" : null;
+    if (invalidField) {
+      document.getElementById(invalidField)?.focus();
       return;
     }
     setSubmitting(true);
@@ -43,76 +37,66 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       await postAuthAction("reset-password", { token, password });
       router.replace("/login?passwordReset=1");
     } catch (submitError) {
-      const message = submitError instanceof Error
-        ? submitError.message
-        : "We could not update your password. Please try again.";
-      setError(message);
-      showToast(message, { type: "error" });
-    } finally {
+      const message =
+        submitError instanceof Error ? submitError.message : "We could not update your password. Please try again.";
+      if (/link is invalid or expired/i.test(message)) setLinkExpired(true);
+      else setError(message);
       setSubmitting(false);
     }
   }
 
-  if (!token) {
+  if (linkExpired) {
     return (
-      <div className="auth-form auth-form--request">
-        <p className="auth-form-error" role="alert">
+      <>
+        <Heading title="Link expired">
           This reset link is invalid or expired. Request a new one to continue.
-        </p>
-        <Link className="auth-submit" href="/login">
-          Back to log in
-        </Link>
-        <Link className="auth-switch" href="/forgot-password">
-          Request a new reset link
-        </Link>
-      </div>
+        </Heading>
+        <div className={styles.form}>
+          <Link className={styles.submit} href="/forgot-password">Request a new link</Link>
+          <p className={styles.signin}>
+            Remember your password? <Link href="/login">Sign in</Link>
+          </p>
+        </div>
+      </>
     );
   }
 
-  const showPasswordRequirements = isPasswordFocused || password.length > 0;
-
   return (
-    <form className="auth-form auth-form--compact" onSubmit={handleSubmit}>
-      <PasswordField
-        id="reset-password"
-        label="New password"
-        name="password"
-        value={password}
-        onChange={(value) => {
-          setPassword(value);
-          setError("");
-        }}
-        onFocus={() => setIsPasswordFocused(true)}
-        onBlur={() => setIsPasswordFocused(false)}
-        autoComplete="new-password"
-      />
-      {showPasswordRequirements && (
-        <div className="auth-password-rules-wrapper">
-          <PasswordRequirements password={password} />
-        </div>
-      )}
-      <PasswordField
-        id="reset-confirm-password"
-        label="Confirm new password"
-        name="confirmPassword"
-        value={confirmPassword}
-        onChange={(value) => {
-          setConfirmPassword(value);
-          setError("");
-        }}
-        autoComplete="new-password"
-      />
-      {error && (
-        <p className="auth-form-error" role="alert">
-          {error}
+    <>
+      <Heading title="Reset password">Choose a new secure password to regain access to your account.</Heading>
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        <PasswordInput
+          id="new-password"
+          label="New password"
+          placeholder="Enter your new password"
+          value={password}
+          error={checked.password ? passwordError(password) : ""}
+          onChange={(value) => {
+            setPassword(value);
+            setChecked((current) => ({ ...current, password: true }));
+            setError("");
+          }}
+          autoComplete="new-password"
+        />
+        <PasswordInput
+          id="confirm-password"
+          label="Confirm new password"
+          placeholder="Enter your new password again"
+          value={confirmPassword}
+          error={checked.confirm ? confirmError : ""}
+          onChange={(value) => {
+            setConfirmPassword(value);
+            setChecked((current) => ({ ...current, confirm: true }));
+            setError("");
+          }}
+          autoComplete="new-password"
+        />
+        <FormError>{error}</FormError>
+        <SubmitButton busy={submitting}>{submitting ? "Saving…" : "Save new password"}</SubmitButton>
+        <p className={styles.signin}>
+          Link not working? <Link href="/forgot-password">Request a new one</Link>
         </p>
-      )}
-      <button className="auth-submit" type="submit" disabled={submitting}>
-        {submitting ? "Updating password…" : "Save new password"}
-      </button>
-      <p className="auth-switch">
-        <Link href="/forgot-password">Request another reset link</Link>
-      </p>
-    </form>
+      </form>
+    </>
   );
 }

@@ -1,144 +1,111 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
-import { useToast } from "../ui/ToastProvider";
+import { emailError } from "../../lib/auth/field-validation";
+import { EmailField, FormError, Heading, InboxNotice, SubmitButton } from "./AuthUi";
+import styles from "./Auth.module.css";
 
 export default function VerifyEmailPanel() {
-  const showToast = useToast();
-  const [token, setToken] = useState("");
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"loading" | "ready" | "verified">(
-    "loading",
-  );
-  const [message, setMessage] = useState("");
+  const [checked, setChecked] = useState(false);
+  const [status, setStatus] = useState<"loading" | "form" | "sent" | "verified">("loading");
+  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
+    // The token works once, so React's repeated development effect must not send it twice.
+    if (startedRef.current) return;
+    startedRef.current = true;
+
     const params = new URLSearchParams(window.location.search);
-    const verificationToken = params.get("token") ?? "";
-    const initialEmail = params.get("email") ?? "";
-    setToken(verificationToken);
-    setEmail(initialEmail);
+    const token = params.get("token");
+    setEmail(params.get("email") ?? "");
     if (window.location.search) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname,
-      );
+      window.history.replaceState(window.history.state, "", window.location.pathname);
     }
-    if (!verificationToken) {
-      setStatus("ready");
+    if (!token) {
+      setStatus("form");
       return;
     }
-
-    const controller = new AbortController();
-    postAuthAction(
-      "verify-email",
-      { token: verificationToken },
-      controller.signal,
-    )
-      .then((result) => {
-        setMessage(result.message);
-        setStatus("verified");
-        showToast("Your email has been verified successfully.", { type: "success" });
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "This verification link is invalid or expired.",
-        );
-        showToast(
-          error instanceof Error ? error.message : "This verification link is invalid or expired.",
-          { type: "error" },
-        );
-        setStatus("ready");
+    postAuthAction("verify-email", { token })
+      .then(() => setStatus("verified"))
+      .catch((verifyError: unknown) => {
+        setError(verifyError instanceof Error ? verifyError.message : "This verification link is invalid or expired.");
+        setStatus("form");
       });
-    return () => controller.abort();
-  }, [showToast]);
+  }, []);
 
-  async function resendVerification(event: FormEvent<HTMLFormElement>) {
+  const sendLink = () => postAuthAction("resend-verification", { email: email.trim() });
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
+    setError("");
+    setChecked(true);
+    if (emailError(email)) {
+      document.getElementById("verification-email")?.focus();
+      return;
+    }
     setSubmitting(true);
     try {
-      const result = await postAuthAction("resend-verification", {
-        email: email.trim(),
-      });
-      setMessage(result.message);
-      showToast("A verification email has been sent.", { type: "success" });
-    } catch (error) {
-      const errorMessage = error instanceof Error
-        ? error.message
-        : "We could not send a new link. Please try again.";
-      setMessage(errorMessage);
-      showToast(errorMessage, { type: "error" });
+      await sendLink();
+      setStatus("sent");
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "We could not send a new link. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
   if (status === "loading") {
-    return (
-      <p className="auth-form-notice" role="status" aria-live="polite">
-        Verifying your email…
-      </p>
-    );
+    return <Heading title="Verify your email"><span role="status">Checking your link…</span></Heading>;
   }
 
   if (status === "verified") {
     return (
-      <div className="auth-success-panel" role="status">
-        <span className="auth-success-icon" aria-hidden="true">
-          ✓
-        </span>
-        <h2>Email verified</h2>
-        <p>{message}</p>
-        <Link className="auth-submit" href="/login">
-          Continue to log in
-        </Link>
-      </div>
+      <>
+        <Heading title="Email verified"><span role="status">Your account is active. You can sign in now.</span></Heading>
+        <div className={styles.form}>
+          <Link className={styles.submit} href="/login">Sign in</Link>
+        </div>
+      </>
+    );
+  }
+
+  if (status === "sent") {
+    return (
+      <InboxNotice
+        title="Check your inbox"
+        resend={sendLink}
+        onChangeEmail={() => setStatus("form")}
+        footer={<>Already verified? <Link href="/login">Sign in</Link></>}
+      >
+        If <strong>{email.trim()}</strong> has an account waiting for verification, we&apos;ve sent it a new link.
+      </InboxNotice>
     );
   }
 
   return (
     <>
-      {message && (
-        <p className="auth-form-error" role="alert">
-          {message}
+      <Heading title="Verify your email">Enter your email address and we&apos;ll send you a new verification link.</Heading>
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        <EmailField
+          id="verification-email"
+          value={email}
+          error={checked ? emailError(email) : ""}
+          onChange={(value) => {
+            setEmail(value);
+            setChecked(true);
+            setError("");
+          }}
+        />
+        <FormError>{error}</FormError>
+        <SubmitButton busy={submitting}>{submitting ? "Sending…" : "Send verification link"}</SubmitButton>
+        <p className={styles.signin}>
+          Already verified? <Link href="/login">Sign in</Link>
         </p>
-      )}
-      <form
-        className="auth-form auth-form--request"
-        onSubmit={resendVerification}
-      >
-        <label className="auth-field" htmlFor="verification-email">
-          <span>Email Address</span>
-          <span className="auth-input-wrap">
-            <img className="auth-input-icon" src="/figma/1c030.svg" alt="" />
-            <input
-              id="verification-email"
-              type="email"
-              name="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Email address"
-              autoComplete="email"
-              maxLength={320}
-              required
-            />
-          </span>
-        </label>
-        <button
-          className="auth-submit"
-          type="submit"
-          disabled={submitting}
-        >
-          {submitting ? "Sending…" : "Send verification link"}
-        </button>
       </form>
     </>
   );

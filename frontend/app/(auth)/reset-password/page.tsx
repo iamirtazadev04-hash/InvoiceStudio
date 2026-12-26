@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import AuthShell from "../../../components/auth/AuthShell";
 import ResetPasswordForm from "../../../components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
@@ -17,13 +16,5 @@ export default async function ResetPasswordPage({
   const { token } = await searchParams;
   const resetToken = typeof token === "string" ? token : "";
 
-  return (
-    <AuthShell
-      variant="reset"
-      title="Reset your password"
-      description="Choose a new secure password to regain access to your account."
-    >
-      <ResetPasswordForm token={resetToken} />
-    </AuthShell>
-  );
+  return <ResetPasswordForm token={resetToken} />;
 }

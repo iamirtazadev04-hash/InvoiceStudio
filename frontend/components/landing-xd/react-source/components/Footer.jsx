@@ -5,7 +5,7 @@ export default function Footer() {
       <div>
         <a href="https://www.invoicexd.com/templates">All templates</a>
         <a href="https://www.invoicexd.com/#faqs">FAQs</a>
-        <a href="https://www.invoicexd.com/login">Log in</a>
+        <a href="/login">Log in</a>
       </div>
     </footer>
   );
