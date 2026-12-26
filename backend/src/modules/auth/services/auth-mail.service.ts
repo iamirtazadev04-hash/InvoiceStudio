@@ -42,13 +42,10 @@ export class AuthMailService {
     fullName: string,
     token: string,
   ): Promise<void> {
-    const url = new URL('/verify-email', this.config.appPublicUrl);
-    url.searchParams.set('token', token);
-    const iconUrl = new URL('/figma/verify-email-icon.png', this.config.appPublicUrl);
-    const logoUrl = new URL('/figma/email-logo.png', this.config.appPublicUrl);
+    const url = this.tokenLink('/verify-email', token);
     await this.send(
       email,
-      verificationEmail(fullName, url.toString(), iconUrl.toString(), logoUrl.toString()),
+      verificationEmail(fullName, url.toString(), this.config.appPublicUrl),
     );
   }
 
@@ -57,13 +54,10 @@ export class AuthMailService {
     fullName: string,
     token: string,
   ): Promise<void> {
-    const url = new URL('/reset-password', this.config.appPublicUrl);
-    url.searchParams.set('token', token);
-    const iconUrl = new URL('/figma/reset-password-icon.png', this.config.appPublicUrl);
-    const logoUrl = new URL('/figma/email-logo.png', this.config.appPublicUrl);
+    const url = this.tokenLink('/reset-password', token);
     await this.send(
       email,
-      passwordResetEmail(fullName, url.toString(), iconUrl.toString(), logoUrl.toString()),
+      passwordResetEmail(fullName, url.toString(), this.config.appPublicUrl),
     );
   }
 
@@ -125,6 +119,13 @@ export class AuthMailService {
         'Email delivery failed. Please try again later.',
       );
     }
+  }
+
+  /** Puts the token after "#", so it never reaches server logs, Referer headers or analytics. */
+  private tokenLink(path: string, token: string): URL {
+    const url = new URL(path, this.config.appPublicUrl);
+    url.hash = new URLSearchParams({ token }).toString();
+    return url;
   }
 
   private async send(

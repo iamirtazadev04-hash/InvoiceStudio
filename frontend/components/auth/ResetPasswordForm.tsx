@@ -5,17 +5,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { postAuthAction } from "../../lib/auth/auth-api";
 import { passwordError } from "../../lib/auth/field-validation";
+import { useLinkParams } from "../../lib/auth/useLinkParams";
 import { FormError, Heading, PasswordInput, SubmitButton } from "./AuthUi";
 import styles from "./Auth.module.css";
 
-export default function ResetPasswordForm({ token }: { token: string }) {
+export default function ResetPasswordForm() {
   const router = useRouter();
+  const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [checked, setChecked] = useState({ password: false, confirm: false });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [linkExpired, setLinkExpired] = useState(!token);
+  const [linkExpired, setLinkExpired] = useState(false);
+
+  useLinkParams((params) => {
+    const linkToken = params.get("token") ?? "";
+    setToken(linkToken);
+    setLinkExpired(!linkToken);
+  });
 
   const confirmError = !confirmPassword
     ? "Enter your new password again."

@@ -9,6 +9,7 @@ import {
   type Auth,
 } from "firebase/auth";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { allowsAnalytics } from "./link-token";
 
 const firebaseConfig = {
   apiKey:
@@ -52,12 +53,12 @@ if (typeof window !== "undefined") {
   setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
 }
 
-// Avoid initializing Analytics during server-side rendering
+// Avoid initializing Analytics during server-side rendering, or while the address can hold a link token
 export let analytics: Analytics | null = null;
 if (typeof window !== "undefined") {
   isSupported()
     .then((supported) => {
-      if (supported) {
+      if (supported && allowsAnalytics(window.location)) {
         analytics = getAnalytics(app);
       }
     })

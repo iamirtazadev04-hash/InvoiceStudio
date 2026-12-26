@@ -3,6 +3,18 @@ import { ConfigService } from '@nestjs/config';
 
 export type AppEnvironment = 'development' | 'test' | 'production';
 
+function isLoopbackOrigin(origin: string): boolean {
+  if (!URL.canParse(origin)) return false;
+  const { hostname } = new URL(origin);
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    hostname === '0.0.0.0' ||
+    hostname.startsWith('127.')
+  );
+}
+
 @Injectable()
 export class AppConfig {
   constructor(private readonly config: ConfigService) {}
@@ -24,12 +36,19 @@ export class AppConfig {
     return this.config.get<number>('PORT', 4000);
   }
 
+  /** Loopback origins are dropped in production, so a local page can never use the live API. */
   get corsOrigins(): string[] {
-    return this.config
+    const origins = this.config
       .get<string>('CORS_ORIGINS', 'http://localhost:3000')
       .split(',')
       .map((origin) => origin.trim())
       .filter(Boolean);
+    return this.isProduction ? origins.filter((origin) => !isLoopbackOrigin(origin)) : origins;
+  }
+
+  /** Address the server listens on; unset means every interface, which containers need. */
+  get bindHost(): string | undefined {
+    return this.config.get<string>('BIND_HOST')?.trim() || undefined;
   }
 
   get accessTokenSecret(): string {

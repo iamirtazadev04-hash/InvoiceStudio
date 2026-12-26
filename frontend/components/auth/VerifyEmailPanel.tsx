@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { postAuthAction } from "../../lib/auth/auth-api";
 import { emailError } from "../../lib/auth/field-validation";
+import { useLinkParams } from "../../lib/auth/useLinkParams";
 import { EmailField, FormError, Heading, InboxNotice, SubmitButton } from "./AuthUi";
 import styles from "./Auth.module.css";
 
@@ -13,19 +14,10 @@ export default function VerifyEmailPanel() {
   const [status, setStatus] = useState<"loading" | "form" | "sent" | "verified">("loading");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const startedRef = useRef(false);
 
-  useEffect(() => {
-    // The token works once, so React's repeated development effect must not send it twice.
-    if (startedRef.current) return;
-    startedRef.current = true;
-
-    const params = new URLSearchParams(window.location.search);
+  useLinkParams((params) => {
     const token = params.get("token");
     setEmail(params.get("email") ?? "");
-    if (window.location.search) {
-      window.history.replaceState(window.history.state, "", window.location.pathname);
-    }
     if (!token) {
       setStatus("form");
       return;
@@ -36,7 +28,7 @@ export default function VerifyEmailPanel() {
         setError(verifyError instanceof Error ? verifyError.message : "This verification link is invalid or expired.");
         setStatus("form");
       });
-  }, []);
+  });
 
   const sendLink = () => postAuthAction("resend-verification", { email: email.trim() });
 

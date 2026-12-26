@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { fragmentLinkUrl } from "./lib/auth/link-token";
 
 const SESSION_MARKER_COOKIE = "invoicestudio_session_marker";
 const REFRESH_COOKIE_NAME =
@@ -34,6 +35,17 @@ function isAuthOnlyRoute(pathname: string): boolean {
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // Emails sent before tokens moved to the "#" part still use "?token=".
+  // Redirecting first means no page, script or Referer ever sees the token.
+  const linkUrl = fragmentLinkUrl(request.nextUrl.href);
+  if (linkUrl) {
+    return new NextResponse(null, {
+      status: 307,
+      headers: { Location: linkUrl, "Cache-Control": "no-store", "Referrer-Policy": "strict-origin" },
+    });
+  }
+
   const sessionMarker = request.cookies.get(SESSION_MARKER_COOKIE)?.value;
   const refreshCookie = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
   const isAuthenticated = Boolean(sessionMarker) || Boolean(refreshCookie);

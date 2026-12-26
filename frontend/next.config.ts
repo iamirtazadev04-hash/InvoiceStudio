@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
             : []),
         ],
       },
+      // These pages are opened from emails with a private token, so other requests get the origin only
+      ...["/reset-password", "/verify-email"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      })),
     ];
   },
   async rewrites() {

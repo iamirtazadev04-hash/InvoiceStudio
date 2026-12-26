@@ -7,9 +7,9 @@ import { formatLogEvent } from './common/logging/log-redaction';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
-  configureApp(app);
+  const { bindHost } = configureApp(app);
   const port = process.env.PORT ?? 4000;
-  await app.listen(port);
+  await (bindHost ? app.listen(port, bindHost) : app.listen(port));
   new Logger('Bootstrap').log(formatLogEvent({ event: 'server_started', port }));
 }
 

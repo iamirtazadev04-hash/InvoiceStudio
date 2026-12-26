@@ -6,15 +6,6 @@ export const metadata: Metadata = {
   description: "Set a new secure password for your Invoice XD account.",
 };
 
-type ResetPasswordPageProps = {
-  searchParams: Promise<{ token?: string | string[] }>;
-};
-
-export default async function ResetPasswordPage({
-  searchParams,
-}: ResetPasswordPageProps) {
-  const { token } = await searchParams;
-  const resetToken = typeof token === "string" ? token : "";
-
-  return <ResetPasswordForm token={resetToken} />;
+export default function ResetPasswordPage() {
+  return <ResetPasswordForm />;
 }
