@@ -5,7 +5,7 @@ import Bit from './Bit';
 const FLOATING = [
   [0.1, 0.21, 104, -18, 0],
   [0.875, 0.17, 92, 22, 1],
-  [0.055, 0.6, 82, 12, 3],
+  [0.055, 0.6, 82, 12, null],
   [0.7, 0.115, 74, -10, 4],
   [0.235, 0.865, 70, 16, 2],
 ];
@@ -13,7 +13,7 @@ const FLOATING = [
 const FloatingBits = memo(function FloatingBits() {
   const small = innerWidth < 820;
   return FLOATING.map(([left, top, size, turn, kind], i) => {
-    if (small && (i === 1 || i > 2)) return null;
+    if (kind == null || (small && (i === 1 || i > 2))) return null;
     const side = small ? size * 0.55 + 'px' : `calc(${size}*var(--u))`;
     const style = { left: left * 100 + '%', top: top * 100 + '%', width: side, height: side, rotate: turn + 'deg' };
     return (
