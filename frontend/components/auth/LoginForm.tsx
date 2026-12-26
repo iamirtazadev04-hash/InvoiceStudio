@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import AuthLoadingOverlay from "../ui/AuthLoadingOverlay";
 import { useToast } from "../ui/ToastProvider";
 import { getPostLoginRedirect, loginAuthUser } from "../../lib/auth/auth-api";
 import { emailError } from "../../lib/auth/field-validation";
@@ -117,7 +116,6 @@ export default function LoginForm() {
     <>
       <Heading title="Welcome back">Sign in to continue to your invoices.</Heading>
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
-        {submitting && <AuthLoadingOverlay label="Signing you in…" />}
         {social.pending && <div className={styles.backdrop} aria-hidden="true" />}
 
         <EmailField
