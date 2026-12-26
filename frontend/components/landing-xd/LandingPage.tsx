@@ -126,7 +126,7 @@ export default function LandingPage() {
       {/* ---------- nav ---------- */}
       <header
         id="nav"
-        className="group/nav [zoom:var(--z,1)] pointer-events-none fixed inset-x-0 top-0 z-50 flex h-[calc(58*var(--n))] min-h-[54px] items-center justify-between pr-[calc(37*var(--n))] pl-[calc(42*var(--n))] transition-colors duration-[400ms] *:pointer-events-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-0 before:-z-1 before:border-b before:border-white/20 before:bg-[rgba(241,236,230,.24)] before:backdrop-blur-[16px] before:opacity-100 before:transition-[background-color,opacity] before:duration-[400ms] before:content-[''] data-[theme=dark]:text-(--cream) data-[theme=dark]:before:border-white/10 data-[theme=dark]:before:bg-[rgba(26,23,20,.28)] max-[819.98px]:h-[52px] max-[819.98px]:min-h-[52px] max-[819.98px]:pr-3.5 max-[819.98px]:pl-[18px]"
+        className="group/nav [zoom:var(--z,1)] pointer-events-none fixed inset-x-0 top-0 z-65 flex h-[calc(58*var(--n))] min-h-[54px] items-center justify-between pr-[calc(37*var(--n))] pl-[calc(42*var(--n))] transition-colors duration-[400ms] *:pointer-events-auto before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-0 before:-z-1 before:border-b before:border-white/20 before:bg-[rgba(241,236,230,.24)] before:backdrop-blur-[16px] before:opacity-100 before:transition-[background-color,opacity] before:duration-[400ms] before:content-[''] data-[theme=dark]:text-(--cream) data-[theme=dark]:before:border-white/10 data-[theme=dark]:before:bg-[rgba(26,23,20,.28)] max-[819.98px]:h-[52px] max-[819.98px]:min-h-[52px] max-[819.98px]:pr-3.5 max-[819.98px]:pl-[18px]"
       >
         <a
           className="absolute top-1/2 left-[calc(42*var(--n))] flex -translate-y-1/2 items-center gap-2.5 whitespace-nowrap [font:400_26px/1_var(--display)]! max-[819.98px]:left-[18px]"
@@ -195,11 +195,11 @@ export default function LandingPage() {
                 onClick={() => applyLogo(null)}
                 aria-label="Remove logo"
                 title="Remove logo"
-                className="relative grid aspect-square h-full shrink-0 place-items-center rounded-full border border-[#d9cebd]"
+                className="relative grid aspect-square h-full shrink-0 place-items-center rounded-[12px] border-2 border-[#d9cebd] bg-white p-1.5"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL */}
-                <img src={logo} alt="" className="h-[68%] w-[68%] object-contain" />
-                <b className="absolute -top-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-(--ink) text-[11px] leading-none text-white">×</b>
+                <img src={logo} alt="" className="h-full w-full rounded-[6px] object-contain" />
+                <b className="absolute -top-1 -right-1 grid h-3 w-3 place-items-center rounded-full bg-(--ink) text-[8px] leading-none text-white">×</b>
               </button>
             ) : (
               <label className="flex h-full shrink-0 cursor-pointer items-center rounded-full border border-dashed border-[#a8906b] px-3 text-[13px] font-semibold whitespace-nowrap focus-within:outline-2">
