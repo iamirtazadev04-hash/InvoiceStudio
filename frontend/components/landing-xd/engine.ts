@@ -266,15 +266,15 @@ function glideTo(y,dur){y=clamp(y,0,maxY());if(calm){scrollTo(0,y);return}tour={
 /* long journeys travel at one steady pace (soft start and stop), up or down; pace is ms per screen height */
 function travel(y,pace){glideTo(y);if(tour){tour.d=Math.max(900,Math.abs(tour.b-tour.a)/vh*(pace||1600));tour.ease=cruise}}
 /* The "inside" section is pinned: the page scrolls but the screen seems to stand still. A journey that passes
-   through it covers that stretch 3x faster, so it never looks stopped. */
-function brisk(){var r=$('inside').getBoundingClientRect(),a=tour.a,L=Math.abs(tour.b-a),up=tour.b<a,w=1/3,
-  from=r.top+scrollY,to=from+r.height-vh,p0=clamp(up?a-to:from-a,0,L),len=clamp(up?a-from:to-a,0,L)-p0,cost=L-(1-w)*len;
-  if(len<=0)return;tour.d*=cost/L;
-  tour.ease=function(q){var u=cruise(q)*cost;return(u<=p0?u:u<=p0+len*w?p0+(u-p0)/w:u+(1-w)*len)/L}}
+   through it covers that stretch up to 1.6x faster, speeding up and slowing down gradually so there is no jerk. */
+function brisk(){var r=$('inside').getBoundingClientRect(),a=tour.a,b=tour.b,from=r.top+scrollY,to=from+r.height-vh,soft=vh*.6,N=400,sum=[0],i,y;
+  for(i=0;i<N;i++){y=a+(b-a)*(i+.5)/N;sum.push(sum[i]+1-.375*IO(clamp((y-from)/soft+.5)*clamp((to-y)/soft+.5)))}
+  var cost=sum[N];tour.d*=cost/N;tour.nav=true;
+  tour.ease=function(q){var u=cruise(q)*cost,lo=0,hi=N;while(hi-lo>1){var m=(lo+hi)>>1;sum[m]<u?lo=m:hi=m}return(lo+clamp((u-sum[lo])/(sum[hi]-sum[lo])))/N}}
 function native(){gliding=false;tour=null}
 on(window,'wheel',function(e){if(e.ctrlKey||calm||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;if(touch)return;e.preventDefault();tour=null;if(!gliding){sTo=sCur=scrollY;gliding=true}sTo=clamp(sTo+e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?vh:1),0,maxY())},{passive:false});
 on(window,'touchstart',native,{passive:true});on(window,'keydown',function(e){if(/^(Page|Home|End|Arrow| |Tab)/.test(e.key))native()});on(window,'pointerdown',function(e){if(e.clientX>=root.clientWidth)native()});
-document.querySelectorAll('a[href^="#"]').forEach(function(a){on(a,'click',function(e){e.preventDefault();var t=document.querySelector(a.getAttribute('href')).getBoundingClientRect().top+scrollY;travel(t+(a.hash==='#inside'?2:0),1000);if(tour)brisk()})});
+document.querySelectorAll('a[href^="#"]').forEach(function(a){on(a,'click',function(e){e.preventDefault();var t=document.querySelector(a.getAttribute('href')).getBoundingClientRect().top+scrollY;travel(t+(a.hash==='#inside'?2:0),1300);if(tour)brisk()})});
 
 /* ---------- nav ---------- */
 var nav=$('nav'),pl=$('pill'),as=[].slice.call(pl.querySelectorAll('a')),hl=pl.querySelector('.hl'),secs=['flavors','inside','shop','range'].map($),actN=-1;
@@ -306,7 +306,7 @@ function box(e){var r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.to
 var RI=$('inside'),RS=$('shop'),RR=$('range'),RF=$('inFront'),inB=$('inBar'),sheet=$('sheet'),drk=$('dark'),fr2=$('fr'),blank=false,strip=false,stormOn=false,slow=0;
 function frame(t){if(dead)return;requestAnimationFrame(frame);var dt=Math.min(t-last,50);last=t;now=t;
   if(dirty)relayout();
-  if(tour){var q=clamp((t-tour.t0)/tour.d);scrollTo(0,mix(tour.a,tour.b,(tour.ease||IO)(q)));if(q>=1)tour=null}
+  if(tour){tour.e=(tour.e||0)+dt;var q=clamp(tour.e/tour.d); /* a slow frame delays the journey instead of jumping ahead */scrollTo(0,mix(tour.a,tour.b,(tour.ease||IO)(q)));if(q>=1)tour=null}
   else if(gliding){sCur+=(sTo-sCur)*(1-Math.exp(-dt/120));if(Math.abs(sTo-sCur)<.5){sCur=sTo;gliding=false}scrollTo(0,sCur)}
   keep();
   var y=scrollY,vs=(y-prevY)/Math.max(dt,1);prevY=y;sv+=(clamp(vs,-4,4)-sv)*(1-Math.exp(-dt/110)); /* smoothed scroll speed bends the paper */
@@ -316,7 +316,7 @@ function frame(t){if(dead)return;requestAnimationFrame(frame);var dt=Math.min(t-
   var it=RI.getBoundingClientRect(),st=RS.getBoundingClientRect().top,gt=RR.getBoundingClientRect().top,ht=-y,run=it.height-vh;
   var p=clamp(-it.top/run),q2=clamp((p-.76)/.24),p1=clamp(1-it.top/vh),p3=clamp((vh-st)/(.7*vh)),p4=clamp((vh-gt)/(.86*vh));
   navTo(gt<vh*.35?3:st<vh*.35?2:it.top<vh*.35?1:0);nav.dataset.theme=gt<40?'dark':st<vh*.1?'light':'';
-  if(step<0)setStep(0,true);if(p1>.3)setStep(Math.floor(Math.min(p,.759)/.19));
+  if(step<0)setStep(0,true);if(p1>.3&&!(tour&&tour.nav))setStep(Math.floor(Math.min(p,.759)/.19));
   if(flip){q=clamp((t-flip.t0)/flip.d);ang=mix(flip.a,flip.b,-(Math.cos(Math.PI*q)-1)/2);if(q>=1)flip=null}
   /* front text layer follows the pinned section, but can sit above the canvas */
   var on=it.top<vh&&it.bottom>0;RF.style.visibility=on?'visible':'hidden';
