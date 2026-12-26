@@ -44,12 +44,7 @@ const nextConfig: NextConfig = {
         destination: "https://invoicestudio-b9ca9.firebaseapp.com/__/auth/:path*",
       },
     ];
-    // The landing page is a self-contained HTML document served as-is at "/".
-    // beforeFiles so it wins over app/page.tsx (kept in the repo, just not served).
-    return {
-      beforeFiles: [{ source: "/", destination: "/landing.html" }],
-      afterFiles,
-    };
+    return { afterFiles };
   },
 };
 
