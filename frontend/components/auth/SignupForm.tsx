@@ -15,9 +15,8 @@ import {
   signInWithGithubPopup,
   formatFirebaseAuthError,
 } from "../../lib/auth/firebase";
-import { passwordMeetsRequirements } from "../../lib/auth/password-validation";
-import PasswordField from "./PasswordField";
-import PasswordRequirements from "./PasswordRequirements";
+import { emailError, nameError, passwordError } from "../../lib/auth/signup-validation";
+import styles from "./SignupPage.module.css";
 import { useToast } from "../ui/ToastProvider";
 
 export default function SignupForm({
@@ -30,6 +29,8 @@ export default function SignupForm({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [checked, setChecked] = useState({ name: false, email: false, password: false });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const signedInRef = useRef(false);
@@ -70,10 +71,16 @@ export default function SignupForm({
     event.preventDefault();
     setError("");
 
-    if (!passwordMeetsRequirements(password)) {
-      const message = "Please meet every password requirement before continuing.";
-      setError(message);
-      showToast("Please meet all password requirements.", { type: "warning" });
+    setChecked({ name: true, email: true, password: true });
+    const invalidField = nameError(fullName)
+      ? "signup-name"
+      : emailError(email)
+        ? "signup-email"
+        : passwordError(password)
+          ? "signup-password"
+          : null;
+    if (invalidField) {
+      document.getElementById(invalidField)?.focus();
       return;
     }
     if (!acceptedTerms) {
@@ -232,89 +239,118 @@ export default function SignupForm({
     );
   }
 
+  const fieldErrors = {
+    name: checked.name ? nameError(fullName) : "",
+    email: checked.email ? emailError(email) : "",
+    password: checked.password ? passwordError(password) : "",
+  };
+
   return (
-    <form className="auth-form auth-form--signup" onSubmit={handleSubmit}>
+    <form
+      className={styles.form}
+      onSubmit={handleSubmit}
+      noValidate
+    >
       {submitting && <AuthLoadingOverlay label="Creating your account…" />}
       {socialSubmitting && <div className="auth-oauth-backdrop" aria-hidden="true" />}
-      <div className="auth-form-row">
-        <label className="auth-field" htmlFor="signup-name">
-          <span>Full Name</span>
-          <span className="auth-input-wrap">
-            <svg
-              className="auth-input-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="8" r="4" />
-              <path d="M5 21v-1a7 7 0 0 1 14 0v1" />
+
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor="signup-name">Full name</label>
+        <span className={styles.control}>
+          <svg className={styles.icon} viewBox="0 0 22 22" fill="#2f9384" aria-hidden="true">
+            <circle cx="11" cy="6.5" r="4" />
+            <path d="M3 19.500c0-4.5 3-7.3 8-7.300s8 2.8 8 7.300Z" />
+          </svg>
+          <input
+            id="signup-name"
+            type="text"
+            name="fullName"
+            value={fullName}
+            placeholder="Enter your name"
+            onChange={(event) => {
+              setFullName(event.target.value);
+              setChecked((current) => ({ ...current, name: true }));
+              setError("");
+            }}
+            autoComplete="name"
+            maxLength={160}
+            required
+            aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby="signup-name-error"
+          />
+        </span>
+        <FieldError id="signup-name-error" message={fieldErrors.name} />
+      </div>
+
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor="signup-email">Email address</label>
+        <span className={styles.control}>
+          <svg className={styles.icon} viewBox="0 0 22 22" aria-hidden="true">
+            <rect x="1.7" y="4" width="18.6" height="14.5" rx="2.5" fill="#e8743b" />
+            <path d="m3 6 8 6 8-6" fill="none" stroke="#fff" strokeWidth="1.7" />
+          </svg>
+          <input
+            id="signup-email"
+            type="email"
+            name="email"
+            value={email}
+            placeholder="Enter your email"
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setChecked((current) => ({ ...current, email: true }));
+              setError("");
+            }}
+            autoComplete="email"
+            maxLength={320}
+            required
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby="signup-email-error"
+          />
+        </span>
+        <FieldError id="signup-email-error" message={fieldErrors.email} />
+      </div>
+
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor="signup-password">Password</label>
+        <span className={styles.control}>
+          <LockIcon className={styles.icon} keyhole />
+          <input
+            id="signup-password"
+            type={passwordVisible ? "text" : "password"}
+            name="password"
+            value={password}
+            placeholder="Enter your password"
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setChecked((current) => ({ ...current, password: true }));
+              setError("");
+            }}
+            autoComplete="new-password"
+            maxLength={128}
+            required
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby="signup-password-error"
+          />
+          <button
+            className={styles.toggle}
+            type="button"
+            aria-label={passwordVisible ? "Hide password" : "Show password"}
+            aria-pressed={passwordVisible}
+            onClick={() => setPasswordVisible((current) => !current)}
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M2 10c2-3.4 4.700-5 8-5s6 1.6 8 5c-2 3.400-4.7 5-8 5s-6-1.600-8-5Z" />
+              <circle cx="10" cy="10" r="2.7" fill="currentColor" stroke="none" />
+              {passwordVisible && <path d="M3.5 17 16.5 3" strokeLinecap="round" />}
             </svg>
-            <input
-              id="signup-name"
-              type="text"
-              name="fullName"
-              value={fullName}
-              placeholder="John Doe"
-              onChange={(event) => {
-                setFullName(event.target.value);
-                setError("");
-              }}
-              autoComplete="name"
-              minLength={2}
-              maxLength={160}
-              pattern=".*\S.*"
-              required
-            />
-          </span>
-        </label>
-
-        <label className="auth-field" htmlFor="signup-email">
-          <span>Email Address</span>
-          <span className="auth-input-wrap">
-            <img className="auth-input-icon" src="/figma/1c030.svg" alt="" />
-            <input
-              id="signup-email"
-              type="email"
-              name="email"
-              value={email}
-              placeholder="john@gmail.com"
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setError("");
-              }}
-              autoComplete="email"
-              maxLength={320}
-              required
-            />
-          </span>
-        </label>
+          </button>
+        </span>
+        <FieldError id="signup-password-error" message={fieldErrors.password} />
       </div>
 
-      <PasswordField
-        id="signup-password"
-        label="Password"
-        name="password"
-        value={password}
-        placeholder="Type your password"
-        onChange={(value) => {
-          setPassword(value);
-          setError("");
-        }}
-        autoComplete="new-password"
-      />
-
-      <div className="auth-password-rules-wrapper">
-        <PasswordRequirements password={password} />
-      </div>
-
-      <label className="auth-terms">
+      <div className={styles.terms}>
         <input
+          id="signup-terms"
           type="checkbox"
           checked={acceptedTerms}
           onChange={(event) => {
@@ -322,25 +358,27 @@ export default function SignupForm({
             setError("");
           }}
         />
-        <span>I agree with the Terms &amp; Policy</span>
-      </label>
+        <label htmlFor="signup-terms">
+          I agree to the{" "}
+          <a href="/terms" target="_blank" rel="noopener">Terms &amp; Policy</a>
+        </label>
+      </div>
 
       {error && (
-        <p className="auth-form-error" role="alert">
+        <p className={styles.error} role="alert">
           {error}
         </p>
       )}
 
-      <button className="auth-submit" type="submit" disabled={submitting}>
-        {submitting ? "Creating account…" : "Create Account"}
+      <button className={styles.submit} type="submit" disabled={submitting}>
+        {submitting ? "Creating account…" : "Create account"}
+        <svg viewBox="0 0 36 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M1.5 8h32M27 2l7 6-7 6" />
+        </svg>
       </button>
 
-      <div className="auth-social-divider">
-        <span />
-        <span>Or sign up with</span>
-        <span />
-      </div>
-      <div className="auth-social-actions">
+      <div className={styles.divider}>Or sign up with</div>
+      <div className={styles.social}>
         <button
           type="button"
           aria-label="Continue with Google"
@@ -356,16 +394,46 @@ export default function SignupForm({
           onClick={handleGithubSignup}
           disabled={submitting || socialSubmitting}
         >
-          <img src="/figma/github.svg" alt="" />
+          <img className={styles.github} src="/figma/github.svg" alt="" />
           <span>GitHub</span>
         </button>
       </div>
-      <div className="auth-switch">
-        <span>Already have an account?</span>
-        <Link href="/login">
-          Sign In <img src="/figma/7348c.svg" alt="" />
-        </Link>
-      </div>
+
+      <ul className={styles.trust}>
+        <li>
+          <svg viewBox="0 0 18 20" aria-hidden="true">
+            <path d="m9 1.5 8 3v5.200c0 4.300-3 7.300-8 9-5-1.700-8-4.700-8-9V4.500Z" fill="#2f9384" />
+            <path d="m5.5 10 2.6 2.6 4.600-5" fill="none" stroke="#fff" strokeWidth="1.8" />
+          </svg>
+          256-bit SSL encrypted
+        </li>
+        <li>
+          <LockIcon />
+          Your data is safe with us
+        </li>
+      </ul>
+
+      <p className={styles.signin}>
+        Already have an account? <Link href="/login">Sign in</Link>
+      </p>
     </form>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return (
+    <span id={id} className={styles.fieldError} aria-live="polite">
+      {message}
+    </span>
+  );
+}
+
+function LockIcon({ className, keyhole = false }: { className?: string; keyhole?: boolean }) {
+  return (
+    <svg className={className} viewBox="0 0 22 22" aria-hidden="true">
+      <path d="M6.5 10V6.500a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="#3a4fc4" strokeWidth="2.2" />
+      <rect x="3.3" y="9" width="15.4" height="12" rx="2" fill="#3a4fc4" />
+      {keyhole && <path d="M11 13v4" stroke="#fff" strokeWidth="2" strokeLinecap="round" />}
+    </svg>
   );
 }

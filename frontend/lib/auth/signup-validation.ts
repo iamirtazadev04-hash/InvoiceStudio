@@ -1,0 +1,41 @@
+import { PASSWORD_RULES } from "./password-validation";
+
+/* Same limits as backend RegisterDto, except that names are also held to letters here. Each function returns "" when the value is fine. */
+
+export function nameError(value: string): string {
+  const name = value.trim();
+  if (!name) return "Enter your name.";
+  if (!/^[\p{L}\p{M}\s.'’-]+$/u.test(name) || !/\p{L}/u.test(name)) {
+    return "Name can only contain letters.";
+  }
+  if (name.length < 2) return "Name must be at least 2 characters.";
+  if (name.length > 160) return "Name must be 160 characters or fewer.";
+  return "";
+}
+
+export function emailError(value: string): string {
+  const email = value.trim();
+  if (!email) return "Enter your email.";
+  if (email.length > 320 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(email)) {
+    return "Enter a valid email, like name@example.com.";
+  }
+  return "";
+}
+
+const MISSING: Record<(typeof PASSWORD_RULES)[number]["id"], string> = {
+  length: "8 to 128 characters",
+  uppercase: "an uppercase letter",
+  lowercase: "a lowercase letter",
+  number: "a number",
+  special: "a special character",
+  spaces: "no spaces",
+};
+
+/** Names only the rules the password still breaks. */
+export function passwordError(value: string): string {
+  if (!value) return "Enter your password.";
+  const missing = PASSWORD_RULES.filter((rule) => !rule.test(value)).map((rule) => MISSING[rule.id]);
+  if (!missing.length) return "";
+  const last = missing.pop();
+  return `Password needs ${missing.length ? `${missing.join(", ")} and ` : ""}${last}.`;
+}

@@ -47,7 +47,7 @@ export default function Header({ nav, made, onNavigate }) {
       </nav>
       <div className="rt">
         <a className="login" href="https://www.invoicexd.com/login">Log in</a>
-        <a className="start" href="https://www.invoicexd.com/signup">Sign up</a>
+        <a className="start" href="/signup">Sign up</a>
       </div>
     </header>
   );

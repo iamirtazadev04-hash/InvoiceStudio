@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AuthShell from "../../../components/auth/AuthShell";
+import SignupShell from "../../../components/auth/SignupShell";
 import SignupForm from "../../../components/auth/SignupForm";
 
 export const metadata: Metadata = {
@@ -16,12 +16,8 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   const initialEmail = typeof email === "string" ? email : "";
 
   return (
-    <AuthShell
-      variant="signup"
-      title="Create your account"
-      description="Create professional invoices, organize your billing, and manage everything effortlessly in one place."
-    >
+    <SignupShell>
       <SignupForm initialEmail={initialEmail} />
-    </AuthShell>
+    </SignupShell>
   );
 }
